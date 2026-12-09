@@ -148,8 +148,36 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
                if (!isDuplicate) throw inspectionError;
              }
 
-             // 2. Update Hive
-             await supabase.from('hives').update(item.data.hiveUpdate).eq('id', item.hiveId);
+             // 2. Update Hive (konfliktløst: kun nyere inspeksjon vinner)
+             // Tidligere ble hives.status og last_inspection_date overskrevet
+             // blindt, noe som kunne overskrive nyere serverdata (f.eks. fra
+             // en annen enhet) med eldre offline-data. Nå bruker vi en RPC
+             // som bare oppdaterer hvis offline-inspeksjonsdatoen er nyere
+             // enn serverens last_inspection_date. Alt skjer atomisk.
+             const hiveUpdate = item.data.hiveUpdate || {};
+             const inspectionDate = hiveUpdate.last_inspection_date
+               ? new Date(hiveUpdate.last_inspection_date)
+               : null;
+
+             if (inspectionDate && !isNaN(inspectionDate.getTime())) {
+               const { data: hiveSyncResult, error: hiveSyncError } = await supabase
+                 .rpc('sync_hive_status_if_newer', {
+                   p_hive_id: item.hiveId,
+                   p_status: hiveUpdate.status ?? null,
+                   p_inspection_date: inspectionDate.toISOString().slice(0, 10)
+                 });
+
+               if (hiveSyncError) {
+                 console.error('Hive status sync failed for hive', item.hiveId, hiveSyncError);
+                 throw hiveSyncError;
+               }
+
+               if (hiveSyncResult === 'skipped') {
+                 console.log(
+                   `Hive ${item.hiveId}: offline-inspeksjon var eldre enn serverdata — status beholdt (inspeksjonen logges likevel).`
+                 );
+               }
+             }
 
              // 3. Log
              const { error: logInsertError } = await supabase.from('hive_logs').insert({
