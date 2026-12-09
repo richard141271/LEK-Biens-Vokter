@@ -26,7 +26,7 @@ LEK-Biens Vokter/
 ├── public/                             # Statiske assets, PWA-filer, bilder
 ├── scripts/                            # check-tables.ts, debug-data.ts, inspect-templates.ts
 ├── src/                                # All applikasjonskildekode
-├── supabase/migrations/                # Nyere daterte DB-migrasjoner
+├── src/db/migrations/                # Alle DB-migrasjoner (én konsolidert mappe + schema_migrations-sporing)
 ├── check-tables.ts                     # Rot-script (DB-sjekk)
 ├── check_schema.js                     # Rot-script (skjema-sjekk)
 ├── debug-admin-profile-jwt.md          # [ÅPEN] Feilsporing admin-JWT
@@ -62,8 +62,7 @@ src/
 ├── hooks/                  # useSigningAttention, useVoiceRecognition
 ├── lib/                    # toolbox, subscriptions, signing, signing-receipt, survey/
 ├── scripts/                # seed-test-data, check_columns
-├── services/mail/          # Mail-tjenester (resend, nodemailer, domeneshop, mock)
-├── sql/                    # 00_kias_mail.sql
+├── services/mail/          # Mail-tjenester (resend, nodemailer, mock)
 ├── types/                  # supabase, shop, honey-exchange
 ├── utils/                  # varroascan, geo, offline-storage, pdf-templates, voice-*, supabase/
 └── voice2/                 # Stemme V2 (engine, parse, alias-store, types)
@@ -182,14 +181,13 @@ app/
 
 ### 2.4 src/components/ (26)
 
-Header.tsx, AdminNav.tsx, MainLayout.tsx, DesktopNav.tsx, BottomNav.tsx, WordTraining.tsx, Map.tsx, DemoModeBanner.tsx, WeatherWidget.tsx, WarRoomDashboard.tsx, WarRoomChat.tsx, VoiceAssistant.tsx, TermsConsentModal.tsx, SicknessRegistrationModal.tsx, InstallPrompt.tsx, InspectionModal.tsx, IncidentMap.tsx, MattilsynetMap.tsx, ErrorBoundary.tsx, mail/MessageDetail.tsx, shop/{ProductForm,CartSidebar}.tsx, survey/{NonBeekeeperSurvey,DynamicSurvey,BeekeeperSurvey}.tsx.
+Header.tsx, AdminNav.tsx, MainLayout.tsx, DesktopNav.tsx, BottomNav.tsx, WordTraining.tsx, Map.tsx, DemoModeBanner.tsx, WeatherWidget.tsx, WarRoomDashboard.tsx, SicknessRegistrationModal.tsx, InstallPrompt.tsx, InspectionModal.tsx, IncidentMap.tsx, MattilsynetMap.tsx, ErrorBoundary.tsx, mail/MessageDetail.tsx, shop/{ProductForm,CartSidebar}.tsx, survey/{NonBeekeeperSurvey,DynamicSurvey,BeekeeperSurvey}.tsx. ~~Fjernet: WarRoomChat.tsx, VoiceAssistant.tsx, TermsConsentModal.tsx~~
 
 ### 2.5 src/lib, src/services, src/utils, src/hooks, src/voice2, src/context, src/types
 
 ```
 lib/         toolbox.ts, subscriptions.ts, signing.ts, signing-receipt.ts, survey/{types,beekeeper,non-beekeeper}.ts
-services/mail/ index.ts, resend-mail-service.ts, nodemailer-mail-service.ts, domeneshop-mail-service.ts,
-               mock-mail-service.ts, types.ts
+services/mail/ index.ts, resend-mail-service.ts, nodemailer-mail-service.ts, mock-mail-service.ts, types.ts ~~(domeneshop-mail-service.ts fjernet)~~
 utils/       varroascan.ts, geo.ts, offline-storage.ts, pdf-template.tsx, hive-labels-pdf.ts,
              franchise-report-pdf-template.ts, founder-agreement-pdf-template.ts,
              voice-parser.ts, voice-alias.ts, voice-diagnostics.ts, shop-constants.ts,
@@ -215,7 +213,7 @@ db/
 
 ---
 
-## 3. supabase/migrations/ – nyere daterte migrasjoner
+## 3. src/db/migrations/ – alle DB-migrasjoner (konsolidert)
 
 ```
 20240101_init_roles.sql
@@ -315,7 +313,7 @@ infra/source/
 - [x] Alle kildekodefiler kartlagt (sider, API, actions, komponenter, lib/utils/hooks/context/types)
 - [x] Konfigurasjonsfiler kartlagt og lest
 - [x] Dokumentasjonsfiler kartlagt og lest
-- [x] Databasefiler og migrasjoner kartlagt (src/db + supabase/migrations + rot-SQL)
+- [x] Databasefiler og migrasjoner kartlagt (src/db/migrations – konsolidert; rot-SQL flyttet til src/db/legacy)
 - [x] API-er kartlagt (~70 ruter)
 - [x] Edge Functions kartlagt (kun i `infra/source/volumes/functions/`: `main`, `hello` – plattform-standard, ikke app-spesifikke)
 - [x] Testfiler kartlagt (ingen app-tester; 10 infra-shell-tester)

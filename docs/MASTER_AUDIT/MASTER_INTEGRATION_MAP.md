@@ -15,7 +15,7 @@
 | Roboflow | Ja | `src/app/api/varroa/infer/route.ts` | `ROBOFLOW_API_KEY` (+ aliaser) | Varroa-deteksjon |
 | Resend | Ja | `src/services/mail/resend-mail-service.ts` | `RESEND_API_KEY`, `RESEND_FROM` | E-post |
 | Nodemailer/SMTP | Ja | `src/services/mail/nodemailer-mail-service.ts` | `SMTP_HOST/PORT/SECURE/USER/PASS/FROM` | E-post |
-| Domeneshop SMTP | Delvis (død kode) | `src/services/mail/domeneshop-mail-service.ts` | `DOMENESHOP_SMTP_*` (fallback `SMTP_*`) | E-post |
+| ~~Domeneshop SMTP~~ | ~~Død kode, fjernet~~ | ~~`src/services/mail/domeneshop-mail-service.ts`~~ | `DOMENESHOP_SMTP_*` ignoreres | E-post |
 | Leaflet + OSM | Ja | `src/components/{Map,IncidentMap,MattilsynetMap}.tsx` | – | Kart |
 | Puppeteer/Chromium | Ja | `src/app/api/**/pdf/route.tsx` | – | PDF (server) |
 | qrcode | Ja | `src/utils/hive-labels-pdf.ts`, `apiaries`, `settings` | – | QR-generering |
@@ -62,10 +62,10 @@ graph TB
 |---|---|---|
 | Resend | `resend-mail-service.ts` | Lagrer kopi i Supabase |
 | Nodemailer | `nodemailer-mail-service.ts` | Generisk SMTP (standard Gmail) |
-| Domeneshop | `domeneshop-mail-service.ts` | **Død kode** – ikke koblet i `index.ts` |
+| ~~Domeneshop~~ | ~~`domeneshop-mail-service.ts`~~ | **Fjernet** – død kode |
 | Mock | `mock-mail-service.ts` | Lagrer i `mail_messages`; alltid fallback + brukes til lesing |
 
-Relatert: `src/app/actions/mail.ts`, `src/app/api/test-email/route.ts`, `src/sql/00_kias_mail.sql`.
+Relatert: `src/app/actions/mail.ts`, `src/app/api/test-email/route.ts` (~~`src/sql/00_kias_mail.sql`~~ fjernet; schema i `src/db/migrations/`).
 
 ---
 
@@ -123,4 +123,4 @@ Relatert: `src/app/actions/mail.ts`, `src/app/api/test-email/route.ts`, `src/sql
 - Om reverse proxy overskriver `x-forwarded-host` før appen (påvirker signerings-URL-sikkerhet).
 - OpenStreetMap-tiles bruksvilkår for kommersiell bruk.
 - Om Stripe er planlagt integrert (kun tekst funnet).
-- Faktisk kjørt migrasjonsserie mot prod (src/db vs supabase/migrations).
+- ~~Faktisk kjørt migrasjonsserie mot prod (src/db vs supabase/migrations).~~ → **Løst:** se `public.schema_migrations`; kun `src/db/migrations/`.

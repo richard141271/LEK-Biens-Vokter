@@ -22,7 +22,7 @@ LEK-Biens Vokter™ er en multi-tenant webapplikasjon (PWA) for birøktere, mynd
 - **Selskapsstruktur:** franchise, medgründer (founder), grunneier-portal, aksjeplattform.
 - **Stemme:** stemmeinspeksjon (V1 + V2), ordtrening.
 
-Kilde: `src/app/**`, `src/components/**`, `src/lib/**`, `src/db/**`, `supabase/migrations/**`.
+Kilde: `src/app/**`, `src/components/**`, `src/lib/**`, `src/db/**`, `src/db/migrations/**`.
 
 ---
 
@@ -51,8 +51,7 @@ Kilde: `src/app/**`, `src/components/**`, `src/lib/**`, `src/db/**`, `supabase/m
 | API-ruter (`route.ts`/`route.tsx`) | ~70 | `src/app/api/**` |
 | Server Actions | 13 filer | `src/app/actions/**` |
 | React-komponenter | 26 | `src/components/**` |
-| DB-migrasjoner (nye) | ~46 | `supabase/migrations/**` |
-| DB-migrasjoner (eldre) | ~80 | `src/db/migrations/**` + rot-`.sql` |
+| DB-migrasjoner (totalt) | ~127 | `src/db/migrations/**` (én konsolidert mappe) |
 | SQL-skjemafiler | 4 | `src/db/*.sql` (mlm, honey_exchange, honnycoin, apply_mlm_complete) |
 | Tabeller i `public` | 75 base-tabeller + 4 views | Schema-dump |
 | RLS-policyer (`public`) | 181 | Schema-dump |
@@ -86,7 +85,7 @@ Klassifisering: **IMPLEMENTERT** / **DELVIS** / **IKKE IMPLEMENTERT** / **IKKE V
 | Honningbørs | DELVIS | `src/app/honey-exchange/**`, `src/db/honey_exchange_schema.sql` |
 | MLM/kommisjon | DELVIS (kun SQL-trigger) | `process_mlm_sales_commission` (DB) |
 | HonnyCoin / wallet | DELVIS | `wallet_transactions`, `src/app/wallet/page.tsx` |
-| Abonnement/betaling | IKKE IMPLEMENTERT (rammeverk) | `src/lib/subscriptions.ts`, `supabase/migrations/20260627_subscription_architecture.sql` |
+| Abonnement/betaling | IKKE IMPLEMENTERT (rammeverk) | `src/lib/subscriptions.ts`, `src/db/migrations/20260627_subscription_architecture.sql` |
 | Aksjeplattform | IMPLEMENTERT | `src/app/aksjer/**`, `stock_*`-tabeller/RPC |
 | Franchise | IMPLEMENTERT | `src/app/dashboard/franchise/**`, `franchise_*`-tabeller |
 | Medgründer (founder) | IMPLEMENTERT | `src/app/dashboard/founder/**`, `founder_*`-tabeller |

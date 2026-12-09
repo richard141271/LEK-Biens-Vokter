@@ -133,8 +133,8 @@ wallet_transaction_type, warroom_post_type, warroom_status_color
 ## 8. Migrasjonshistorikk
 
 - **Eldre serie:** `src/db/migrations/02…88` + `switch_to_soft_delete.sql`, pluss `src/db/*.sql` (`mlm_schema`, `honey_exchange_schema`, `honnycoin_schema`, `apply_mlm_complete`) og 10 rot-`supabase_schema_*.sql`.
-- **Nyere serie:** `supabase/migrations/20240101…20260627` (~46 filer) – franchise, founder, war room, stock, sign, feedback, voice2, subscription, apiary tasks/calendar.
-- **Dobbeltsporet:** Både `src/db/migrations` og `supabase/migrations` finnes. **IKKE VERIFISERT** hvilken serie som faktisk er kjørt mot prod-skjemaet i nyeste tilstand.
+- **Konsolidert (nåværende):** Alle migrasjoner ligger i `src/db/migrations/` (både de nummererte `02…` og de datostemplete `20240101…`), totalt ~127 filer. `supabase/migrations/` er fjernet og konsolidert.
+- **Sporing:** Tabellen `public.schema_migrations` (opprettet i migrasjon 92) logger alle kjørte migrasjoner. `scripts/apply-migration.sh` bruker den for idempotent kjøring.
 
 ---
 

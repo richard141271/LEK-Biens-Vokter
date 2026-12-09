@@ -35,8 +35,8 @@ Alle 25 moduler i MASTER_MODULE_REGISTER.md er krysset mot faktiske filbaner i M
 ### 3.2 Foreldreløs/ubrukt kode (funnet)
 | Element | Fil | Vurdering |
 |---|---|---|
-| `DomeneshopMailService` | `src/services/mail/domeneshop-mail-service.ts` | Importeres ikke i `index.ts` → død kode |
-| Stemme V1 | `src/utils/voice-parser.ts`, `voice-alias.ts`, `src/components/VoiceAssistant.tsx` | Ser erstattet av V2, men beholdt |
+| ~~`DomeneshopMailService`~~ | ~~`src/services/mail/domeneshop-mail-service.ts`~~ | **Fjernet** – død kode |
+| ~~Stemme V1 komponent~~ | ~~`src/components/VoiceAssistant.tsx`~~ | **Fjernet** – erstattet av V2 |
 | Rot-scripts | `check-tables.ts`, `check_schema.js`, `scripts/*` | Utviklings-/feilsøkingsscripts utenfor app-flyt |
 | `public/varroa-samples/` | – | Eksempelbilder, brukes av demo |
 | `Treningsapp`-mappe | `src/app/dashboard/Treningsapp` | Innhold ikke verifisert (IKKE VERIFISERT) |
@@ -47,7 +47,7 @@ Alle 25 moduler i MASTER_MODULE_REGISTER.md er krysset mot faktiske filbaner i M
 | Inspeksjons-skriving | `InspectionModal`→`hive_logs` vs `hives/[id]/new-inspection`→`inspections`+`hive_logs` | Todelt sannhet |
 | Stemme V1/V2 | `src/utils/voice-*` vs `src/voice2/*` | Redundans |
 | PDF-maler | `pdf-template.tsx`, `franchise-report-pdf-template.ts`, `founder-agreement-pdf-template.ts` + inline HTML i aksjer-ruter | Noe spredt |
-| Migrasjonsspor | `src/db/migrations` vs `supabase/migrations` | Uklar autoritet |
+| Migrasjonsspor | `src/db/migrations` (én konsolidert mappe + `schema_migrations`-sporing) | ~~`supabase/migrations`~~ konsolidert |
 | `api/voice` vs `api/voice2` vs `api/admin/voice` | aliases/failures | Overlappende alias-API |
 
 ### 3.4 Skjulte avhengigheter (funnet)

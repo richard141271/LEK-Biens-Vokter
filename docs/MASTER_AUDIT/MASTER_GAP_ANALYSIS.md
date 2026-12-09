@@ -37,8 +37,8 @@ Sammenligner faktisk implementasjon (kode/DB) mot tilgjengelig dokumentasjon (`L
 1. **To inspeksjonsmodeller:** `hive_logs` (InspectionModal) og `inspections` (`hives/[id]/new-inspection`) skrives parallelt → duplisert sannhet.
 2. **`lek_core`-speiling enveis:** app → core via `auth_user_id`, ingen synk tilbake.
 3. **To stemme-systemer (V1/V2):** V1 synes erstattet av V2, men begge finnes i kode.
-4. **To migrasjonsspor:** `src/db/migrations` + `supabase/migrations` uten verifisert entydig kjøringsrekkefølge.
-5. **Død kode:** `DomeneshopMailService` ikke koblet til provider-valget.
+4. ~~**To migrasjonsspor:** `src/db/migrations` + `supabase/migrations`~~ → **Løst:** konsolidert til `src/db/migrations/` + `schema_migrations`-sporing + `scripts/apply-migration.sh`.
+5. ~~**Død kode:** `DomeneshopMailService` ikke koblet til provider-valget.~~ → **Løst:** `domeneshop-mail-service.ts` fjernet.
 6. **Service-role-bredde:** `createAdminClient` brukes på ~94 steder → tilgangskontroll hviler på riktig rolle-logikk i hver rute/action.
 
 ---

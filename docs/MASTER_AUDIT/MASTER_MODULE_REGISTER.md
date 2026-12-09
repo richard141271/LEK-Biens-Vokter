@@ -84,7 +84,7 @@ Hver modul dokumenteres med: navn/formål, filplassering, hovedkomponenter, funk
 ## M7. Stemme (V1 og V2)
 
 - **Formål:** Talestyrt inspeksjon.
-- **Filer:** `src/voice2/{engine,parse,alias-store,types}.ts`, `src/utils/{voice-parser,voice-alias,voice-diagnostics}.ts`, `src/hooks/useVoiceRecognition.ts`, `src/components/{VoiceAssistant,WordTraining}.tsx`, `src/app/api/voice/**`, `src/app/api/voice2/aliases/route.ts`, `src/app/api/admin/voice/**`, `src/app/tools/{voice,word-training}/page.tsx`, `src/app/dashboard/admin/voice/page.tsx`
+- **Filer:** `src/voice2/{engine,parse,alias-store,types}.ts`, `src/utils/{voice-parser,voice-alias,voice-diagnostics}.ts`, `src/hooks/useVoiceRecognition.ts`, `src/components/WordTraining.tsx`, `src/app/api/voice/**`, `src/app/api/voice2/aliases/route.ts`, `src/app/api/admin/voice/**`, `src/app/tools/{voice,word-training}/page.tsx`, `src/app/dashboard/admin/voice/page.tsx` (~~`src/components/VoiceAssistant.tsx`~~ fjernet, erstattet av V2)
 - **Funksjonalitet:** Web Speech API (`nb-NO`) for gjenkjenning; **regelbasert** parser (~30 intents); alias-system (globale+personlige) m/ lokalt cache; Levenshtein fuzzy-korreksjon; feillogg; ordtrening (80+ setninger). TTS via OpenAI `gpt-4o-mini-tts` (fallback nettleser).
 - **DB:** `voice_aliases`, `voice2_aliases`, `user_voice_aliases`, `voice_failures`
 - **API:** Web Speech API (klient), OpenAI TTS (`OPENAI_API_KEY`)
@@ -127,7 +127,7 @@ Hver modul dokumenteres med: navn/formål, filplassering, hovedkomponenter, funk
 ## M11. Aksjeplattform (stock)
 
 - **Formål:** Aksjehandel for "AI Innovate AS".
-- **Filer:** `src/app/aksjer/**` (inkl. `actions.ts`, `admin/**`), `src/app/api/aksjer/**`, `supabase/migrations/{20260405_stock_platform, 20260407_stock_shareholder_no, 20260415_fix_stock_handle_new_user_rls}.sql`, `src/app/aksjer/admin/DangerInitResetForm.tsx`
+- **Filer:** `src/app/aksjer/**` (inkl. `actions.ts`, `admin/**`), `src/app/api/aksjer/**`, `src/db/migrations/{20260405_stock_platform, 20260407_stock_shareholder_no, 20260415_fix_stock_handle_new_user_rls}.sql`, `src/app/aksjer/admin/DangerInitResetForm.tsx`
 - **Funksjonalitet:** Kjøp/salg, ordrer, aksjonærregister, kvittering/PDF, manuell betalingsbekreftelse, hard-reset (danger), RPC-familie.
 - **DB:** `stock_*` (settings, listings, offerings, orders, profiles, share_lots, share_lot_events, company_info, audit_log, shareholders), views/functions `stock_*`
 - **Status:** IMPLEMENTERT. ⚠ `STOCK_ADMIN_DANGER_PASSWORD`-sammenligning er **ikke timing-safe** (`actions.ts` l.402).
@@ -156,7 +156,7 @@ Hver modul dokumenteres med: navn/formål, filplassering, hovedkomponenter, funk
 ## M14. Grunneier-portal
 
 - **Formål:** Selvbetjening for grunneiere (leieavtaler).
-- **Filer:** `src/app/grunneier/page.tsx`, `src/app/api/grunneier/**`, `src/app/dashboard/admin/grunneier/page.tsx`, `supabase/migrations/{20260...grunneier}.sql` (`78_grunneierportal`, `79_grunneierportal_agreements`, `88_grunneier_agreements_terminated`)
+- **Filer:** `src/app/grunneier/page.tsx`, `src/app/api/grunneier/**`, `src/app/dashboard/admin/grunneier/page.tsx`, `src/db/migrations/{20260...grunneier}.sql` (`78_grunneierportal`, `79_grunneierportal_agreements`, `88_grunneier_agreements_terminated`)
 - **Funksjonalitet:** Invite, magic-login-lignende flyt, avtaler, session.
 - **DB:** `grunneier_agreements`, `apiary_contacts`, `contacts`
 - **Status:** IMPLEMENTERT.
@@ -166,7 +166,7 @@ Hver modul dokumenteres med: navn/formål, filplassering, hovedkomponenter, funk
 ## M15. Signering (e-sign)
 
 - **Formål:** Elektronisk signering med kvittering.
-- **Filer:** `src/app/signering/**`, `src/app/sign/**`, `src/app/api/signing/**`, `src/lib/{signing,signing-receipt}.ts`, `src/hooks/useSigningAttention.ts`, `docs/signering-epost-oppsett.md`, `supabase/migrations/2026062*_sign_requests*.sql`
+- **Filer:** `src/app/signering/**`, `src/app/sign/**`, `src/app/api/signing/**`, `src/lib/{signing,signing-receipt}.ts`, `src/hooks/useSigningAttention.ts`, `docs/signering-epost-oppsett.md`, `src/db/migrations/2026062*_sign_requests*.sql`
 - **Funksjonalitet:** Opprett signeringsforespørsel, token-basert signering, e-post (Resend/SMTP), PDF-kvittering (Puppeteer), statusbackfill.
 - **DB:** `sign_requests`, `franchise_signatures`
 - **Status:** IMPLEMENTERT. ⚠ `signing.ts` bruker `x-forwarded-host` til URL-bygging (se sikkerhet).
@@ -176,7 +176,7 @@ Hver modul dokumenteres med: navn/formål, filplassering, hovedkomponenter, funk
 ## M16. KIAS Mail (mail-modul)
 
 - **Formål:** Intern e-postklient. **LOCKED** (`LOCKED_FEATURES.md`).
-- **Filer:** `src/services/mail/**`, `src/app/actions/mail.ts`, `src/app/dashboard/mail/page.tsx`, `src/components/mail/MessageDetail.tsx`, `src/app/api/test-email/route.ts`, `src/sql/00_kias_mail.sql`
+- **Filer:** `src/services/mail/**`, `src/app/actions/mail.ts`, `src/app/dashboard/mail/page.tsx`, `src/components/mail/MessageDetail.tsx`, `src/app/api/test-email/route.ts` (~~`src/sql/00_kias_mail.sql`~~ fjernet; mail-schema i `src/db/migrations/61_add_mail_features.sql`)
 - **Funksjonalitet:** Strategi-mønster: Resend → Mock → Nodemailer/SMTP → Mock fallback. Mock lagrer i `mail_messages` og brukes også som lokal kopi.
 - **DB:** `mail_messages`, Storage `mail-attachments`
 - **Status:** IMPLEMENTERT. `DomeneshopMailService` er **død kode** (ikke koblet i `index.ts`).
@@ -186,7 +186,7 @@ Hver modul dokumenteres med: navn/formål, filplassering, hovedkomponenter, funk
 ## M17. War Room / community
 
 - **Formål:** Diskusjons-/community-rom.
-- **Filer:** `src/app/actions/{war-room,war-room-cases,war-room-resolve}.ts`, `src/components/{WarRoomDashboard,WarRoomChat}.tsx`, `supabase/migrations/20260205_war_room_*.sql`, `20260218_war_room_cases.sql`
+- **Filer:** `src/app/actions/{war-room,war-room-cases,war-room-resolve}.ts`, `src/components/WarRoomDashboard.tsx`, `src/db/migrations/20260205_war_room_*.sql`, `20260218_war_room_cases.sql` (~~`WarRoomChat.tsx`~~ fjernet, død kode)
 - **DB:** `warroom_posts`, `warroom_ideas`, `warroom_daily_focus`, `warroom_user_status`, `cases`, `case_updates`, `case_attachments` ⚠(uten RLS)
 - **Status:** IMPLEMENTERT. ⚠ `cases`, `case_updates`, `case_attachments` mangler RLS.
 
@@ -194,7 +194,7 @@ Hver modul dokumenteres med: navn/formål, filplassering, hovedkomponenter, funk
 
 ## M18. Feedback
 
-- **Filer:** `src/app/feedback/page.tsx`, `src/app/api/feedback/{vote,priority-vote}/route.ts`, `src/app/dashboard/admin/feedback/page.tsx`, `supabase/migrations/20260621_feedback_reports.sql`, `20260623_*`
+- **Filer:** `src/app/feedback/page.tsx`, `src/app/api/feedback/{vote,priority-vote}/route.ts`, `src/app/dashboard/admin/feedback/page.tsx`, `src/db/migrations/20260621_feedback_reports.sql`, `20260623_*`
 - **DB:** `feedback_reports`, `feedback_votes`
 - **Status:** IMPLEMENTERT.
 
@@ -202,7 +202,7 @@ Hver modul dokumenteres med: navn/formål, filplassering, hovedkomponenter, funk
 
 ## M19. Survey / pilot-rekruttering
 
-- **Filer:** `src/app/survey/**`, `src/app/actions`, `src/app/api/survey/submit/route.ts`, `src/app/api/admin/pilot-interest/**`, `src/app/api/admin/survey-responses/**`, `src/components/survey/**`, `src/lib/survey/**`, `supabase/migrations/20240120_add_survey_columns.sql`, `20240123_rebuild_survey_schema.sql`
+- **Filer:** `src/app/survey/**`, `src/app/actions`, `src/app/api/survey/submit/route.ts`, `src/app/api/admin/pilot-interest/**`, `src/app/api/admin/survey-responses/**`, `src/components/survey/**`, `src/lib/survey/**`, `src/db/migrations/20240120_add_survey_columns.sql`, `20240123_rebuild_survey_schema.sql`
 - **DB:** `survey_responses`, `survey_pilot_interest`, `pilot_interest`
 - **Status:** IMPLEMENTERT.
 
@@ -228,7 +228,7 @@ Hver modul dokumenteres med: navn/formål, filplassering, hovedkomponenter, funk
 
 ## M22. CMS (page_content)
 
-- **Filer:** `src/app/dashboard/admin/pages/**`, `supabase/migrations/30_create_page_content_cms.sql`, `src/db/migrations/30_create_page_content_cms.sql`
+- **Filer:** `src/app/dashboard/admin/pages/**`, `src/db/migrations/30_create_page_content_cms.sql`, `src/db/migrations/30_create_page_content_cms.sql`
 - **DB:** `page_content`
 - **Status:** IMPLEMENTERT.
 
@@ -236,7 +236,7 @@ Hver modul dokumenteres med: navn/formål, filplassering, hovedkomponenter, funk
 
 ## M23. Verktøy (tools)
 
-- **Filer:** `src/app/tools/{voice,word-training,labels,driftsmateriell,bikubekort}/page.tsx`, `src/lib/toolbox.ts`, `src/utils/hive-labels-pdf.ts`, `supabase/migrations/20260615_user_tools.sql`
+- **Filer:** `src/app/tools/{voice,word-training,labels,driftsmateriell,bikubekort}/page.tsx`, `src/lib/toolbox.ts`, `src/utils/hive-labels-pdf.ts`, `src/db/migrations/20260615_user_tools.sql`
 - **Funksjonalitet:** `TOOLBOX_TOOLS`-register (active/extra/premium, låste premium-verktøy), etiketter/QR-PDF, driftsmateriell, bikubekort.
 - **DB:** `user_tools`
 - **Status:** IMPLEMENTERT (premium-verktøy er låst/ikke bygget).
