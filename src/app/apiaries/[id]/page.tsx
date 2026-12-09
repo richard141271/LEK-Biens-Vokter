@@ -442,7 +442,45 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
       if (suggestions.some((s) => s.key === key)) continue;
       suggestions.push({ key, title });
     }
-    return suggestions;
+
+    // ── Slå sammen nesten-duplikater ────────────────────────────────
+    // Hvis en oppgaves tekst (etter stemming) er inneholdt i en annen,
+    // behold bare den lengste (den har mest info). F.eks. slås
+    // "Rydde rundt bikubene" og "Rydde rundt bikuber ta med en ryddesag"
+    // sammen til den siste.
+    const stemWord = (w: string) =>
+      w.toLowerCase().replace(/(ene|ene|ene|er|en|et|e|a|r|n|s)$/, '');
+    const normalizeForCompare = (t: string) => {
+      let s = t.toLowerCase();
+      for (const pref of ['følg opp: ', 'fiks: ', 'skaff ']) {
+        if (s.startsWith(pref)) s = s.slice(pref.length);
+      }
+      return s
+        .split(/\s+/)
+        .map(stemWord)
+        .filter(Boolean)
+        .join(' ');
+    };
+
+    const deduped: Array<{ key: string; title: string }> = [];
+    for (const s of suggestions) {
+      const norm = normalizeForCompare(s.title);
+      const absorbed = deduped.some((existing, idx) => {
+        const eNorm = normalizeForCompare(existing.title);
+        // Hvis denne er inneholdt i en eksisterende (eller omvendt),
+        // behold den lengste.
+        if (norm.length >= eNorm.length && norm.includes(eNorm)) {
+          deduped[idx] = s; // erstatt med denne (lengre)
+          return true;
+        }
+        if (eNorm.includes(norm)) {
+          return true; // eksisterende er lengre, hopp over denne
+        }
+        return false;
+      });
+      if (!absorbed) deduped.push(s);
+    }
+    return deduped;
   };
 
   const fetchApiaryLogData = async () => {

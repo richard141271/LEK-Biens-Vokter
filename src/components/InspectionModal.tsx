@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { X, Camera, Check, ChevronDown, ClipboardCheck } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useOffline } from '@/context/OfflineContext';
+import { normalizeImage } from '@/utils/image';
 
 interface InspectionModalProps {
   isOpen: boolean;
@@ -304,9 +305,11 @@ export default function InspectionModal({ isOpen, onClose, allHives, onSuccess }
                             ref={fileInputRef}
                             className="hidden"
                             accept="image/*"
-                            onChange={(e) => {
-                                if (e.target.files?.[0]) {
-                                    setInspectionImage(e.target.files[0]);
+                            onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                    const normalized = await normalizeImage(file);
+                                    setInspectionImage(normalized);
                                 }
                             }}
                         />

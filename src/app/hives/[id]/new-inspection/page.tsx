@@ -13,6 +13,7 @@ import { Voice2Engine } from '@/voice2/engine';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
 import { parseVoice2Intent } from '@/voice2/parse';
 import { getVoice2AliasIntent, loadVoice2Aliases } from '@/voice2/alias-store';
+import { normalizeImage } from '@/utils/image';
 
 export default function NewInspectionPage({ params }: { params: { id: string } }) {
   const [hive, setHive] = useState<any>(null);
@@ -92,40 +93,49 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
     if (!videoRef.current || !canvasRef.current) return;
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    
+
+    // Sikre at videoen faktisk har lastet dimensjoner. Hvis ikke, vent litt og prøv igjen.
+    if (!video.videoWidth || !video.videoHeight) {
+      setTimeout(() => capturePhoto(), 200);
+      return;
+    }
+
     // Set canvas dimensions to match video stream
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
-    
+
     // Draw current frame
     const ctx = canvas.getContext('2d');
     if (ctx) {
         ctx.drawImage(video, 0, 0);
-        
+
         // Convert to file
         canvas.toBlob((blob) => {
             if (blob) {
-                const file = new File([blob], `voice_capture_${Date.now()}.jpg`, { type: 'image/jpeg' });
-                const nextPreviewUrl = getPreviewUrl(file);
-                setPhotoCount((n) => {
-                  const next = n + 1;
-                  if (voicePhotoFlowRef.current) {
-                    voicePhotoFlowRef.current = false;
-                    speakRef.current(`Bilde tatt. Dette er bilde nummer ${next}`, { resume: true });
-                  } else {
-                    speakRef.current(`Bilde tatt. Dette er bilde nummer ${next}`);
-                  }
-                  return next;
+                const raw = new File([blob], `voice_capture_${Date.now()}.jpg`, { type: 'image/jpeg' });
+                // Normaliser til JPEG (fanger opp ev. svarte/tomme canvases og konverterer riktig).
+                normalizeImage(raw).then((file) => {
+                  const nextPreviewUrl = getPreviewUrl(file);
+                  setPhotoCount((n) => {
+                    const next = n + 1;
+                    if (voicePhotoFlowRef.current) {
+                      voicePhotoFlowRef.current = false;
+                      speakRef.current(`Bilde tatt. Dette er bilde nummer ${next}`, { resume: true });
+                    } else {
+                      speakRef.current(`Bilde tatt. Dette er bilde nummer ${next}`);
+                    }
+                    return next;
+                  });
+                  setSelectedImage((prev) => {
+                    if (!prev) return file;
+                    setExtraImages((old) => (old ? [...old, file] : [file]));
+                    return prev;
+                  });
+                  setImagePreview((prev) => prev || nextPreviewUrl);
+                  setLastCommand("Bilde tatt!");
+                  // Optional: Flash effect or sound here
+                  setTimeout(() => setLastCommand(null), 3000);
                 });
-                setSelectedImage((prev) => {
-                  if (!prev) return file;
-                  setExtraImages((old) => (old ? [...old, file] : [file]));
-                  return prev;
-                });
-                setImagePreview((prev) => prev || nextPreviewUrl);
-                setLastCommand("Bilde tatt!");
-                // Optional: Flash effect or sound here
-                setTimeout(() => setLastCommand(null), 3000);
             }
         }, 'image/jpeg', 0.8);
     }
@@ -2348,27 +2358,29 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
     return 'Ukjent';
   };
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
+    e.target.value = '';
+
+    // Normaliser hvert bilde (HEIC → JPEG, evt. nedskalert) slik at det alltid kan vises.
+    const normalized = await Promise.all(files.map((f) => normalizeImage(f)));
 
     setSelectedImage((prevSelected) => {
       if (!prevSelected) {
-        const first = files[0];
-        setImagePreview(URL.createObjectURL(first));
-        if (files.length > 1) {
-          setExtraImages((prev) => (prev ? [...prev, ...files.slice(1)] : files.slice(1)));
+        const first = normalized[0];
+        setImagePreview(getPreviewUrl(first));
+        if (normalized.length > 1) {
+          setExtraImages((prev) => (prev ? [...prev, ...normalized.slice(1)] : normalized.slice(1)));
         }
-        setPhotoCount((n) => n + files.length);
+        setPhotoCount((n) => n + normalized.length);
         return first;
       }
 
-      setExtraImages((prev) => (prev ? [...prev, ...files] : files));
-      setPhotoCount((n) => n + files.length);
+      setExtraImages((prev) => (prev ? [...prev, ...normalized] : normalized));
+      setPhotoCount((n) => n + normalized.length);
       return prevSelected;
     });
-
-    e.target.value = '';
   };
 
   const uploadImage = async (file: File, opId: string, index: number): Promise<string> => {
