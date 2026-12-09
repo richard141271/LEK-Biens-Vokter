@@ -1,10 +1,32 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { createClient } from '@/utils/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  // Sikkerhet: kun innloggede admin-brukere får tilgang til denne debug-ruten.
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });
+  }
+
   const adminClient = createAdminClient();
+
+  const { data: profile } = await adminClient
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single();
+
+  if (profile?.role !== 'admin') {
+    return NextResponse.json({ error: 'Ingen tilgang' }, { status: 403 });
+  }
+
   const report: any[] = [];
   
   const targetNames = [

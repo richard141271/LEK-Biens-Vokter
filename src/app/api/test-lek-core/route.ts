@@ -1,12 +1,39 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { createClient } from '@/utils/supabase/server';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
     try {
+        // Sikkerhet: kun innloggede admin-brukere får kjøre denne test-ruten.
+        const supabase = createClient();
+        const {
+            data: { user },
+        } = await supabase.auth.getUser();
+
+        if (!user) {
+            return NextResponse.json(
+                { error: 'Ikke logget inn' },
+                { status: 401 }
+            );
+        }
+
         const admin = createAdminClient();
+
+        const { data: profile } = await admin
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .single();
+
+        if (profile?.role !== 'admin') {
+            return NextResponse.json(
+                { error: 'Ingen tilgang' },
+                { status: 403 }
+            );
+        }
 
         const { data: beekeeper, error: beekeeperError } = await admin
             .from('lek_core_beekeepers')
