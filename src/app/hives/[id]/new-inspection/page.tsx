@@ -78,6 +78,7 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
   const lastVoiceCaptureAtRef = useRef<number>(0);
   const lastVoiceCaptureTextRef = useRef<string>('');
   const lastManualCaptureAtRef = useRef<number>(0);
+  const cameraReadyAtRef = useRef<number>(0);
   const selectedImageRef = useRef<File | null>(null);
   const filePreviewRef = useRef<Map<File, string>>(new Map());
   const getPreviewUrl = (file: File) => {
@@ -156,11 +157,14 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
     const attempt = () => {
       tries += 1;
       const v = videoRef.current;
-      if (v && v.readyState >= 2) {
+      // Vent både på at videoen er klar OG at kameraet har rukket å
+      // justere eksponering (minst 800 ms siden kameraet startet).
+      const warmedUp = Date.now() - cameraReadyAtRef.current >= 800;
+      if (v && v.readyState >= 2 && warmedUp) {
         capturePhoto();
         return;
       }
-      if (tries >= 20) return;
+      if (tries >= 30) return;
       setTimeout(attempt, 150);
     };
     attempt();
@@ -176,12 +180,18 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
             setCameraActive(false);
             return;
         }
-        navigator.mediaDevices.getUserMedia({ 
-            video: { 
+        navigator.mediaDevices.getUserMedia({
+            video: {
                 facingMode: 'environment',
                 width: { ideal: 1280 },
-                height: { ideal: 720 }
-            } 
+                height: { ideal: 720 },
+                // Ber kameraet om kontinuerlig auto-eksponering og hvitbalanse,
+                // slik at bildet ikke blir mørkt når det tas.
+                advanced: [
+                    { exposureMode: 'continuous' },
+                    { whiteBalanceMode: 'continuous' },
+                ],
+            } as any,
         })
         .then(s => {
             stream = s;
@@ -189,18 +199,23 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
                 videoRef.current.srcObject = s;
                 videoRef.current.play();
             }
+            // Registrer når kameraet faktisk fikk bilde. Vi venter minst
+            // 800 ms før et bilde tas, slik at auto-eksponering får tid
+            // til å justere seg (ellers blir bildene mørke).
+            cameraReadyAtRef.current = Date.now();
             // Trigger pending capture once video is ready
             if (pendingCapture) {
                 const attempt = () => {
                     const v = videoRef.current;
-                    if (v && v.readyState >= 2) {
+                    const warmedUp = Date.now() - cameraReadyAtRef.current >= 800;
+                    if (v && v.readyState >= 2 && warmedUp) {
                         capturePhoto();
                         setPendingCapture(false);
                     } else {
-                        setTimeout(attempt, 200);
+                        setTimeout(attempt, 150);
                     }
                 };
-                setTimeout(attempt, 250);
+                setTimeout(attempt, 800);
             }
         })
         .catch(err => {
