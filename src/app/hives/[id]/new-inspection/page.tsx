@@ -6,6 +6,8 @@ import { parseVoiceCommand } from '@/utils/voice-parser';
 import { analyzeAndCorrect } from '@/utils/voice-diagnostics';
 import { loadAliases } from '@/utils/voice-alias';
 import { useVoiceRecognition } from '@/hooks/useVoiceRecognition';
+import { useInspectionCamera } from '@/hooks/useInspectionCamera';
+import { useInspectionAudio } from '@/hooks/useInspectionAudio';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Save, Calendar, Cloud, Thermometer, Info, ClipboardList, Image as ImageIcon, X, Camera } from 'lucide-react';
 import { useOffline } from '@/context/OfflineContext';
@@ -68,17 +70,7 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
   const goToRelativeHiveRef = useRef<(delta: 1 | -1, engine?: Voice2Engine) => Promise<void>>(async () => {});
   const autoStartedVoice2Ref = useRef(false);
 
-  // Camera State
-  const [cameraActive, setCameraActive] = useState(false);
-  const [pendingCapture, setPendingCapture] = useState(false);
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const speakRef = useRef<(text: string, opts?: { resume?: boolean }) => void>(() => {});
-  const voicePhotoFlowRef = useRef(false);
-  const lastVoiceCaptureAtRef = useRef<number>(0);
-  const lastVoiceCaptureTextRef = useRef<string>('');
-  const lastManualCaptureAtRef = useRef<number>(0);
-  const cameraReadyAtRef = useRef<number>(0);
+  // Camera previews (state leveres av useInspectionCamera-hooken lengre ned)
   const selectedImageRef = useRef<File | null>(null);
   const filePreviewRef = useRef<Map<File, string>>(new Map());
   const getPreviewUrl = (file: File) => {
@@ -89,151 +81,6 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
     return url;
   };
 
-  // Capture Photo Function
-  const capturePhoto = useCallback(() => {
-    if (!videoRef.current || !canvasRef.current) return;
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-
-    // Sikre at videoen faktisk har lastet dimensjoner. Hvis ikke, vent litt og prøv igjen.
-    if (!video.videoWidth || !video.videoHeight) {
-      setTimeout(() => capturePhoto(), 200);
-      return;
-    }
-
-    // Set canvas dimensions to match video stream
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-
-    // Draw current frame
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-        ctx.drawImage(video, 0, 0);
-
-        // Convert to file
-        canvas.toBlob((blob) => {
-            if (blob) {
-                const raw = new File([blob], `voice_capture_${Date.now()}.jpg`, { type: 'image/jpeg' });
-                // Normaliser til JPEG (fanger opp ev. svarte/tomme canvases og konverterer riktig).
-                normalizeImage(raw).then((file) => {
-                  const nextPreviewUrl = getPreviewUrl(file);
-                  setPhotoCount((n) => {
-                    const next = n + 1;
-                    if (voicePhotoFlowRef.current) {
-                      voicePhotoFlowRef.current = false;
-                      speakRef.current(`Bilde tatt. Dette er bilde nummer ${next}`, { resume: true });
-                    } else {
-                      speakRef.current(`Bilde tatt. Dette er bilde nummer ${next}`);
-                    }
-                    return next;
-                  });
-                  setSelectedImage((prev) => {
-                    if (!prev) return file;
-                    setExtraImages((old) => (old ? [...old, file] : [file]));
-                    return prev;
-                  });
-                  setImagePreview((prev) => prev || nextPreviewUrl);
-                  setLastCommand("Bilde tatt!");
-                  // Optional: Flash effect or sound here
-                  setTimeout(() => setLastCommand(null), 3000);
-                });
-            }
-        }, 'image/jpeg', 0.8);
-    }
-  }, []);
-
-  const handleManualCapture = useCallback(() => {
-    const now = Date.now();
-    if (now - lastManualCaptureAtRef.current < 800) return;
-    lastManualCaptureAtRef.current = now;
-
-    if (!cameraActive) {
-      setPendingCapture(true);
-      setCameraActive(true);
-      return;
-    }
-
-    let tries = 0;
-    const attempt = () => {
-      tries += 1;
-      const v = videoRef.current;
-      // Vent både på at videoen er klar OG at kameraet har rukket å
-      // justere eksponering (minst 800 ms siden kameraet startet).
-      const warmedUp = Date.now() - cameraReadyAtRef.current >= 800;
-      if (v && v.readyState >= 2 && warmedUp) {
-        capturePhoto();
-        return;
-      }
-      if (tries >= 30) return;
-      setTimeout(attempt, 150);
-    };
-    attempt();
-  }, [cameraActive, capturePhoto]);
-
-  // Initialize Camera Stream
-  useEffect(() => {
-    let stream: MediaStream | null = null;
-    
-    if (cameraActive) {
-        if (!isDeviceFeatureEnabled('camera')) {
-            setLastCommand('Kamera er slått av i Innstillinger.');
-            setCameraActive(false);
-            return;
-        }
-        navigator.mediaDevices.getUserMedia({
-            video: {
-                facingMode: 'environment',
-                // Bruk høyest mulig oppløsning telefonen klarer. Viktig for
-                // VarroaScan (midd-telling) trenger så skarpe bilder som mulig.
-                width: { ideal: 4096 },
-                height: { ideal: 3072 },
-                // Ber kameraet om kontinuerlig auto-eksponering, hvitbalanse
-                // og fokus, slik at bildene blir lyse og skarpe.
-                advanced: [
-                    { exposureMode: 'continuous' },
-                    { whiteBalanceMode: 'continuous' },
-                    { focusMode: 'continuous' },
-                ],
-            } as any,
-        })
-        .then(s => {
-            stream = s;
-            if (videoRef.current) {
-                videoRef.current.srcObject = s;
-                videoRef.current.play();
-            }
-            // Registrer når kameraet faktisk fikk bilde. Vi venter minst
-            // 800 ms før et bilde tas, slik at auto-eksponering får tid
-            // til å justere seg (ellers blir bildene mørke).
-            cameraReadyAtRef.current = Date.now();
-            // Trigger pending capture once video is ready
-            if (pendingCapture) {
-                const attempt = () => {
-                    const v = videoRef.current;
-                    const warmedUp = Date.now() - cameraReadyAtRef.current >= 800;
-                    if (v && v.readyState >= 2 && warmedUp) {
-                        capturePhoto();
-                        setPendingCapture(false);
-                    } else {
-                        setTimeout(attempt, 150);
-                    }
-                };
-                setTimeout(attempt, 800);
-            }
-        })
-        .catch(err => {
-            console.error("Camera error:", err);
-            setCameraActive(false);
-            setLastCommand('Kamera kunne ikke startes.');
-        });
-    }
-
-    return () => {
-        if (stream) {
-            stream.getTracks().forEach(track => track.stop());
-        }
-    };
-  }, [cameraActive, pendingCapture, capturePhoto]);
 
   const [lastCorrection, setLastCorrection] = useState<{ phrase?: string; similarity?: number } | null>(null);
 
@@ -251,7 +98,7 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
           const nextSide: 1 | 2 | null = wantsOne ? 1 : wantsTwo ? 2 : null;
           if (nextSide && nextSide !== queenSide) {
               setQueenSide(nextSide);
-              speak(`Dronning ${nextSide}`);
+              audio.speak(`Dronning ${nextSide}`);
               setLastCommand(`Dronning ${nextSide}`);
               setTimeout(() => setLastCommand(null), 2500);
               if (notesActive) setNotes(prev => prev + (prev ? '\n' : '') + raw);
@@ -259,16 +106,16 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
           }
       }
       if (/\b(start|aktiver)\s+(body|bodey)?cam\b/.test(lower) || /\bstart kamera\b/.test(lower)) {
-          setCameraActive(true);
-          speak('Bodycam aktivert');
+          camera.setCameraActive(true);
+          audio.speak('Bodycam aktivert');
           setLastCommand('Bodycam aktivert');
           setTimeout(() => setLastCommand(null), 3000);
           if (notesActive) setNotes(prev => prev + (prev ? '\n' : '') + raw);
           return;
       }
       if (/\b(stopp|deaktiver)\s+(body|bodey)?cam\b/.test(lower) || /\bstopp kamera\b/.test(lower)) {
-          setCameraActive(false);
-          speak('Bodycam stoppet');
+          camera.setCameraActive(false);
+          audio.speak('Bodycam stoppet');
           setLastCommand('Bodycam stoppet');
           setTimeout(() => setLastCommand(null), 3000);
           if (notesActive) setNotes(prev => prev + (prev ? '\n' : '') + raw);
@@ -276,7 +123,7 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
       }
       if (/\bnotat\b(?!\s*avslutt)/.test(lower)) {
           setNotesActive(true);
-          speak('Notat startet');
+          audio.speak('Notat startet');
           setLastCommand('Notat startet');
           setTimeout(() => setLastCommand(null), 3000);
           setNotes(prev => prev + (prev ? '\n' : '') + raw.replace(/^\s*notat[:\-\s]*/i, ''));
@@ -284,7 +131,7 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
       }
       if (/\b(avslutt notat|notat avsluttet|notat avslutt(et)?)\b/.test(lower)) {
           setNotesActive(false);
-          speak('Notat avsluttet');
+          audio.speak('Notat avsluttet');
           setLastCommand('Notat avsluttet');
           setTimeout(() => setLastCommand(null), 3000);
           return;
@@ -321,7 +168,7 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
                   });
               }
               setHistory(prev => prev.slice(0, -1));
-              speak('Siste endring avbrutt');
+              audio.speak('Siste endring avbrutt');
               setLastCommand('Siste endring avbrutt');
               setTimeout(() => setLastCommand(null), 3000);
               return;
@@ -344,31 +191,22 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
       // Action: Take Photo
       if (parsed.action === 'TAKE_PHOTO') {
           setScrollTarget('field-camera');
-          const now = Date.now();
-          const rawKey = String(text || '').trim().toLowerCase();
-          const isDuplicateText =
-            rawKey &&
-            rawKey === lastVoiceCaptureTextRef.current &&
-            now - lastVoiceCaptureAtRef.current < 6000;
-          if (pendingCapture || now - lastVoiceCaptureAtRef.current < 3500 || isDuplicateText) {
+          const check = camera.checkVoiceCapture(text);
+          if (camera.pendingCapture || !check.ok) {
               feedback.push("Bilde er allerede tatt");
-          } else if (cameraActive) {
-              lastVoiceCaptureAtRef.current = now;
-              lastVoiceCaptureTextRef.current = rawKey;
-              voicePhotoFlowRef.current = true;
+          } else if (camera.cameraActive) {
+              camera.beginVoiceCapture(text);
               try { pauseListening(); } catch {}
-              speak('Tar bilde', { resume: false });
-              capturePhoto();
+              audio.speak('Tar bilde', { resume: false });
+              camera.capturePhoto();
           } else {
               // Start camera and schedule capture when ready
-              if (!pendingCapture) {
-                  lastVoiceCaptureAtRef.current = now;
-                  lastVoiceCaptureTextRef.current = rawKey;
-                  voicePhotoFlowRef.current = true;
+              if (!camera.pendingCapture) {
+                  camera.beginVoiceCapture(text);
                   try { pauseListening(); } catch {}
-                  speak('Starter kamera og tar bilde', { resume: false });
-                  setPendingCapture(true);
-                  setCameraActive(true);
+                  audio.speak('Starter kamera og tar bilde', { resume: false });
+                  camera.setPendingCapture(true);
+                  camera.setCameraActive(true);
               } else {
                   feedback.push("Kamera starter allerede");
               }
@@ -526,7 +364,7 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
             feedback.length <= 2
               ? feedback.join('. ')
               : `${feedback[0]}. Oppdatert.`;
-          speak(spoken);
+          audio.speak(spoken);
           if (scrollTarget && typeof window !== 'undefined') {
             const id = scrollTarget;
             setTimeout(() => {
@@ -550,7 +388,7 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
                   lastUnknownAtRef.current = now;
                   lastUnknownTextRef.current = key;
                   setLastCommand(`Hørte: ${heard}`);
-                  speak('Forstod ikke.');
+                  audio.speak('Forstod ikke.');
                   setTimeout(() => setLastCommand(null), 3000);
               }
           }
@@ -1139,8 +977,8 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
     }
 
     if (intent.type === 'TAKE_PHOTO') {
-      setCameraActive(true);
-      setPendingCapture(true);
+      camera.setCameraActive(true);
+      camera.setPendingCapture(true);
       setLastCommand('Tar bilde');
       await engine.speak('Tar bilde.');
       setTimeout(() => setLastCommand(null), 2500);
@@ -1214,6 +1052,32 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
   const [extraImages, setExtraImages] = useState<File[] | null>(null);
   const [photoCount, setPhotoCount] = useState(0);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+  // Lyd & TTS (AudioContext, server-TTS, nettleser-tale)
+  const audio = useInspectionAudio({
+    isListening,
+    isOffline,
+    pauseListening,
+    resumeListening,
+  });
+
+  // Kamera (stream, bilde-uttak, tale-utløste bilder)
+  const onPhotoCaptured = (file: File) => {
+    const nextPreviewUrl = getPreviewUrl(file);
+    setPhotoCount((n) => n + 1);
+    setSelectedImage((prev) => {
+      if (!prev) return file;
+      setExtraImages((old) => (old ? [...old, file] : [file]));
+      return prev;
+    });
+    setImagePreview((prev) => prev || nextPreviewUrl);
+  };
+  const camera = useInspectionCamera({
+    onPhotoCaptured,
+    onCommand: setLastCommand,
+    speak: audio.speak,
+    photoCount,
+  });
+
   const [uploadingImage, setUploadingImage] = useState(false);
   const [zoomImageSrc, setZoomImageSrc] = useState<string | null>(null);
   const [zoomScale, setZoomScale] = useState(1);
@@ -1318,7 +1182,7 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
   }, [goToRelativeHive]);
 
   useEffect(() => {
-    const shouldHold = Boolean(voice2Enabled || handsfreeReady || cameraActive);
+    const shouldHold = Boolean(voice2Enabled || handsfreeReady || camera.cameraActive);
     if (!shouldHold) return;
     const navAny = navigator as any;
     const lockApi = navAny?.wakeLock;
@@ -1349,7 +1213,7 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
       } catch {}
       lock = null;
     };
-  }, [voice2Enabled, handsfreeReady, cameraActive]);
+  }, [voice2Enabled, handsfreeReady, camera.cameraActive]);
 
   type StickyKey =
     | 'queenColor'
@@ -1559,477 +1423,7 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
     loadAliases();
   }, []);
 
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const ttsPrimedRef = useRef(false);
-  const ttsUnlockedRef = useRef(false);
-  const audioUnlockedRef = useRef(false);
-  const gestureUnlockedRef = useRef(false);
-  const ttsQueueRef = useRef<Array<{ text: string; shouldPauseMic: boolean; onDone: () => void }>>([]);
-  const ttsBusyRef = useRef(false);
-  const ttsBufferCacheRef = useRef<Map<string, ArrayBuffer>>(new Map());
-  const ttsDecodedCacheRef = useRef<Map<string, AudioBuffer>>(new Map());
-  const unlockAudioSession = () => {
-    try {
-      if (typeof window === 'undefined') return;
-      const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext;
-      if (!Ctx) return;
-      if (!audioCtxRef.current) audioCtxRef.current = new Ctx();
-      const ctx = audioCtxRef.current;
-      if (!ctx) return;
-      try {
-        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') void ctx.resume();
-      } catch {}
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      g.gain.value = 0;
-      o.connect(g);
-      g.connect(ctx.destination);
-      o.start();
-      o.stop(ctx.currentTime + 0.05);
-    } catch {}
-  };
-
-  const unlockHtmlAudioFromGesture = () => {
-    try {
-      if (typeof window === 'undefined') return;
-      if (audioUnlockedRef.current) return;
-      const bytes = new Uint8Array(44 + 2);
-      const writeStr = (offset: number, s: string) => {
-        for (let i = 0; i < s.length; i += 1) bytes[offset + i] = s.charCodeAt(i);
-      };
-      const writeU32 = (offset: number, v: number) => {
-        bytes[offset + 0] = v & 0xff;
-        bytes[offset + 1] = (v >> 8) & 0xff;
-        bytes[offset + 2] = (v >> 16) & 0xff;
-        bytes[offset + 3] = (v >> 24) & 0xff;
-      };
-      const writeU16 = (offset: number, v: number) => {
-        bytes[offset + 0] = v & 0xff;
-        bytes[offset + 1] = (v >> 8) & 0xff;
-      };
-
-      writeStr(0, 'RIFF');
-      writeU32(4, 36 + 2);
-      writeStr(8, 'WAVE');
-      writeStr(12, 'fmt ');
-      writeU32(16, 16);
-      writeU16(20, 1);
-      writeU16(22, 1);
-      writeU32(24, 8000);
-      writeU32(28, 8000 * 2);
-      writeU16(32, 2);
-      writeU16(34, 16);
-      writeStr(36, 'data');
-      writeU32(40, 2);
-      bytes[44] = 0;
-      bytes[45] = 0;
-
-      const blob = new Blob([bytes], { type: 'audio/wav' });
-      const url = URL.createObjectURL(blob);
-      const a = new Audio(url);
-      a.volume = 0;
-      (a as any).playsInline = true;
-      try {
-        a.setAttribute?.('playsinline', 'true');
-      } catch {}
-      const done = () => {
-        try {
-          a.pause();
-        } catch {}
-        try {
-          URL.revokeObjectURL(url);
-        } catch {}
-      };
-      a.onended = done;
-      a.onerror = done;
-      const p = a.play();
-      if (p && typeof (p as any).then === 'function') {
-        (p as any)
-          .then(() => {
-            audioUnlockedRef.current = true;
-            done();
-          })
-          .catch(() => {
-            done();
-          });
-      } else {
-        audioUnlockedRef.current = true;
-        done();
-      }
-    } catch {}
-  };
-  const beep = (freq = 880, ms = 220) => {
-    try {
-      if (typeof window === 'undefined') return;
-      const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext;
-      if (!Ctx) return;
-      if (!audioCtxRef.current) audioCtxRef.current = new Ctx();
-      const ctx = audioCtxRef.current;
-      if (!ctx) return;
-      if (ctx.state === 'suspended') void ctx.resume();
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.connect(g);
-      g.connect(ctx.destination);
-      o.type = 'square';
-      o.frequency.value = freq;
-      g.gain.setValueAtTime(0.0001, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + 0.03);
-      o.start();
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + ms / 1000);
-      o.stop(ctx.currentTime + ms / 1000 + 0.05);
-    } catch {}
-  };
-
-  const primeTts = (shouldSpeak: boolean) => {
-    try {
-      if (typeof window === 'undefined') return;
-      if (ttsPrimedRef.current) return;
-      const s = (window as any).speechSynthesis as SpeechSynthesis | undefined;
-      if (!s) return;
-      ttsPrimedRef.current = true;
-      try {
-        if (typeof s.getVoices === 'function') s.getVoices();
-      } catch {}
-      if (!shouldSpeak) return;
-    } catch {}
-  };
-
-  const unlockTtsFromGesture = () => {
-    try {
-      if (typeof window === 'undefined') return;
-      const s = (window as any).speechSynthesis as SpeechSynthesis | undefined;
-      if (!s) return;
-      const u = new SpeechSynthesisUtterance('.');
-      u.lang = 'nb-NO';
-      u.rate = 1.0;
-      u.pitch = 1.0;
-      u.volume = 0.0;
-      u.onstart = () => {
-        ttsUnlockedRef.current = true;
-      };
-      try {
-        const voices = typeof s.getVoices === 'function' ? s.getVoices() : [];
-        const nb = voices.find((v) => (v.lang || '').toLowerCase().startsWith('nb'));
-        const no = voices.find((v) => (v.lang || '').toLowerCase().startsWith('no'));
-        const nn = voices.find((v) => (v.lang || '').toLowerCase().includes('nor'));
-        const picked = nb || no || nn;
-        if (picked) u.voice = picked;
-      } catch {}
-      try {
-        if (typeof s.resume === 'function') s.resume();
-      } catch {}
-      try {
-        s.speak(u);
-      } catch {}
-    } catch {}
-  };
-
-  const speakWithServer = async (text: string, shouldPauseMic: boolean, onDone: () => void): Promise<boolean> => {
-    try {
-      if (typeof window === 'undefined') return false;
-      const trimmed = String(text || '').trim();
-      if (!trimmed) return false;
-      if (ttsBusyRef.current) {
-        ttsQueueRef.current.push({ text: trimmed, shouldPauseMic, onDone });
-        return true;
-      }
-      ttsBusyRef.current = true;
-
-      unlockAudioSession();
-      const finish = () => {
-        ttsBusyRef.current = false;
-        onDone();
-        const next = ttsQueueRef.current.shift();
-        if (next) void speakWithServer(next.text, next.shouldPauseMic, next.onDone);
-      };
-      let bytes = ttsBufferCacheRef.current.get(trimmed) || null;
-      let startedPlayback = false;
-
-      const ctx = audioCtxRef.current;
-
-      let finished = false;
-      const safeFinish = () => {
-        if (finished) return;
-        finished = true;
-        finish();
-      };
-      const hardTimer = setTimeout(() => {
-        try {
-          safeFinish();
-        } catch {}
-      }, 12000);
-      const safeFinishWithTimer = () => {
-        try {
-          clearTimeout(hardTimer);
-        } catch {}
-        safeFinish();
-      };
-
-      const playWithHtmlAudio = async () => {
-        if (!bytes) {
-          const res = await fetch('/api/voice/tts', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: trimmed }),
-          });
-          if (!res.ok) throw new Error('tts_fetch_failed');
-          bytes = await res.arrayBuffer();
-          ttsBufferCacheRef.current.set(trimmed, bytes);
-        }
-        const blob = new Blob([bytes], { type: 'audio/wav' });
-        const url = URL.createObjectURL(blob);
-        const a = new Audio(url);
-        a.preload = 'auto';
-        (a as any).playsInline = true;
-        try {
-          a.setAttribute?.('playsinline', 'true');
-        } catch {}
-        const cleanup = () => {
-          try {
-            URL.revokeObjectURL(url);
-          } catch {}
-        };
-        a.onended = () => {
-          cleanup();
-          safeFinishWithTimer();
-        };
-        a.onerror = () => {
-          cleanup();
-          safeFinishWithTimer();
-        };
-        if (shouldPauseMic) {
-          try {
-            pauseListening();
-          } catch {}
-        }
-        try {
-          a.currentTime = 0;
-        } catch {}
-        const p = a.play();
-        if (p && typeof (p as any).catch === 'function') {
-          await (p as any);
-        }
-        startedPlayback = true;
-      };
-
-      if (!ctx) {
-        try {
-          await playWithHtmlAudio();
-        } catch {
-          safeFinishWithTimer();
-          return false;
-        }
-        return startedPlayback;
-      }
-
-      try {
-        if (ctx.state === 'suspended' && typeof ctx.resume === 'function') await ctx.resume();
-      } catch {}
-
-      const decode = (buf: ArrayBuffer): Promise<AudioBuffer> => {
-        return new Promise((resolve, reject) => {
-          try {
-            const copy = buf.slice(0);
-            const maybe = (ctx as any).decodeAudioData(copy, resolve, reject);
-            if (maybe && typeof (maybe as any).then === 'function') {
-              (maybe as any).then(resolve).catch(reject);
-            }
-          } catch (e) {
-            reject(e);
-          }
-        });
-      };
-
-      const playWithWebAudio = async () => {
-        let decoded = ttsDecodedCacheRef.current.get(trimmed) || null;
-        if (!decoded) {
-          if (!bytes) {
-            const res = await fetch('/api/voice/tts', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ text: trimmed }),
-            });
-            if (!res.ok) throw new Error('tts_fetch_failed');
-            bytes = await res.arrayBuffer();
-            ttsBufferCacheRef.current.set(trimmed, bytes);
-          }
-          decoded = await decode(bytes);
-          ttsDecodedCacheRef.current.set(trimmed, decoded);
-        }
-
-        const src = ctx.createBufferSource();
-        src.buffer = decoded;
-        src.connect(ctx.destination);
-          src.onended = safeFinishWithTimer;
-        if (shouldPauseMic) {
-          try {
-            pauseListening();
-          } catch {}
-        }
-        src.start();
-        startedPlayback = true;
-      };
-
-      try {
-        await playWithWebAudio();
-      } catch {
-        try {
-          await playWithHtmlAudio();
-        } catch {
-          safeFinishWithTimer();
-          return false;
-        }
-      }
-      return startedPlayback;
-    } catch {
-      try {
-        ttsBusyRef.current = false;
-        onDone();
-      } catch {}
-      return false;
-    }
-  };
-
-  useEffect(() => {
-    const onFirst = () => {
-      if (gestureUnlockedRef.current) return;
-      gestureUnlockedRef.current = true;
-      primeTts(false);
-      unlockAudioSession();
-      unlockHtmlAudioFromGesture();
-      if (!ttsUnlockedRef.current) {
-        unlockTtsFromGesture();
-      }
-    };
-    try {
-      window.addEventListener('pointerdown', onFirst, { once: true, passive: true } as any);
-      window.addEventListener('touchstart', onFirst, { once: true, passive: true } as any);
-      window.addEventListener('mousedown', onFirst, { once: true, passive: true } as any);
-    } catch {}
-    return () => {
-      try {
-        window.removeEventListener('pointerdown', onFirst as any);
-        window.removeEventListener('touchstart', onFirst as any);
-        window.removeEventListener('mousedown', onFirst as any);
-      } catch {}
-    };
-  }, []);
-  const speak = (text: string, opts?: { resume?: boolean }) => {
-    try {
-      if (typeof window === 'undefined') return;
-      const trimmed = String(text || '').trim();
-      if (!trimmed) return;
-
-      const wasListening = isListening;
-      const shouldResume = Boolean(opts?.resume ?? wasListening);
-
-      const u = new SpeechSynthesisUtterance(trimmed);
-      u.lang = 'nb-NO';
-      u.rate = 0.92;
-      u.pitch = 1.0;
-      u.volume = 1.0;
-
-      const resume = () => {
-        if (!shouldResume) return;
-        setTimeout(() => {
-          try {
-            resumeListening();
-          } catch {}
-        }, 250);
-      };
-
-      const s = (window as any).speechSynthesis as SpeechSynthesis | undefined;
-
-      // Nettleserens tale-syntese (særlig Android) fyrer av og til aldri onend,
-      // og kan «pause» seg selv etter ~15 sek. Denne hjelperen sikrer at vi alltid
-      // fortsetter, og holder syntesen i gang mens den snakker.
-      const speakBrowserVoice = (utterance: SpeechSynthesisUtterance) => {
-        if (!s) {
-          resume();
-          return;
-        }
-        let done = false;
-        let ka: ReturnType<typeof setInterval> | null = null;
-        let to: ReturnType<typeof setTimeout> | null = null;
-        const finishOnce = () => {
-          if (done) return;
-          done = true;
-          if (ka) {
-            try {
-              clearInterval(ka);
-            } catch {}
-            ka = null;
-          }
-          if (to) {
-            try {
-              clearTimeout(to);
-            } catch {}
-            to = null;
-          }
-          resume();
-        };
-        utterance.onend = finishOnce;
-        utterance.onerror = finishOnce;
-        try {
-          if (typeof s.resume === 'function') s.resume();
-        } catch {}
-        try {
-          if (s.speaking || s.pending) s.cancel();
-        } catch {}
-        ka = setInterval(() => {
-          try {
-            if (s.speaking) s.resume();
-          } catch {}
-        }, 4000);
-        to = setTimeout(finishOnce, Math.min(2600 + trimmed.length * 95, 20000));
-        try {
-          s.speak(utterance);
-        } catch {
-          finishOnce();
-        }
-      };
-
-      if (!isOffline) {
-        void (async () => {
-          const ok = await speakWithServer(trimmed, shouldResume, resume);
-          if (ok) return;
-          if (!s) {
-            resume();
-            return;
-          }
-          const u2 = new SpeechSynthesisUtterance(trimmed);
-          u2.lang = 'nb-NO';
-          u2.rate = 0.92;
-          u2.pitch = 1.0;
-          u2.volume = 1.0;
-          u2.onstart = () => {
-            if (shouldResume) {
-              try {
-                pauseListening();
-              } catch {}
-            }
-          };
-          speakBrowserVoice(u2);
-        })();
-        return;
-      }
-
-      if (!s) return;
-      u.onstart = () => {
-        if (shouldResume) {
-          try {
-            pauseListening();
-          } catch {}
-        }
-      };
-      speakBrowserVoice(u);
-    } catch {}
-  };
-  useEffect(() => {
-    speakRef.current = speak;
-  }, [speak]);
-
+  // Tale-annonsering (bruker voice2 hvis tilgjengelig, ellers server/nettleser-TTS)
   const announce = useCallback((text: string, opts?: { resume?: boolean }) => {
     const trimmed = String(text || '').trim();
     if (!trimmed) return;
@@ -2040,9 +1434,10 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
       return;
     }
     try {
-      speak(trimmed, opts);
+      audio.speak(trimmed, opts);
     } catch {}
-  }, [speak]);
+  }, [audio]);
+
 
   useEffect(() => {
     selectedImageRef.current = selectedImage;
@@ -2977,10 +2372,10 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
                     setLastCommand('Kamera er slått av i Innstillinger.');
                     return;
                   }
-                  setCameraActive(!cameraActive);
+                  camera.setCameraActive(!camera.cameraActive);
                 }}
                 className={`p-3 rounded-full transition-all ${
-                    cameraActive 
+                    camera.cameraActive 
                     ? 'bg-blue-600 text-white shadow-lg ring-2 ring-blue-300' 
                     : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}
@@ -3043,10 +2438,10 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
           </div>
         ) : null}
         {/* Camera Preview (Bodycam Mode) */}
-        {cameraActive && (
+        {camera.cameraActive && (
             <div id="field-camera" className="mb-4 relative rounded-xl overflow-hidden shadow-lg bg-black aspect-video mx-auto max-w-lg border-2 border-blue-500">
                 <video 
-                    ref={videoRef} 
+                    ref={camera.videoRef} 
                     autoPlay 
                     playsInline 
                     muted 
@@ -3060,7 +2455,7 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
                     <div>Si «Ta bilde» for å knipse</div>
                     <button
                       type="button"
-                      onClick={handleManualCapture}
+                      onClick={camera.handleManualCapture}
                       className="shrink-0 px-3 py-2 rounded-lg bg-white/15 hover:bg-white/20 text-white font-semibold text-xs flex items-center gap-2 border border-white/20"
                     >
                       <ImageIcon className="w-4 h-4" />
@@ -3069,7 +2464,7 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
                 </div>
             </div>
         )}
-        <canvas ref={canvasRef} className="hidden" />
+        <canvas ref={camera.canvasRef} className="hidden" />
 
         <div className="sr-only" aria-live="polite">
           {lastCorrection ? `Tolkning brukt: ${lastCorrection.phrase} (${Math.round((lastCorrection.similarity || 0) * 100)}%)` : ''}
@@ -3576,8 +2971,8 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
                     <button
                       type="button"
                       onClick={() => {
-                        setPendingCapture(true);
-                        setCameraActive(true);
+                        camera.setPendingCapture(true);
+                        camera.setCameraActive(true);
                       }}
                       className="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors"
                     >
