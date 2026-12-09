@@ -3,56 +3,16 @@
 import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Camera, UploadCloud, Activity, AlertTriangle, CheckCircle, ExternalLink } from 'lucide-react';
+import { normalizeImage } from '@/utils/image';
 
 type InferenceResult = {
   count: number;
   boxes?: Array<{ x: number; y: number; w: number; h: number; conf?: number }>;
 };
 
-function resizeImage(file: File): Promise<File> {
-  return new Promise((resolve) => {
-    if (typeof window === 'undefined') {
-      resolve(file);
-      return;
-    }
-    const img = new Image();
-    img.onload = () => {
-      const maxSide = 1600;
-      let width = img.width;
-      let height = img.height;
-      if (width > height && width > maxSide) {
-        height = Math.round((height * maxSide) / width);
-        width = maxSide;
-      } else if (height > maxSide) {
-        width = Math.round((width * maxSide) / height);
-        height = maxSide;
-      }
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        resolve(file);
-        return;
-      }
-      ctx.drawImage(img, 0, 0, width, height);
-      canvas.toBlob(
-        (blob) => {
-          if (!blob) {
-            resolve(file);
-            return;
-          }
-          const out = new File([blob], file.name.replace(/\.[^.]+$/, '') + '-scaled.jpg', { type: 'image/jpeg' });
-          resolve(out);
-        },
-        'image/jpeg',
-        0.85
-      );
-    };
-    img.onerror = () => resolve(file);
-    img.src = URL.createObjectURL(file);
-  });
-}
+// Roboflow-modell for varroa-deteksjon. Bytt ut med din egen modell-ID/versjon.
+const VARROA_MODEL = 'varroa-detection-sqgvi';
+const VARROA_VERSION = '2';
 
 export default function VarroaDemoPage() {
   const [image, setImage] = useState<File | null>(null);
@@ -60,44 +20,39 @@ export default function VarroaDemoPage() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<InferenceResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [usingMock, setUsingMock] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const risk = useMemo(() => {
     const c = result?.count ?? 0;
-    // Simple thresholds for demo, per 24h
+    // Tersler per 24t bunnbrett
     if (c <= 10) return { label: 'Lav', color: 'green', advice: 'Normalt nivå. Fortsett å følge med.' };
     if (c <= 30) return { label: 'Moderat', color: 'amber', advice: 'Følg med. Ny telling om 5 dager.' };
     return { label: 'Høy', color: 'red', advice: 'Tiltak anbefales innen 48 timer.' };
   }, [result]);
 
   const trend = useMemo(() => {
-    // Static demo trend if none
     const base = [6, 8, 12, 9, 14, 18, 22];
     const today = result?.count ?? 18;
     return [...base.slice(0, -1), today];
   }, [result]);
 
   const handleFile = async (f: File) => {
-    const resized = await resizeImage(f);
-    setImage(resized);
-    setPreview(URL.createObjectURL(resized));
+    // Bruk felles normalizeImage (HEIC→JPEG, skalerer til max 2560px, kvalitet 0.92).
+    const normalized = await normalizeImage(f);
+    setImage(normalized);
+    setPreview(URL.createObjectURL(normalized));
     setResult(null);
     setError(null);
+    setUsingMock(false);
   };
 
+  // Fallback mock hvis Roboflow API-nøkkel ikke er konfigurert på server.
   const inferMock = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      // Deterministic-ish mock based on size
-      const bytes = await image?.arrayBuffer();
-      const size = bytes ? (bytes.byteLength % 35) + 5 : Math.floor(Math.random() * 35) + 5;
-      setResult({ count: size });
-    } catch {
-      setResult({ count: Math.floor(Math.random() * 30) + 8 });
-    } finally {
-      setLoading(false);
-    }
+    const bytes = await image?.arrayBuffer();
+    const size = bytes ? (bytes.byteLength % 35) + 5 : Math.floor(Math.random() * 35) + 5;
+    setUsingMock(true);
+    setResult({ count: size });
   };
 
   const run = async () => {
@@ -105,7 +60,43 @@ export default function VarroaDemoPage() {
       setError('Last opp et bilde av bunnbrettet først.');
       return;
     }
-    return inferMock();
+    setLoading(true);
+    setError(null);
+    setUsingMock(false);
+    try {
+      const form = new FormData();
+      form.append('image', image);
+      form.append('model', VARROA_MODEL);
+      form.append('version', VARROA_VERSION);
+
+      const res = await fetch('/api/varroa/infer', { method: 'POST', body: form });
+
+      // Hvis API-nøkkelen mangler (400), fall tilbake til mock slik at
+      // funksjonaliteten er testbar også uten Roboflow-konto.
+      if (res.status === 400) {
+        await inferMock();
+        return;
+      }
+      if (!res.ok) {
+        const txt = await res.text().catch(() => '');
+        throw new Error(txt || 'Kunne ikke analysere bildet.');
+      }
+
+      const data = await res.json();
+      const predictions = Array.isArray(data?.predictions) ? data.predictions : [];
+      const boxes = predictions.map((p: any) => ({
+        x: p.x,
+        y: p.y,
+        w: p.width,
+        h: p.height,
+        conf: p.confidence,
+      }));
+      setResult({ count: predictions.length, boxes });
+    } catch (e: any) {
+      setError(e?.message || 'Ukjent feil under analyse.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -124,8 +115,8 @@ export default function VarroaDemoPage() {
       <main className="p-4 max-w-3xl mx-auto space-y-6">
         <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
           <div className="flex flex-wrap items-center gap-3 mb-3">
-            <span className="px-3 py-1.5 rounded-lg text-xs font-bold border bg-amber-100 text-amber-800 border-amber-200">
-              Demo-modus (Mock) – for testing i Birøkterregisteret
+            <span className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${usingMock ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-green-100 text-green-800 border-green-200'}`}>
+              {usingMock ? 'Mock-modus (Roboflow-nøkkel mangler)' : 'Live – Roboflow AI-deteksjon'}
             </span>
             <a
               href="https://demo.roboflow.com/varroa-detection-sqgvi/2?publishable_key=rf_iw8Xkt6B2oWxpbnTivdUBFwvxY82"
@@ -216,8 +207,8 @@ export default function VarroaDemoPage() {
           <div>
             <div className="text-xs font-bold text-gray-500 uppercase mb-2">Om</div>
             <p className="text-sm text-gray-600">
-              Dette er en demo. Tellingen i appen er simulert (mock) for å vise hvordan produktet vil fungere,
-              uten å være avhengig av nettet eller Roboflow‑kontoen din.
+              Bildet analyseres av LEK-VarroaScan™️ (Roboflow AI). Hvis API-nøkkelen
+              ikke er konfigurert på serveren, vises en estimert mock-verdi i stedet.
             </p>
           </div>
 

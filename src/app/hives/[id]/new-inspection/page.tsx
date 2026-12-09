@@ -183,13 +183,16 @@ export default function NewInspectionPage({ params }: { params: { id: string } }
         navigator.mediaDevices.getUserMedia({
             video: {
                 facingMode: 'environment',
-                width: { ideal: 1280 },
-                height: { ideal: 720 },
-                // Ber kameraet om kontinuerlig auto-eksponering og hvitbalanse,
-                // slik at bildet ikke blir mørkt når det tas.
+                // Bruk høyest mulig oppløsning telefonen klarer. Viktig for
+                // VarroaScan (midd-telling) trenger så skarpe bilder som mulig.
+                width: { ideal: 4096 },
+                height: { ideal: 3072 },
+                // Ber kameraet om kontinuerlig auto-eksponering, hvitbalanse
+                // og fokus, slik at bildene blir lyse og skarpe.
                 advanced: [
                     { exposureMode: 'continuous' },
                     { whiteBalanceMode: 'continuous' },
+                    { focusMode: 'continuous' },
                 ],
             } as any,
         })

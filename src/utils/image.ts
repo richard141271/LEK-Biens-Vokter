@@ -12,8 +12,8 @@
  */
 export function normalizeImage(
   file: File,
-  maxSide = 1920,
-  jpegQuality = 0.85,
+  maxSide = 2560,
+  jpegQuality = 0.92,
 ): Promise<File> {
   return new Promise((resolve) => {
     if (typeof window === 'undefined' || typeof Image === 'undefined') {
