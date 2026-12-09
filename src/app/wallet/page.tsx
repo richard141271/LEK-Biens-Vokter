@@ -58,30 +58,25 @@ export default function WalletPage() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) throw new Error('Not logged in');
 
-        // 1. Create Transaction Record
-        const { error: txError } = await supabase
-            .from('wallet_transactions')
-            .insert({
-                user_id: user.id,
-                amount: amountHC,
-                transaction_type: 'deposit',
-                description: `Kjøp av ${amountHC} HC (Betalt ${amountNOK} NOK)`
+        // Atomisk: oppdaterer saldo OG skriver transaksjonsrad i én og samme
+        // DB-transaksjon (RPC add_honnycoin_balance). Forhindrer race conditions
+        // der to samtidige kjøp kunne overskrive hverandres saldo.
+        const { data: newBalance, error } = await supabase
+            .rpc('add_honnycoin_balance', {
+                p_user_id: user.id,
+                p_amount: amountHC,
+                p_description: `Kjøp av ${amountHC} HC (Betalt ${amountNOK} NOK)`,
+                p_transaction_type: 'deposit'
             });
 
-        if (txError) throw txError;
+        if (error) throw error;
 
-        // 2. Update Profile Balance
-        // Note: In a real app, this should be done via a Postgres Trigger or RPC to be atomic.
-        // For MVP, we do optimistic update or sequential update.
-        const { error: updateError } = await supabase
-            .from('profiles')
-            .update({ honnycoin_balance: balance + amountHC })
-            .eq('id', user.id);
-
-        if (updateError) throw updateError;
+        if (typeof newBalance === 'number') {
+            setBalance(newBalance);
+        }
 
         alert(`Gratulerer! Du har kjøpt ${amountHC} HonnyCoins.`);
-        fetchWalletData(); // Refresh
+        fetchWalletData(); // Refresh transaksjonsliste
 
     } catch (err: any) {
         console.error('Buy failed:', err);
