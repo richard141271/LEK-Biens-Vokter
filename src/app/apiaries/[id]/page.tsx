@@ -293,30 +293,122 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
     const input = String(raw || '').trim();
     if (!input) return [];
 
+    // ── Oppgave-signaler ──────────────────────────────────────────
+    // Sterke handlingsverb (imperativ): setningen er en oppgave uansett tema.
+    const STRONG_VERBS = [
+      'rydd', 'rydde', 'flytt', 'flytte', 'reparer', 'reparere', 'hent', 'hente',
+      'skaff', 'fiks', 'fikse', 'ordne', 'sjekk', 'sjekke', 'rengjør', 'rengjøre',
+      'bekjemp', 'forbered', 'forberede', 'planlegg', 'planlegge', 'husk', 'kjøp',
+      'kjøpe', 'handle', 'beskjer', 'mate', 'vifte', 'røyke', 'tett', 'tette',
+      'mal', 'male', 'bytt', 'bytte', 'stokk', 'stokke',
+    ];
+
+    // Birøkt-/bigård-nøkkelord: kreves sammen med et plikt-verb for å være en oppgave.
+    const BEEKEEPING_NOUNS = [
+      'kube', 'bikube', 'bigård', 'birøkt', 'honning', 'bier', 'bi', 'dronning',
+      'larve', 'larver', 'svampe', 'lopp', 'lopper', 'varroa', 'sykdom', 'vifte',
+      'røyk', 'røykere', 'ramm', 'bikkje', 'stikk', 'sukkersirup', 'vokter',
+      'vakt', 'ugress', 'vei', 'hull', 'tak', 'panel', 'steg', 'rekkverk', 'skjerm',
+      'foredling', 'rokk', 'avl', 'stamme', 'egg', 'salm', 'spadille', 'ryddesag',
+      'sveiper', 'sag', 'beskyt', 'isol', 'luft',
+    ];
+
+    // Plikt-/ønske-verb: bare gyldige oppgaver hvis de også har et birøkt-nøkkelord.
+    const OBLIGATION_MODALS = [
+      'må', 'måtte', 'skal', 'skulle', 'bør', 'burde', 'trenger', 'trenger å',
+      'ønsker', 'ønsker å', 'vil', 'vil ha', 'tenker', 'tenker å', 'bør ha',
+      'må ha', 'må fikse', 'skal fikse',
+    ];
+
+    // "Mangler/ødelagt"-ord: signaliserer at noe må gjøres.
+    const MISSING_BROKEN = ['mangler', 'ødelagt', 'knust', 'sprekke', 'sprekker', 'hull i', 'hull på'];
+
+    const hasWord = (text: string, words: string[], requireBoundary = false) =>
+      words.some((w) => {
+        const escaped = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const suffix = requireBoundary ? '\\b' : '';
+        return new RegExp(`(^|\\s)${escaped}${suffix}`, 'i').test(text);
+      });
+
+    const isTaskSentence = (text: string): boolean => {
+      const t = text.toLowerCase();
+      if (hasWord(t, STRONG_VERBS, true)) return true;
+      if (MISSING_BROKEN.some((w) => t.includes(w))) return true;
+      if (hasWord(t, OBLIGATION_MODALS, true) && hasWord(t, BEEKEEPING_NOUNS)) return true;
+      return false;
+    };
+
+    // Del opp i setninger; del også lange setninger på komma for å finne
+    // oppgaver gjemt inne i langprat.
+    const splitIntoChunks = (line: string): string[] => {
+      const sentences = line.split(/[.!?]/g);
+      const result: string[] = [];
+      for (const s of sentences) {
+        const trimmed = s.trim();
+        if (!trimmed) continue;
+        if (trimmed.length > 60) {
+          const parts = trimmed.split(/[,;]|\sog\s/g).map((p) => p.trim()).filter(Boolean);
+          result.push(...parts);
+        } else {
+          result.push(trimmed);
+        }
+      }
+      return result;
+    };
+
     const chunks = input
       .split('\n')
-      .flatMap((line) => line.split(/[.!?]/g))
-      .map((s) => s.trim())
-      .filter(Boolean)
+      .flatMap(splitIntoChunks)
+      .map((s) => s.replace(/^[•*\-\u2022]\s+/, '').trim())
+      .filter((s) => s && isTaskSentence(s))
       .slice(0, 12);
 
+    // Finn selve kjernen i oppgaven: start ved signalordet og kutt ved
+    // første setningsskille for å fjerne langprat etter selve oppgaven.
+    const extractTaskCore = (phrase: string): string => {
+      let p = String(phrase || '').trim().replace(/\s+/g, ' ');
+      if (!p) return '';
+      const lower = p.toLowerCase();
+
+      // Velg startpunktet for kjernen. Prioriter sterke handlingsverb (selve
+      // handlingen), så mangler/ødelag-ord, så plikt-modal. Dette unngår at vi
+      // starter på et 'skal' eller 'bør' som bare er en innledning.
+      const strongVerbRe = new RegExp(`\\b(${STRONG_VERBS.join('|')})\\b`, 'i');
+      const missingRe = new RegExp(`(${MISSING_BROKEN.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'i');
+      const modalRe = new RegExp(`\\b(${OBLIGATION_MODALS.join('|')})\\b`, 'i');
+      const sm = strongVerbRe.exec(lower);
+      const mm = missingRe.exec(lower);
+      const om = modalRe.exec(lower);
+      let startIdx = -1;
+      if (sm) startIdx = sm.index;
+      else if (mm) startIdx = mm.index;
+      else if (om) startIdx = om.index;
+      if (startIdx > 0) p = p.slice(startIdx).trim();
+
+      // Kutt ved første klauseskille ( komma, semikolon, eller koblingsord )
+      // slik at vi ikke drar med forklaringer etter selve oppgaven.
+      const cutRe = /(?:,|;|\s+(?:og|så|da|når|fordi|hvis|derfor|for å|ettersom)\s+)/i;
+      const cutMatch = cutRe.exec(p);
+      if (cutMatch) p = p.slice(0, cutMatch.index).trim();
+
+      // Maks lengde for å unngå altfor lange titler; kutt ved siste mellomrom.
+      const MAX = 70;
+      if (p.length > MAX) {
+        const spaceIdx = p.lastIndexOf(' ', MAX);
+        p = spaceIdx > 10 ? p.slice(0, spaceIdx) : p.slice(0, MAX);
+      }
+      return p.trim();
+    };
+
     const normalizeTitle = (phrase: string) => {
-      let p = String(phrase || '').trim();
+      let p = extractTaskCore(phrase);
       p = p.replace(/^[•*\-\u2022]\s+/, '').trim();
-      p = p.replace(/\s+/g, ' ').trim();
       if (!p) return '';
 
       const lower = p.toLowerCase();
       const stripPrefixes = [
-        'må ',
-        'må ',
-        'trenger å ',
-        'trenger å ',
-        'bør ',
-        'burde ',
-        'skal ',
-        'måtte ',
-        'notat: ',
+        'må ', 'trenger å ', 'bør ', 'burde ', 'skal ', 'måtte ', 'notat: ',
+        'husk ', 'husk å ', 'ønsker å ', 'vil ', 'tenker å ',
       ];
       for (const pref of stripPrefixes) {
         if (lower.startsWith(pref)) {
@@ -330,10 +422,11 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
         const rest = p.slice('mangler '.length).trim();
         return rest ? `Skaff ${rest}` : 'Skaff utstyr';
       }
+      if (lower2.startsWith("hull i ") || lower2.startsWith("hull på ")) {
+        return `Fiks: ${p.charAt(0).toUpperCase() + p.slice(1)}`;
+      }
 
-      const startsWithVerb = /^(rydd|rydde|flytt|flytte|reparer|reparere|hent|hente|skaff|fiks|ordne|sjekk|rengjør|bekjemp|forbered|planlegg)\b/i.test(
-        p
-      );
+      const startsWithVerb = /^(rydd|rydde|flytt|flytte|reparer|reparere|hent|hente|skaff|fiks|ordne|sjekk|rengjør|bekjemp|forbered|planlegg|tett|tette|mal|male|bytt|bytte|stokk|stokke|beskjer|mate|vifte)\b/i.test(p);
       if (startsWithVerb) {
         return p.charAt(0).toUpperCase() + p.slice(1);
       }
@@ -349,12 +442,6 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
       if (suggestions.some((s) => s.key === key)) continue;
       suggestions.push({ key, title });
     }
-
-    if (suggestions.length === 0) {
-      const fallback = normalizeTitle(input.split('\n')[0] || input);
-      if (fallback) suggestions.push({ key: `0-${fallback.toLowerCase()}`, title: fallback });
-    }
-
     return suggestions;
   };
 
