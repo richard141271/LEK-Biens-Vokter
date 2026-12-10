@@ -22,7 +22,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import Link from 'next/link';
-import { deleteUser, reactivateUser, updateUserRole as updateUserRoleAction, getUsers, assignEmail, toggleEmailAccess, updateUserPassword, toggleFounderStatus, toggleCourseFriendStatus, hardDeleteUser, togglePilotStatus } from '@/app/actions/user-management';
+import { deleteUser, reactivateUser, updateUserRole as updateUserRoleAction, getUsers, assignEmail, toggleEmailAccess, updateUserPassword, toggleFounderStatus, toggleCourseFriendStatus, hardDeleteUser, togglePilotStatus, setAllFounders, setAllCourseFriends, setAllPilots } from '@/app/actions/user-management';
 
 export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
@@ -35,6 +35,7 @@ export default function AdminUsersPage() {
   const [selectedUser, setSelectedUser] = useState<any | null>(null);
   const [userStats, setUserStats] = useState<{ apiaries: number, hives: number } | null>(null);
   const [filterTab, setFilterTab] = useState<'all' | 'pilot' | 'pending'>('all');
+  const [batchUpdating, setBatchUpdating] = useState<string | null>(null);
 
   // Email Modal State
   const [emailModalOpen, setEmailModalOpen] = useState(false);
@@ -313,6 +314,64 @@ export default function AdminUsersPage() {
     }
   };
 
+  // Batch handlers
+  const handleSetAllFounders = async (value: boolean) => {
+    if (!confirm(value ? 'Vil du gi ALLE brukere (utenom deg selv) V/F-status?' : 'Vil du fjerne V/F-status fra ALLE brukere (utenom deg selv)?')) return;
+    try {
+      setBatchUpdating('founder');
+      const result = await setAllFounders(value);
+      if (result.error) {
+        setMessage({ text: result.error, type: 'error' });
+      } else {
+        setMessage({ text: value ? 'Alle er nå V/F' : 'V/F fjernet fra alle', type: 'success' });
+        setUsers(users.map(u => ({ ...u, is_founder: value })));
+        setFilteredUsers(filteredUsers.map(u => ({ ...u, is_founder: value })));
+      }
+    } catch (e) {
+      setMessage({ text: 'En feil oppstod', type: 'error' });
+    } finally {
+      setBatchUpdating(null);
+    }
+  };
+
+  const handleSetAllCourseFriends = async (value: boolean) => {
+    if (!confirm(value ? 'Vil du gi ALLE brukere (utenom deg selv) K/V-status?' : 'Vil du fjerne K/V-status fra ALLE brukere (utenom deg selv)?')) return;
+    try {
+      setBatchUpdating('course_friend');
+      const result = await setAllCourseFriends(value);
+      if (result.error) {
+        setMessage({ text: result.error, type: 'error' });
+      } else {
+        setMessage({ text: value ? 'Alle er nå K/V' : 'K/V fjernet fra alle', type: 'success' });
+        setUsers(users.map(u => ({ ...u, is_course_friend: value })));
+        setFilteredUsers(filteredUsers.map(u => ({ ...u, is_course_friend: value })));
+      }
+    } catch (e) {
+      setMessage({ text: 'En feil oppstod', type: 'error' });
+    } finally {
+      setBatchUpdating(null);
+    }
+  };
+
+  const handleSetAllPilots = async (value: boolean) => {
+    if (!confirm(value ? 'Vil du gi ALLE brukere (utenom deg selv) pilottilgang?' : 'Vil du fjerne pilottilgang fra ALLE brukere (utenom deg selv)?')) return;
+    try {
+      setBatchUpdating('pilot');
+      const result = await setAllPilots(value);
+      if (result.error) {
+        setMessage({ text: result.error, type: 'error' });
+      } else {
+        setMessage({ text: value ? 'Alle er nå piloter' : 'Pilottilgang fjernet fra alle', type: 'success' });
+        setUsers(users.map(u => ({ ...u, is_pilot_user: value, pilot_requested_at: null })));
+        setFilteredUsers(filteredUsers.map(u => ({ ...u, is_pilot_user: value, pilot_requested_at: null })));
+      }
+    } catch (e) {
+      setMessage({ text: 'En feil oppstod', type: 'error' });
+    } finally {
+      setBatchUpdating(null);
+    }
+  };
+
   const getRoleBadge = (role: string) => {
     switch (role) {
       case 'admin':
@@ -510,9 +569,75 @@ export default function AdminUsersPage() {
                 <tr>
                   <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Navn</th>
                   <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Nåværende Rolle</th>
-                  <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">V/F</th>
-                  <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">K/V</th>
-                  <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">P</th>
+                  <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                    <div className="flex flex-col items-center gap-1">
+                      V/F
+                      <div className="flex gap-1">
+                        <button
+                          onClick={() => handleSetAllFounders(true)}
+                          disabled={batchUpdating === 'founder'}
+                          className="text-[9px] px-1.5 py-0.5 rounded bg-green-100 text-green-700 hover:bg-green-200 disabled:opacity-50 font-bold"
+                          title="Gi alle V/F"
+                        >
+                          Alle på
+                        </button>
+                        <button
+                          onClick={() => handleSetAllFounders(false)}
+                          disabled={batchUpdating === 'founder'}
+                          className="text-[9px] px-1.5 py-0.5 rounded bg-red-100 text-red-700 hover:bg-red-200 disabled:opacity-50 font-bold"
+                          title="Fjern V/F fra alle"
+                        >
+                          Alle av
+                        </button>
+                      </div>
+                    </div>
+                  </th>
+                  <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                    <div className="flex flex-col items-center gap-1">
+                      K/V
+                      <div className="flex gap-1">
+                        <button
+                          onClick={() => handleSetAllCourseFriends(true)}
+                          disabled={batchUpdating === 'course_friend'}
+                          className="text-[9px] px-1.5 py-0.5 rounded bg-green-100 text-green-700 hover:bg-green-200 disabled:opacity-50 font-bold"
+                          title="Gi alle K/V"
+                        >
+                          Alle på
+                        </button>
+                        <button
+                          onClick={() => handleSetAllCourseFriends(false)}
+                          disabled={batchUpdating === 'course_friend'}
+                          className="text-[9px] px-1.5 py-0.5 rounded bg-red-100 text-red-700 hover:bg-red-200 disabled:opacity-50 font-bold"
+                          title="Fjern K/V fra alle"
+                        >
+                          Alle av
+                        </button>
+                      </div>
+                    </div>
+                  </th>
+                  <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">
+                    <div className="flex flex-col items-center gap-1">
+                      P
+                      <div className="flex gap-1">
+                        <button
+                          onClick={() => handleSetAllPilots(true)}
+                          disabled={batchUpdating === 'pilot'}
+                          className="text-[9px] px-1.5 py-0.5 rounded bg-green-100 text-green-700 hover:bg-green-200 disabled:opacity-50 font-bold"
+                          title="Gi alle pilottilgang"
+                        >
+                          Alle på
+                        </button>
+                        <button
+                          onClick={() => handleSetAllPilots(false)}
+                          disabled={batchUpdating === 'pilot'}
+                          className="text-[9px] px-1.5 py-0.5 rounded bg-red-100 text-red-700 hover:bg-red-200 disabled:opacity-50 font-bold"
+                          title="Fjern pilottilgang fra alle"
+                        >
+                          Alle av
+                        </button>
+                      </div>
+                    </div>
+                  </th>
                   <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Endre Rolle</th>
                   <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Handlinger</th>
                 </tr>

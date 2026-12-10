@@ -332,6 +332,10 @@ export default function SettingsPage() {
     if (typeof window === 'undefined') return;
     if (window.location.hash !== '#toolbox') return;
     setIsToolboxOpen(true);
+    // Scroll til verktøykassen etter at den er åpnet
+    setTimeout(() => {
+      document.getElementById('toolbox')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
   }, []);
 
   const fetchToolboxApiaryTasks = useCallback(async () => {

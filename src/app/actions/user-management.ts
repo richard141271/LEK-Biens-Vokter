@@ -621,8 +621,145 @@ export async function togglePilotStatus(userId: string, enabled: boolean) {
 }
 
 /**
- * Hent alle brukere som har bedt om pilot-tilgang (venter på godkjenning).
+ * Batch: sett alle brukere til gründer (V/F) på/av.
  */
+export async function setAllFounders(isFounder: boolean) {
+  const supabase = createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Ikke logget inn' }
+
+  const adminVerifier = createAdminClient()
+  const { data: adminProfile } = await adminVerifier
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single()
+
+  if (adminProfile?.role !== 'admin') return { error: 'Ingen tilgang' }
+
+  const adminClient = createAdminClient()
+  const { error } = await adminClient
+    .from('profiles')
+    .update({ is_founder: isFounder })
+    .neq('id', user.id) // ikke endre deg selv
+
+  if (error) return { error: error.message }
+
+  revalidatePath('/dashboard/admin/users')
+  return { success: true }
+}
+
+/**
+ * Batch: sett alle brukere til Kursvenn (K/V) på/av.
+ */
+export async function setAllCourseFriends(isCourseFriend: boolean) {
+  const supabase = createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Ikke logget inn' }
+
+  const adminVerifier = createAdminClient()
+  const { data: adminProfile } = await adminVerifier
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single()
+
+  if (adminProfile?.role !== 'admin') return { error: 'Ingen tilgang' }
+
+  const adminClient = createAdminClient()
+
+  // Oppdater user_metadata for alle (utenom admin selv)
+  const { data: allProfiles } = await adminClient
+    .from('profiles')
+    .select('id')
+    .neq('id', user.id)
+
+  const ids = (allProfiles || []).map((p: any) => p.id)
+
+  for (const id of ids) {
+    try {
+      await adminClient.auth.admin.updateUserById(id, {
+        user_metadata: { is_course_friend: isCourseFriend }
+      })
+    } catch (e) {
+      // ignore individual errors
+    }
+  }
+
+  try {
+    await adminClient
+      .from('profiles')
+      .update({ is_course_friend: isCourseFriend })
+      .neq('id', user.id)
+  } catch (e) {
+    // ignore
+  }
+
+  revalidatePath('/dashboard/admin/users')
+  return { success: true }
+}
+
+/**
+ * Batch: sett alle brukere til pilot (P) på/av.
+ * Når `enabled` er false, fjernes is_pilot_user og alle pilot-flagg fra feature_overrides.
+ */
+export async function setAllPilots(enabled: boolean) {
+  const supabase = createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Ikke logget inn' }
+
+  const adminVerifier = createAdminClient()
+  const { data: adminProfile } = await adminVerifier
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single()
+
+  if (adminProfile?.role !== 'admin') return { error: 'Ingen tilgang' }
+
+  const adminClient = createAdminClient()
+
+  if (enabled) {
+    // Aktiver pilot for alle (utenom admin selv)
+    const { data: allProfiles } = await adminClient
+      .from('profiles')
+      .select('id, feature_overrides')
+      .neq('id', user.id)
+
+    const pilotFeatures = ['honey_exchange', 'war_room']
+    for (const p of (allProfiles || [])) {
+      const current = (p.feature_overrides as Record<string, unknown>) || {}
+      const next = { ...current }
+      for (const feat of pilotFeatures) next[feat] = true
+      await adminClient
+        .from('profiles')
+        .update({ is_pilot_user: true, feature_overrides: next, pilot_requested_at: null })
+        .eq('id', p.id)
+    }
+  } else {
+    // Fjern pilot for alle (utenom admin selv)
+    const { data: allProfiles } = await adminClient
+      .from('profiles')
+      .select('id, feature_overrides')
+      .neq('id', user.id)
+
+    for (const p of (allProfiles || [])) {
+      const current = (p.feature_overrides as Record<string, unknown>) || {}
+      const next = { ...current }
+      delete next.honey_exchange
+      delete next.war_room
+      await adminClient
+        .from('profiles')
+        .update({ is_pilot_user: false, feature_overrides: next, pilot_requested_at: null })
+        .eq('id', p.id)
+    }
+  }
+
+  revalidatePath('/dashboard/admin/users')
+  return { success: true }
+}
+
+
 export async function getPilotRequests() {
   const supabase = createClient()
 

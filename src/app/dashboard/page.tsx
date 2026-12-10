@@ -11,6 +11,7 @@ import dynamic from 'next/dynamic';
 import WeatherWidget from '@/components/WeatherWidget';
 import BeekeeperAlertsPoller from './components/BeekeeperAlertsPoller';
 import { TOOLBOX_TOOLS, getDefaultToolEnabled } from '@/lib/toolbox';
+import { isPilotFeatureEnabled } from '@/lib/pilot';
 import { getVarroaScanBaseUrl } from '@/utils/varroascan';
 
 const SicknessRegistrationModal = dynamic(() => import('@/components/SicknessRegistrationModal'), { ssr: false });
@@ -137,7 +138,7 @@ export default function DashboardPage() {
   }, [currentUserId, supabase]);
 
   const pinnedExtraTools = TOOLBOX_TOOLS.filter(
-    (t) => t.category === 'extra' && t.id !== 'weather' && isToolEnabled(t.id)
+    (t) => t.category === 'extra' && t.id !== 'weather' && t.id !== 'useful_links' && isToolEnabled(t.id)
   );
 
   useEffect(() => {
@@ -1411,6 +1412,34 @@ export default function DashboardPage() {
           {/* Weather Widget */}
           {isToolEnabled('weather') && <WeatherWidget />}
 
+          {/* Honningbørsen (pilot + verktøykasse) */}
+          {isToolEnabled('honey_exchange') && isPilotFeatureEnabled(profile, 'honey_exchange') && (
+            <Link href="/honey-exchange" className="block">
+              <div className="rounded-2xl p-4 shadow-sm border border-amber-100 bg-gradient-to-r from-amber-50 via-orange-50 to-yellow-50 hover:from-amber-100 hover:via-orange-100 hover:to-yellow-100 transition-colors">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <div className="w-9 h-9 rounded-xl bg-white/80 border border-amber-100 flex items-center justify-center text-amber-600 text-xl">
+                        🍯
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-black text-gray-900 leading-tight">Honningbørsen</div>
+                        <div className="text-xs font-bold text-amber-800">
+                          Kjøp og salg av honning
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="shrink-0">
+                    <div className="px-4 py-2 rounded-xl bg-white text-amber-700 font-black text-sm border border-amber-100 shadow-sm">
+                      Åpne
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </Link>
+          )}
+
           {pinnedExtraTools.length > 0 && (
             <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4">
               <div className="flex items-center justify-between gap-3">
@@ -1567,18 +1596,20 @@ export default function DashboardPage() {
           </Link>
           )} */}
 
-          {/* External Links (Moved Up) */}
-          <div className="space-y-1 pt-1">
-              <h3 className="text-[10px] font-bold text-gray-500 uppercase px-1">Nyttige lenker</h3>
-              <div className="grid grid-cols-3 gap-1.5">
-                  <ExternalLinkButton href="https://leksystem.no/" label="LEKSYSTEM" imageSrc="/images/logos/lek_honning.png" />
-                  <ExternalLinkButton href="https://reddenbie.no/" label="REDD EN BIE" imageSrc="/images/logos/reddenbie.svg" />
-                  <ExternalLinkButton href="https://norges-birokterlag.no" label="BIRØKTERLAG" imageSrc="/images/logos/norbi.svg" />
-                  <ExternalLinkButton href="https://honninglandet.no/nyheter/nm-i-honning-2025/" label="NM HONNING" imageSrc="/images/logos/honninglandet.png" />
-                  <ExternalLinkButton href="https://mattilsynet.no" label="MATTILSYNET" imageSrc="/images/logos/mattilsynet.png" />
-                  <ExternalLinkButton href="https://biehelse.no" label="BIEHELSE" imageSrc="/images/logos/biehelse.svg" />
-              </div>
-          </div>
+          {/* External Links (toggle via verktøykasse) */}
+          {isToolEnabled('useful_links') && (
+            <div className="space-y-1 pt-1">
+                <h3 className="text-[10px] font-bold text-gray-500 uppercase px-1">Nyttige lenker</h3>
+                <div className="grid grid-cols-3 gap-1.5">
+                    <ExternalLinkButton href="https://leksystem.no/" label="LEKSYSTEM" imageSrc="/images/logos/lek_honning.png" />
+                    <ExternalLinkButton href="https://reddenbie.no/" label="REDD EN BIE" imageSrc="/images/logos/reddenbie.svg" />
+                    <ExternalLinkButton href="https://norges-birokterlag.no" label="BIRØKTERLAG" imageSrc="/images/logos/norbi.svg" />
+                    <ExternalLinkButton href="https://honninglandet.no/nyheter/nm-i-honning-2025/" label="NM HONNING" imageSrc="/images/logos/honninglandet.png" />
+                    <ExternalLinkButton href="https://mattilsynet.no" label="MATTILSYNET" imageSrc="/images/logos/mattilsynet.png" />
+                    <ExternalLinkButton href="https://biehelse.no" label="BIEHELSE" imageSrc="/images/logos/biehelse.svg" />
+                </div>
+            </div>
+          )}
 
           {/* Recent Activity */}
           {recentLogs.length > 0 && (

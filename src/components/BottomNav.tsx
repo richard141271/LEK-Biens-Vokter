@@ -1,18 +1,43 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Home, Map, Box, Settings } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getFounderMeeting } from '@/app/actions/founder';
 import { useSigningAttention } from '@/hooks/useSigningAttention';
 import { createClient, getUserWithSessionFallback } from '@/utils/supabase/client';
 
 export default function BottomNav() {
   const pathname = usePathname();
+  const router = useRouter();
   const [hasMeeting, setHasMeeting] = useState(false);
   const [hasAdminNotifications, setHasAdminNotifications] = useState(false);
   const { hasAttention: hasSigningAttention, count: signingAttentionCount } = useSigningAttention();
+
+  // Long-press for settings → toolbox
+  const pressTimerRef = useRef<number | null>(null);
+  const longPressTriggeredRef = useRef(false);
+
+  const startSettingsPress = () => {
+    longPressTriggeredRef.current = false;
+    pressTimerRef.current = window.setTimeout(() => {
+      longPressTriggeredRef.current = true;
+      router.push('/settings#toolbox');
+    }, 500);
+  };
+
+  const endSettingsPress = () => {
+    if (pressTimerRef.current != null) {
+      window.clearTimeout(pressTimerRef.current);
+      pressTimerRef.current = null;
+    }
+  };
+
+  const handleSettingsClick = () => {
+    if (longPressTriggeredRef.current) return;
+    router.push('/settings');
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -106,9 +131,16 @@ export default function BottomNav() {
           <span className="text-[10px] font-medium">Bikuber</span>
         </Link>
 
-        <Link 
-          href="/settings" 
-          className={`flex flex-col items-center justify-center w-full h-full ${isActive('/settings') ? 'text-honey-600' : 'text-gray-400 hover:text-gray-600'}`}
+        <button
+          type="button"
+          onClick={handleSettingsClick}
+          onMouseDown={startSettingsPress}
+          onMouseUp={endSettingsPress}
+          onMouseLeave={endSettingsPress}
+          onTouchStart={startSettingsPress}
+          onTouchEnd={endSettingsPress}
+          onContextMenu={(e) => e.preventDefault()}
+          className={`flex flex-col items-center justify-center w-full h-full focus:outline-none ${isActive('/settings') ? 'text-honey-600' : 'text-gray-400 hover:text-gray-600'}`}
         >
           <div className="relative">
             <Settings className="w-6 h-6 mb-1" />
@@ -119,7 +151,7 @@ export default function BottomNav() {
             )}
           </div>
           <span className="text-[10px] font-medium">Innstillinger</span>
-        </Link>
+        </button>
       </div>
     </nav>
   );
