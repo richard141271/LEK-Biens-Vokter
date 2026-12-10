@@ -212,6 +212,7 @@ export default function AllHivesPage() {
       return;
     }
 
+    try {
     const user = await getUserWithSessionFallback(supabase);
     if (!user) {
       router.push('/login');
@@ -282,7 +283,9 @@ export default function AllHivesPage() {
           targetUserId = user.id;
           setActiveOwnerId(user.id);
         }
-      } catch {}
+      } catch (e) {
+        console.error('[hives] access/list failed:', e);
+      }
     }
 
     // Fetch all hives with apiary info (valgfritt filtrert på spesifikk bruker)
@@ -296,7 +299,7 @@ export default function AllHivesPage() {
 
     const data = await withTimeout(hiveQuery, 12000, 'Bikuber svarte ikke')
       .then((res) => res.data)
-      .catch(() => null);
+      .catch((e) => { console.error('[hives] hive query failed:', e); return null; });
 
     if (data) {
       const list = Array.isArray(data) ? data : [];
@@ -320,7 +323,11 @@ export default function AllHivesPage() {
         })
       );
     } catch {}
-    setLoading(false);
+    } catch (e) {
+      console.error('[hives] fetchHives error:', e);
+    } finally {
+      setLoading(false);
+    }
   };
 
   // Filter hives based on search term

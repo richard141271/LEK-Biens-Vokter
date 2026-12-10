@@ -1,6 +1,6 @@
 import { defaultCache } from "@serwist/next/worker";
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
-import { CacheFirst, NetworkFirst, Serwist, StaleWhileRevalidate } from "serwist";
+import { CacheFirst, NetworkFirst, NetworkOnly, Serwist, StaleWhileRevalidate } from "serwist";
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -65,6 +65,11 @@ const serwist = new Serwist({
       handler: new NetworkFirst({
         cacheName: "static-data-assets",
       }),
+    },
+    // Never cache cross-origin requests (e.g. Supabase API/auth calls)
+    {
+      matcher: ({ sameOrigin }) => !sameOrigin,
+      handler: new NetworkOnly(),
     },
     ...defaultCache,
   ],

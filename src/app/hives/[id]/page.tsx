@@ -226,6 +226,7 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
         return;
     }
 
+    try {
     // Fetch Hive with Apiary info
     const { data: hiveData, error: hiveError } = await supabase
       .from('hives')
@@ -235,6 +236,7 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
 
     if (hiveError) {
       console.error('Error fetching hive:', hiveError);
+      setLoading(false);
       return;
     }
 
@@ -350,8 +352,11 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
     } else if (inspectionsData) {
       setInspections(inspectionsData);
     }
-
-    setLoading(false);
+    } catch (e) {
+      console.error('[hive detail] fetchHiveDetails error:', e);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const submitOfflineInspection = async () => {
