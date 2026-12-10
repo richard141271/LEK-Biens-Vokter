@@ -20,6 +20,7 @@ export default function EditApiaryPage({ params }: { params: Promise<{ id: strin
   const [showMapPicker, setShowMapPicker] = useState(false);
   const router = useRouter();
   const supabase = createClient();
+  const { id } = use(params);
 
   const parseLatLng = (value: string | null | undefined): [number, number] | null => {
     if (!value) return null;
@@ -44,7 +45,7 @@ export default function EditApiaryPage({ params }: { params: Promise<{ id: strin
         const { data, error } = await supabase
           .from('apiaries')
           .select('*')
-          .eq('id', use(params).id)
+          .eq('id', id)
           .single();
 
         if (error) throw error;
@@ -59,14 +60,14 @@ export default function EditApiaryPage({ params }: { params: Promise<{ id: strin
       } catch (error) {
         console.error('Error fetching apiary:', error);
         alert('Kunne ikke laste inn bigård.');
-        router.push(`/apiaries/${use(params).id}`);
+        router.push(`/apiaries/${id}`);
       } finally {
         setLoading(false);
       }
     };
 
     fetchApiary();
-  }, [use(params).id]);
+  }, [id]);
 
   const handleGetLocation = () => {
     if (!isDeviceFeatureEnabled('location')) {
@@ -126,11 +127,11 @@ export default function EditApiaryPage({ params }: { params: Promise<{ id: strin
           longitude,
           registration_number: type === 'bil' ? registrationNumber : null,
         })
-        .eq('id', use(params).id);
+        .eq('id', id);
 
       if (error) throw error;
 
-      router.push(`/apiaries/${use(params).id}`);
+      router.push(`/apiaries/${id}`);
       router.refresh(); // Ensure the data is refreshed
     } catch (error: any) {
       alert('Feil ved lagring: ' + error.message);
@@ -147,7 +148,7 @@ export default function EditApiaryPage({ params }: { params: Promise<{ id: strin
     <div className="min-h-screen bg-gray-50 pb-20">
       {/* Header */}
       <header className="bg-white border-b border-gray-200 px-4 py-4 flex items-center gap-4 sticky top-0 z-10">
-        <Link href={`/apiaries/${use(params).id}`} className="p-2 -ml-2 hover:bg-gray-100 rounded-full">
+        <Link href={`/apiaries/${id}`} className="p-2 -ml-2 hover:bg-gray-100 rounded-full">
           <ArrowLeft className="w-6 h-6 text-gray-600" />
         </Link>
         <h1 className="text-xl font-bold text-gray-900">Rediger lokasjon</h1>

@@ -94,6 +94,8 @@ export default function IncidentPage({ params }: { params: Promise<{ id: string 
     const [alertSent, setAlertSent] = useState(false);
     const [currentUser, setCurrentUser] = useState<any>(null);
 
+    const { id } = use(params);
+
     useEffect(() => {
         const supabase = createClient();
         supabase.auth.getUser().then(({ data: { user } }) => {
@@ -103,7 +105,7 @@ export default function IncidentPage({ params }: { params: Promise<{ id: string 
             }
         });
         fetchData();
-    }, [use(params).id]);
+    }, [id]);
 
     // Sync sliderValue with radius when radius changes externally (e.g. initial load)
     useEffect(() => {
@@ -148,7 +150,7 @@ Mattilsynet`
 
     async function fetchData() {
         try {
-            const result = await getIncidentData(use(params).id);
+            const result = await getIncidentData(id);
             
             if (result.error || !result.success) {
                 console.error("Server Action Error:", result.error);
@@ -287,7 +289,7 @@ Mattilsynet`
 
     async function handleStatusUpdate(newStatus: string) {
         try {
-            const result = await updateIncidentStatus(use(params).id, newStatus);
+            const result = await updateIncidentStatus(id, newStatus);
             if (result.error) throw new Error(result.error);
             setIncidentStatus(newStatus);
         } catch (e) {
@@ -300,7 +302,7 @@ Mattilsynet`
         try {
             // Clean "(Mistenkt)" from string if present for storage
             const cleanDisease = newDisease.replace(' (Mistenkt)', '');
-            const result = await updateIncidentDisease(use(params).id, cleanDisease);
+            const result = await updateIncidentDisease(id, cleanDisease);
             if (result.error) throw new Error(result.error);
             
             // Optimistically update local state
@@ -319,7 +321,7 @@ Mattilsynet`
     async function handleClaim() {
         if (!confirm('Er du sikker på at du vil knytte dette varselet til din bruker?')) return;
         try {
-            await claimAlert(use(params).id);
+            await claimAlert(id);
             alert('Varselet er nå knyttet til din bruker!');
             window.location.reload();
         } catch (e: any) {
@@ -331,7 +333,7 @@ Mattilsynet`
         setSendingAlert(true);
         try {
             const emails = affectedList.map(a => a.users?.email).filter(Boolean);
-            const result = await sendZoneAlert(use(params).id, radius, emails, alertMessage);
+            const result = await sendZoneAlert(id, radius, emails, alertMessage);
             
             if (result.success) {
                 setAlertSent(true);

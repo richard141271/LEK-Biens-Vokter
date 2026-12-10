@@ -83,7 +83,8 @@ const DISEASES: Record<DiseaseKey, {
 
 export default function DiseaseShortPage({ params }: { params: Promise<{ slug: DiseaseKey }> }) {
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
-  const key = use(params).slug;
+  const { slug } = use(params);
+  const key = slug;
   const d = DISEASES[key];
 
   if (!d) {

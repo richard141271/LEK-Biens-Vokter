@@ -8,6 +8,7 @@ import { ArrowLeft, Box, CheckCircle, MapPin, Truck, AlertCircle, User, Phone, M
 export default function MissionDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
+  const { id } = use(params);
   const [mission, setMission] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [checklist, setChecklist] = useState<any>({});
@@ -18,7 +19,7 @@ export default function MissionDetailsPage({ params }: { params: Promise<{ id: s
     const { data, error } = await supabase
       .from('rentals')
       .select('*')
-      .eq('id', use(params).id)
+      .eq('id', id)
       .single();
 
     if (error) {
@@ -30,7 +31,7 @@ export default function MissionDetailsPage({ params }: { params: Promise<{ id: s
       }
     }
     setLoading(false);
-  }, [use(params).id, supabase]);
+  }, [id, supabase]);
 
   useEffect(() => {
     fetchMission();
@@ -89,7 +90,7 @@ export default function MissionDetailsPage({ params }: { params: Promise<{ id: s
           delivery_checklist: checklist,
           notes: mission.notes + `\n\nLevert av birøkter (Signert: ${signature})`
         })
-        .eq('id', use(params).id);
+        .eq('id', id);
 
       if (error) throw error;
 

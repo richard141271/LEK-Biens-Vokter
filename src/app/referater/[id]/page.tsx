@@ -45,6 +45,7 @@ const ERROR_TITLE = 'Transkripsjon feilet – lydopptaket er lagret';
 export default function MeetingNoteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const supabase = createClient();
   const router = useRouter();
+  const { id } = use(params);
 
   const [loading, setLoading] = useState(true);
   const [note, setNote] = useState<MeetingNoteDetail | null>(null);
@@ -68,14 +69,14 @@ export default function MeetingNoteDetailPage({ params }: { params: Promise<{ id
       } = await supabase.auth.getUser();
 
       if (!user) {
-        router.push(`/login?next=/referater/${use(params).id}`);
+        router.push(`/login?next=/referater/${id}`);
         return;
       }
 
       const { data } = await supabase
         .from('meeting_notes')
         .select('*')
-        .eq('id', use(params).id)
+        .eq('id', id)
         .single();
 
       if (!data) {
@@ -97,7 +98,7 @@ export default function MeetingNoteDetailPage({ params }: { params: Promise<{ id
             headers: {
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ id: use(params).id }),
+            body: JSON.stringify({ id: id }),
           });
 
           if (!res.ok) {
@@ -123,7 +124,7 @@ export default function MeetingNoteDetailPage({ params }: { params: Promise<{ id
     };
 
     fetchNote();
-  }, [use(params).id, router, supabase]);
+  }, [id, router, supabase]);
 
   useEffect(() => {
     const maybeGenerate = async () => {

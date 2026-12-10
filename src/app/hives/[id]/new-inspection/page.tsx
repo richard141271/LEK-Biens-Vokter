@@ -1084,6 +1084,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
   const supabase = createClient();
   const router = useRouter();
+  const { id } = use(params);
 
   const [apiaryHives, setApiaryHives] = useState<Array<{ id: string; hive_number: any; name: any }>>([]);
   const apiaryHivesRef = useRef<Array<{ id: string; hive_number: any; name: any }>>([]);
@@ -1154,7 +1155,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           }
         } catch {}
       }
-      const currentId = String(use(params).id || '').trim();
+      const currentId = String(id || '').trim();
       const idx = list.findIndex((x) => String((x as any)?.id || '').trim() === currentId);
       const next = idx >= 0 ? list[idx + delta] : null;
       const nextId = String((next as any)?.id || '').trim();
@@ -1174,7 +1175,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       }, 120);
       setTimeout(() => setLastCommand(null), 3000);
     },
-    [isDemoActive, use(params).id, router]
+    [isDemoActive, id, router]
   );
 
   useEffect(() => {
@@ -1368,7 +1369,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     setEggsSeen('');
     setQueenSide(1);
     setQueenSideDbSupported(null);
-  }, [use(params).id]);
+  }, [id]);
 
   useEffect(() => {
     const isTwoQueen = Boolean((hive as any)?.two_queen_drift);
@@ -1417,7 +1418,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
   useEffect(() => {
     fetchHiveAndWeather();
-  }, [use(params).id]);
+  }, [id]);
 
   useEffect(() => {
     loadAliases();
@@ -1461,7 +1462,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     if (isDemoActive) return;
     if (!hive) return;
     const isTwoQueen = Boolean((hive as any)?.two_queen_drift);
-    const key = `${use(params).id}:${isTwoQueen ? queenSide : 0}`;
+    const key = `${id}:${isTwoQueen ? queenSide : 0}`;
     if (prefillKeyRef.current === key) return;
     prefillKeyRef.current = key;
 
@@ -1478,7 +1479,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           const res = await supabase
             .from('inspections')
             .select('queen_color, queen_year, brood_condition, honey_stores, temperament, status, created_at, queen_side')
-            .eq('hive_id', use(params).id)
+            .eq('hive_id', id)
             .eq('queen_side', queenSide)
             .order('created_at', { ascending: false })
             .limit(25);
@@ -1488,7 +1489,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
             const fallback = await supabase
               .from('inspections')
               .select('queen_color, queen_year, brood_condition, honey_stores, temperament, status, created_at')
-              .eq('hive_id', use(params).id)
+              .eq('hive_id', id)
               .order('created_at', { ascending: false })
               .limit(25);
             data = fallback.data as any;
@@ -1500,7 +1501,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           const res = await supabase
             .from('inspections')
             .select('queen_color, queen_year, brood_condition, honey_stores, temperament, status, created_at')
-            .eq('hive_id', use(params).id)
+            .eq('hive_id', id)
             .order('created_at', { ascending: false })
             .limit(25);
           data = res.data as any;
@@ -1574,7 +1575,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     };
 
     void run();
-  }, [hive, isOffline, isDemoActive, use(params).id, supabase, queenSide]);
+  }, [hive, isOffline, isDemoActive, id, supabase, queenSide]);
 
 
   const fetchHiveAndWeather = async () => {
@@ -1598,7 +1599,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         const offlineData = localStorage.getItem('offline_data');
         if (offlineData) {
           offlineParsed = JSON.parse(offlineData);
-          const foundHive = offlineParsed.hives?.find((h: any) => h.id === use(params).id);
+          const foundHive = offlineParsed.hives?.find((h: any) => h.id === id);
           if (foundHive) {
             loadedHive = foundHive;
             setHive(foundHive);
@@ -1624,7 +1625,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           supabase
             .from('hives')
             .select('name, hive_number, apiary_id, user_id, two_queen_drift')
-            .eq('id', use(params).id)
+            .eq('id', id)
             .single() as any,
           9000
         );
@@ -1634,7 +1635,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
             supabase
               .from('hives')
               .select('name, hive_number, apiary_id, user_id')
-              .eq('id', use(params).id)
+              .eq('id', id)
               .single() as any,
             9000
           );
@@ -1805,8 +1806,8 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     }
     const fileExt = file.name.split('.').pop() || 'jpg';
     const filePath = demoSessionId
-      ? `demo/${demoSessionId}/${use(params).id}/${opId}/${index}.${fileExt}`
-      : `${use(params).id}/${opId}/${index}.${fileExt}`;
+      ? `demo/${demoSessionId}/${id}/${opId}/${index}.${fileExt}`
+      : `${id}/${opId}/${index}.${fileExt}`;
 
     const { error: uploadError } = await supabase.storage
       .from('inspection-images')
@@ -1861,7 +1862,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         }
         await saveInspection({
           id: opId,
-          hiveId: use(params).id,
+          hiveId: id,
           action: 'FULL_INSPECTION',
           details: `Inspeksjon utført (Offline).${isTwoQueen ? ` Dronning ${queenSide}.` : ''} Status: ${status}.`,
           sharedWithMattilsynet: false, // Page doesn't have this field?
@@ -1869,7 +1870,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           data: {
             inspection: {
               id: opId,
-              hive_id: use(params).id,
+              hive_id: id,
               inspection_date: date,
               time: time,
               ...(isTwoQueen ? { queen_side: queenSide } : {}),
@@ -1908,7 +1909,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         setTimeout(() => {
           try {
             const list = apiaryHivesRef.current || [];
-            const currentId = String(use(params).id || '').trim();
+            const currentId = String(id || '').trim();
             const idx = list.findIndex((x) => String((x as any)?.id || '').trim() === currentId);
             const next = idx >= 0 ? list[idx + 1] : null;
             const nextId = String((next as any)?.id || '').trim();
@@ -1932,7 +1933,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         }
         await saveInspection({
           id: opId,
-          hiveId: use(params).id,
+          hiveId: id,
           action: 'FULL_INSPECTION',
           details: `Inspeksjon utført (Offline).${isTwoQueen ? ` Dronning ${queenSide}.` : ''} Status: ${status}.${performedActions.length ? ` Tiltak: ${performedActions.map(performedActionLabel).join(', ')}.` : ''}`,
           sharedWithMattilsynet: false,
@@ -1940,7 +1941,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           data: {
             inspection: {
               id: opId,
-              hive_id: use(params).id,
+              hive_id: id,
               inspection_date: date,
               time: time,
               ...(isTwoQueen ? { queen_side: queenSide } : {}),
@@ -1980,7 +1981,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         setTimeout(() => {
           try {
             const list = apiaryHivesRef.current || [];
-            const currentId = String(use(params).id || '').trim();
+            const currentId = String(id || '').trim();
             const idx = list.findIndex((x) => String((x as any)?.id || '').trim() === currentId);
             const next = idx >= 0 ? list[idx + 1] : null;
             const nextId = String((next as any)?.id || '').trim();
@@ -2033,7 +2034,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-lek-demo-source': 'demo-ui' },
           body: JSON.stringify({
-            hiveId: use(params).id,
+            hiveId: id,
             operationId: opId,
             details,
             inspection: {
@@ -2128,7 +2129,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           : baseNotes;
       const insertPayload: any = {
           id: opId,
-          hive_id: use(params).id,
+          hive_id: id,
           user_id: String((hive as any)?.user_id || user.id),
           inspection_date: date,
           time: time,
@@ -2177,14 +2178,14 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           status: hiveStatusToSave,
           last_inspection_date: date 
         }) 
-        .eq('id', use(params).id);
+        .eq('id', id);
 
       // 3. Log Activity
       const { error: logError } = await supabase
         .from('hive_logs')
         .insert({
           id: opId,
-          hive_id: use(params).id,
+          hive_id: id,
           user_id: user.id,
           action: 'INSPEKSJON',
           details: `Inspeksjon utført.${isTwoQueen ? ` Dronning ${queenSide}.` : ''} Status: ${status}. Temp: ${temperature}°C.${performedActions.length ? ` Tiltak: ${performedActions.map(performedActionLabel).join(', ')}.` : ''} ${notes ? 'Notater lagt til.' : ''}`
@@ -2204,7 +2205,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       setTimeout(() => {
         try {
           const list = apiaryHivesRef.current || [];
-          const currentId = String(use(params).id || '').trim();
+          const currentId = String(id || '').trim();
           const idx = list.findIndex((x) => String((x as any)?.id || '').trim() === currentId);
           const next = idx >= 0 ? list[idx + 1] : null;
           const nextId = String((next as any)?.id || '').trim();
@@ -2234,7 +2235,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
           await saveInspection({
             id: opId,
-            hiveId: use(params).id,
+            hiveId: id,
             action: 'FULL_INSPECTION',
             details: `Inspeksjon utført (Offline).${isTwoQueen ? ` Dronning ${queenSide}.` : ''} Status: ${status}.${performedActions.length ? ` Tiltak: ${performedActions.map(performedActionLabel).join(', ')}.` : ''}`,
             sharedWithMattilsynet: false,
@@ -2242,7 +2243,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
             data: {
               inspection: {
                 id: opId,
-                hive_id: use(params).id,
+                hive_id: id,
                 inspection_date: date,
                 time: time,
                 ...(isTwoQueen ? { queen_side: queenSide } : {}),
@@ -2282,7 +2283,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           setTimeout(() => {
             try {
               const list = apiaryHivesRef.current || [];
-              const currentId = String(use(params).id || '').trim();
+              const currentId = String(id || '').trim();
               const idx = list.findIndex((x) => String((x as any)?.id || '').trim() === currentId);
               const next = idx >= 0 ? list[idx + 1] : null;
               const nextId = String((next as any)?.id || '').trim();
