@@ -18,6 +18,15 @@
   animation: menu-pop 0.15s ease-out;
 }
 
+/* Hindre iOS tekstutvalg/callout-meny på lang-trykk (f.eks. botnav) */
+.no-callout {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+
 :root {
   --foreground-rgb: 0, 0, 0;
   --background-start-rgb: 255, 255, 255;

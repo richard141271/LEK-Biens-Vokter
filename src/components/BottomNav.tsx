@@ -44,6 +44,11 @@ export default function BottomNav() {
     router.push('/settings');
   };
 
+  // Forhindre at iOS viser sin native callout/tekstmeny ved lang-trykk
+  const preventCallout = (e: React.SyntheticEvent) => {
+    e.preventDefault();
+  };
+
   // Lukk meny ved klikk utenfor
   useEffect(() => {
     if (!showSettingsMenu) return;
@@ -115,7 +120,7 @@ export default function BottomNav() {
   const isActive = (path: string) => pathname === path || pathname.startsWith(path + '/');
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 pb-safe z-[100]">
+    <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 pb-safe z-[100] no-callout select-none">
       <div className="flex justify-around items-center h-16">
         <Link 
           href="/dashboard" 
@@ -149,7 +154,7 @@ export default function BottomNav() {
           <span className="text-[10px] font-medium">Bikuber</span>
         </Link>
 
-        <div className="relative flex flex-col items-center justify-center w-full h-full">
+        <div className="relative flex flex-col items-center justify-center w-full h-full no-callout select-none">
           <button
             type="button"
             onClick={handleSettingsClick}
@@ -158,8 +163,9 @@ export default function BottomNav() {
             onMouseLeave={endSettingsPress}
             onTouchStart={startSettingsPress}
             onTouchEnd={endSettingsPress}
-            onContextMenu={(e) => e.preventDefault()}
-            className={`flex flex-col items-center justify-center w-full h-full focus:outline-none ${isActive('/settings') ? 'text-honey-600' : 'text-gray-400 hover:text-gray-600'}`}
+            onContextMenu={preventCallout}
+            onSelect={preventCallout}
+            className={`flex flex-col items-center justify-center w-full h-full focus:outline-none no-callout select-none ${isActive('/settings') ? 'text-honey-600' : 'text-gray-400 hover:text-gray-600'}`}
           >
             <div className="relative">
               <Settings className="w-6 h-6 mb-1" />
