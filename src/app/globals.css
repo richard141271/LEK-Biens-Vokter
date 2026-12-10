@@ -2,6 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Animasjon for lang-trykk popup-meny (BankID-stil) */
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-menu-pop {
+  animation: menu-pop 0.15s ease-out;
+}
+
 :root {
   --foreground-rgb: 0, 0, 0;
   --background-start-rgb: 255, 255, 255;

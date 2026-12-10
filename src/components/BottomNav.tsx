@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Home, Map, Box, Settings } from 'lucide-react';
+import { Home, Map, Box, Settings, Package, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { getFounderMeeting } from '@/app/actions/founder';
 import { useSigningAttention } from '@/hooks/useSigningAttention';
@@ -15,15 +15,16 @@ export default function BottomNav() {
   const [hasAdminNotifications, setHasAdminNotifications] = useState(false);
   const { hasAttention: hasSigningAttention, count: signingAttentionCount } = useSigningAttention();
 
-  // Long-press for settings → toolbox
+  // BankID-stil lang-trykk meny for Innstillinger
+  const [showSettingsMenu, setShowSettingsMenu] = useState(false);
   const pressTimerRef = useRef<number | null>(null);
-  const longPressTriggeredRef = useRef(false);
+  const menuTriggeredRef = useRef(false);
 
   const startSettingsPress = () => {
-    longPressTriggeredRef.current = false;
+    menuTriggeredRef.current = false;
     pressTimerRef.current = window.setTimeout(() => {
-      longPressTriggeredRef.current = true;
-      router.push('/settings#toolbox');
+      menuTriggeredRef.current = true;
+      setShowSettingsMenu(true);
     }, 500);
   };
 
@@ -34,10 +35,27 @@ export default function BottomNav() {
     }
   };
 
+  // Kort klikk → innstillinger (hvis menyen ikke ble trigget)
   const handleSettingsClick = () => {
-    if (longPressTriggeredRef.current) return;
+    if (menuTriggeredRef.current) {
+      menuTriggeredRef.current = false;
+      return;
+    }
     router.push('/settings');
   };
+
+  // Lukk meny ved klikk utenfor
+  useEffect(() => {
+    if (!showSettingsMenu) return;
+    const onClick = () => setShowSettingsMenu(false);
+    const onScroll = () => setShowSettingsMenu(false);
+    window.addEventListener('click', onClick);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      window.removeEventListener('click', onClick);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [showSettingsMenu]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -131,27 +149,69 @@ export default function BottomNav() {
           <span className="text-[10px] font-medium">Bikuber</span>
         </Link>
 
-        <button
-          type="button"
-          onClick={handleSettingsClick}
-          onMouseDown={startSettingsPress}
-          onMouseUp={endSettingsPress}
-          onMouseLeave={endSettingsPress}
-          onTouchStart={startSettingsPress}
-          onTouchEnd={endSettingsPress}
-          onContextMenu={(e) => e.preventDefault()}
-          className={`flex flex-col items-center justify-center w-full h-full focus:outline-none ${isActive('/settings') ? 'text-honey-600' : 'text-gray-400 hover:text-gray-600'}`}
-        >
-          <div className="relative">
-            <Settings className="w-6 h-6 mb-1" />
-            {hasSigningAttention && (
-              <span className="min-w-[18px] h-[18px] px-1 bg-red-500 text-white border-2 border-white rounded-full absolute -top-1.5 -right-2 inline-flex items-center justify-center text-[10px] font-black leading-none animate-pulse">
-                {signingAttentionCount > 99 ? '99+' : signingAttentionCount}
-              </span>
-            )}
-          </div>
-          <span className="text-[10px] font-medium">Innstillinger</span>
-        </button>
+        <div className="relative flex flex-col items-center justify-center w-full h-full">
+          <button
+            type="button"
+            onClick={handleSettingsClick}
+            onMouseDown={startSettingsPress}
+            onMouseUp={endSettingsPress}
+            onMouseLeave={endSettingsPress}
+            onTouchStart={startSettingsPress}
+            onTouchEnd={endSettingsPress}
+            onContextMenu={(e) => e.preventDefault()}
+            className={`flex flex-col items-center justify-center w-full h-full focus:outline-none ${isActive('/settings') ? 'text-honey-600' : 'text-gray-400 hover:text-gray-600'}`}
+          >
+            <div className="relative">
+              <Settings className="w-6 h-6 mb-1" />
+              {hasSigningAttention && (
+                <span className="min-w-[18px] h-[18px] px-1 bg-red-500 text-white border-2 border-white rounded-full absolute -top-1.5 -right-2 inline-flex items-center justify-center text-[10px] font-black leading-none animate-pulse">
+                  {signingAttentionCount > 99 ? '99+' : signingAttentionCount}
+                </span>
+              )}
+            </div>
+            <span className="text-[10px] font-medium">Innstillinger</span>
+          </button>
+
+          {/* BankID-stil popup-meny ved lang-trykk */}
+          {showSettingsMenu && (
+            <div
+              className="absolute bottom-full right-2 mb-2 w-48 bg-white rounded-2xl shadow-2xl border border-gray-200 overflow-hidden animate-menu-pop"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-3 py-2 bg-gray-50 border-b border-gray-100">
+                <div className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Gå til</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSettingsMenu(false);
+                  router.push('/settings');
+                }}
+                className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors text-left"
+              >
+                <Settings className="w-5 h-5 text-gray-500" />
+                <div className="flex-1">
+                  <div className="font-bold text-sm text-gray-900">Innstillinger</div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-gray-300" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSettingsMenu(false);
+                  router.push('/settings#toolbox');
+                }}
+                className="w-full flex items-center gap-3 px-4 py-3 hover:bg-honey-50 transition-colors text-left border-t border-gray-100"
+              >
+                <Package className="w-5 h-5 text-honey-600" />
+                <div className="flex-1">
+                  <div className="font-bold text-sm text-gray-900">Verktøykassen</div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-gray-300" />
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </nav>
   );

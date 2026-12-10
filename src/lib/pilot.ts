@@ -43,17 +43,24 @@ export const PILOT_FEATURES: PilotFeature[] = [
 type ProfileLike = {
   is_pilot_user?: unknown;
   feature_overrides?: unknown;
+  role?: unknown;
 } | null | undefined;
 
 /**
  * Sjekker om en bruker har tilgang til en gitt pilot-funksjon.
- * Krever både at brukeren er pilot (`is_pilot_user === true`)
- * OG at funksjonen er aktivert i `feature_overrides`.
+ *
+ * Regler:
+ * - Admin har alltid tilgang til alle pilot-funksjoner (for testing og tilrettelegging).
+ * - Vanlige brukere må både være pilot (`is_pilot_user === true`)
+ *   OG ha funksjonen aktivert i `feature_overrides`.
  */
 export function isPilotFeatureEnabled(
   profile: ProfileLike,
   featureKey: PilotFeatureKey | string
 ): boolean {
+  // Admin har alltid tilgang til alle pilot-funksjoner
+  if (profile?.role === 'admin') return true;
+
   const isPilot = typeof profile?.is_pilot_user === 'boolean'
     ? profile.is_pilot_user
     : false;
@@ -71,11 +78,15 @@ export function isPilotFeatureEnabled(
 
 /**
  * Returnerer en brukers pilot-tilgangsoversikt.
+ * Admin regnes som pilot med tilgang til alle funksjoner.
  */
 export function getPilotAccess(profile: ProfileLike) {
-  const isPilot = typeof profile?.is_pilot_user === 'boolean'
-    ? profile.is_pilot_user
-    : false;
+  const isAdmin = profile?.role === 'admin';
+  const isPilot = isAdmin || (
+    typeof profile?.is_pilot_user === 'boolean'
+      ? profile.is_pilot_user
+      : false
+  );
 
   const enabledFeatures: PilotFeatureKey[] = [];
   if (isPilot) {

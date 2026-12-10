@@ -1133,6 +1133,15 @@ export default function SettingsPage() {
                                     )}
                                   </div>
                                 )}
+                                {tool.id === 'honey_exchange' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => router.push('/honey-exchange')}
+                                    className="text-xs bg-white border border-gray-300 px-3 py-2 rounded-lg font-bold text-gray-700 hover:bg-gray-100 flex items-center gap-1"
+                                  >
+                                    Åpne Honningbørsen <ArrowRight className="w-3 h-3" />
+                                  </button>
+                                )}
                               </div>
                             )}
                           </div>
@@ -1145,7 +1154,7 @@ export default function SettingsPage() {
                     <h5 className="font-bold text-gray-900 text-sm mb-3">Ekstra verktøy</h5>
                     <div className="grid grid-cols-1 gap-3 mb-3">
                       {TOOLBOX_TOOLS.filter((tool) =>
-                        ['weather', 'qr_scan', 'mass_scan'].includes(tool.id)
+                        ['weather', 'qr_scan', 'mass_scan', 'useful_links'].includes(tool.id)
                       ).map((tool) => {
                         const enabled = isToolEnabled(tool.id);
                         return (
