@@ -6,7 +6,7 @@ export default function HoneyExchangeLayout({
   children: React.ReactNode;
 }) {
   return (
-    <PilotGate feature="honey_exchange">
+    <PilotGate feature="honey_exchange" allowRoles={['market_visitor']}>
       {children}
     </PilotGate>
   );

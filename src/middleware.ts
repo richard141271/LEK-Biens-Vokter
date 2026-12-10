@@ -143,7 +143,8 @@ export async function middleware(request: NextRequest) {
     } = await supabase.auth.getUser()
 
     if (pathname === '/') {
-      const target = user ? '/dashboard' : '/signin'
+      const userRole = (user?.user_metadata as any)?.role
+      const target = user ? (userRole === 'market_visitor' ? '/honey-exchange' : '/dashboard') : '/signin'
       const redirectUrl = request.nextUrl.clone()
       redirectUrl.pathname = target
       redirectUrl.search = ''
@@ -158,9 +159,10 @@ export async function middleware(request: NextRequest) {
     if (pathname === '/signin' && user) {
       const nextParam = request.nextUrl.searchParams.get('next')
       const safeNext = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : null
+      const userRole = (user.user_metadata as any)?.role
 
       const redirectUrl = request.nextUrl.clone()
-      redirectUrl.pathname = safeNext || '/dashboard'
+      redirectUrl.pathname = safeNext || (userRole === 'market_visitor' ? '/honey-exchange' : '/dashboard')
       redirectUrl.search = ''
 
       const redirectResponse = NextResponse.redirect(redirectUrl)
@@ -201,6 +203,19 @@ export async function middleware(request: NextRequest) {
       const requestedPath = `${pathname}${request.nextUrl.search || ''}`
       redirectUrl.searchParams.set('next', requestedPath)
 
+      const redirectResponse = NextResponse.redirect(redirectUrl)
+      for (const cookie of response.cookies.getAll()) {
+        redirectResponse.cookies.set(cookie)
+      }
+      return redirectResponse
+    }
+
+    // Market visitors can only access the honey exchange
+    const userRole = (user.user_metadata as any)?.role
+    if (userRole === 'market_visitor' && !pathname.startsWith('/honey-exchange')) {
+      const redirectUrl = request.nextUrl.clone()
+      redirectUrl.pathname = '/honey-exchange'
+      redirectUrl.search = ''
       const redirectResponse = NextResponse.redirect(redirectUrl)
       for (const cookie of response.cookies.getAll()) {
         redirectResponse.cookies.set(cookie)

@@ -10,13 +10,16 @@ type PilotGateProps = {
   children: ReactNode;
   /** Vises når brukeren ikke har tilgang. Default: låst-kort. */
   fallback?: ReactNode;
+  /** Tillat tilgang for disse rollene (uavhengig av pilot-status). */
+  allowRoles?: string[];
 };
 
 /**
  * Viser barnet bare hvis den innloggede brukeren har pilot-tilgang
- * til den oppgitte funksjonen. Ellers vises en "låst"-melding.
+ * til den oppgitte funksjonen, eller har en av rollene i allowRoles.
+ * Ellers vises en "låst"-melding.
  */
-export function PilotGate({ feature, children, fallback }: PilotGateProps) {
+export function PilotGate({ feature, children, fallback, allowRoles }: PilotGateProps) {
   const supabase = useMemo(() => createClient(), []);
   const [loading, setLoading] = useState(true);
   const [hasAccess, setHasAccess] = useState(false);
@@ -34,12 +37,17 @@ export function PilotGate({ feature, children, fallback }: PilotGateProps) {
 
         const { data } = await supabase
           .from('profiles')
-          .select('is_pilot_user, feature_overrides')
+          .select('is_pilot_user, feature_overrides, role')
           .eq('id', user.id)
           .maybeSingle();
 
         if (isMounted) {
-          setHasAccess(isPilotFeatureEnabled(data || {}, feature));
+          const profile: any = data || {};
+          // Sjekk om brukeren har en tillatt rolle
+          const roleOk = allowRoles?.includes(profile.role) || false;
+          // Sjekk om brukeren har pilot-tilgang
+          const pilotOk = isPilotFeatureEnabled(profile, feature);
+          setHasAccess(roleOk || pilotOk);
         }
       } catch {
         if (isMounted) setHasAccess(false);
@@ -52,7 +60,7 @@ export function PilotGate({ feature, children, fallback }: PilotGateProps) {
     return () => {
       isMounted = false;
     };
-  }, [supabase, feature]);
+  }, [supabase, feature, allowRoles]);
 
   if (loading) {
     return <div className="p-4 text-sm text-gray-500">Laster...</div>;
