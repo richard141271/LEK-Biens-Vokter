@@ -6,7 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { getMailService } from '@/services/mail';
 
 export async function getFounderStatus() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: 'Not authenticated' };
 
@@ -43,7 +43,7 @@ export async function getFounderStatus() {
 }
 
 export async function updateAgreementCheck(key: string, checked: boolean) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: 'Not authenticated' };
 
@@ -125,7 +125,7 @@ export async function updateAgreementCheck(key: string, checked: boolean) {
 }
 
 export async function saveAmbitions(ambitions: any) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Not authenticated' };
 
@@ -179,7 +179,7 @@ export async function saveAmbitions(ambitions: any) {
 }
 
 export async function signAgreement() {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Not authenticated' };
 
@@ -230,7 +230,7 @@ export async function signAgreement() {
 }
 
 export async function exitFounder(reason: string) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Not authenticated' };
 
@@ -258,7 +258,7 @@ export async function exitFounder(reason: string) {
 }
 
 export async function logActivity(log: any) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Not authenticated' };
 
@@ -275,7 +275,7 @@ export async function logActivity(log: any) {
 }
 
 export async function getFounderLogs() {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return [];
 
@@ -289,12 +289,12 @@ export async function getFounderLogs() {
 }
 
 export async function repairFounderProfiles() {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Not authenticated' };
 
     // Use Admin Client for ALL database operations to bypass RLS
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     // Verify admin role using admin client (safer against RLS)
     const { data: profile } = await adminClient
@@ -365,11 +365,11 @@ export async function updateFounderFollowup(
     data: { notes?: string; status?: string; nextDate?: string | null },
     sendInvite: boolean = false
 ) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { success: false, error: 'Not authenticated' };
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     
     // Verify admin role
     const { data: profile } = await adminClient
@@ -398,8 +398,8 @@ export async function updateFounderFollowup(
     // Send Invite if requested
     if (sendInvite && data.nextDate) {
         try {
-            const mailService = getMailService(adminClient);
-            const supabase = createClient();
+            const mailService = await getMailService(adminClient);
+            const supabase = await createClient();
             const { data: { user: adminUser } } = await supabase.auth.getUser();
 
             if (adminUser) {
@@ -458,11 +458,11 @@ export async function updateFounderFollowup(
 }
 
 export async function getFounderFollowupStats() {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { actionNeeded: 0, upcomingMeetings: 0 };
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     
     // Verify admin role
     const { data: profile } = await adminClient
@@ -498,7 +498,7 @@ export async function getFounderFollowupStats() {
 }
 
 export async function getFounderMeeting() {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return null;
 
@@ -515,12 +515,12 @@ export async function getFounderMeeting() {
 }
 
 export async function getAllFoundersData() {
-    const supabase = createClient();
+    const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: 'Not authenticated' };
 
   // Use Admin Client for ALL database operations to bypass RLS
-  const adminClient = createAdminClient();
+  const adminClient = await createAdminClient();
 
   // Verify admin role
   const { data: profile } = await adminClient

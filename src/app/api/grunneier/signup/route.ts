@@ -12,11 +12,11 @@ function asString(v: any) {
 }
 
 async function getVerifiedContextForEmail(email: string) {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value || '';
   if (!token) return { ok: false, contactId: '' };
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data: magicToken } = await admin
     .from('magic_tokens')
     .select('email, expires_at, purpose, contact_id')
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Mangler data' }, { status: 400 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const verification = await getVerifiedContextForEmail(email);
     if (!verification.ok) {
       return NextResponse.json(

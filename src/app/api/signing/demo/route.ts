@@ -61,7 +61,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Kun tilgjengelig i staging' }, { status: 404 });
     }
 
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const { count } = await admin
       .from('sign_requests')
       .select('*', { count: 'exact', head: true })

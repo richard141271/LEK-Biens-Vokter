@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const token = String(body?.token || '').trim();
     if (!token) return NextResponse.json({ success: false, error: 'Mangler token' }, { status: 400 });
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const { data: invite, error: inviteError } = await admin
       .from('account_invites')
       .select('id, owner_id, role, can_write, can_delete, expires_at, accepted_at')

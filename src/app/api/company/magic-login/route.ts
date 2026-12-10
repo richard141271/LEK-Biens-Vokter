@@ -11,7 +11,7 @@ function getBaseUrl(request: Request) {
 }
 
 export async function GET(request: Request) {
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const url = new URL(request.url);
   const token = String(url.searchParams.get('token') || '').trim();
 

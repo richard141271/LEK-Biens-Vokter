@@ -9,11 +9,11 @@ export async function POST(request: Request) {
   try {
     let isAdmin = false;
     
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (user) {
-      const adminVerifier = createAdminClient();
+      const adminVerifier = await createAdminClient();
       const { data: adminProfile } = await adminVerifier
         .from('profiles')
         .select('role')
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
       return NextResponse.json({ error: 'Server mangler service role' }, { status: 500 });
     }
-    const client = createAdminClient();
+    const client = await createAdminClient();
     const mode = 'admin_client';
 
     // 1. Truncate survey_responses

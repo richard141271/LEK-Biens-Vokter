@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 
 const COOKIE_NAME = 'grunneier_token';
 
-export async function POST() {
+export function POST() {
   const res = NextResponse.json({ success: true });
   res.cookies.set({
     name: COOKIE_NAME,

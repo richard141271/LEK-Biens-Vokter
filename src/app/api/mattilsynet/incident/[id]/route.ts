@@ -6,10 +6,10 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
@@ -17,7 +17,7 @@ export async function GET(
     }
 
     // Verify access
-    const adminVerifier = createAdminClient();
+    const adminVerifier = await createAdminClient();
     const { data: adminProfile } = await adminVerifier
       .from('profiles')
       .select('role')
@@ -30,7 +30,7 @@ export async function GET(
       return NextResponse.json({ error: 'Ingen tilgang' }, { status: 403 });
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     // 1. Fetch Alert Details
     const { data: alert, error: alertError } = await adminClient
@@ -47,7 +47,7 @@ export async function GET(
             )
         )
       `)
-      .eq('id', params.id)
+      .eq('id', (await params).id)
       .single();
 
     if (alertError) {

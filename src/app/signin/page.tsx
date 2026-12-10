@@ -2,10 +2,10 @@ import Link from 'next/link';
 import { signIn } from './actions';
 
 interface SignInPageProps {
-  searchParams?: {
+  searchParams?: Promise<{
     error?: string | string[];
     next?: string | string[];
-  };
+  }>;
 }
 
 const messages: Record<string, string> = {
@@ -21,10 +21,10 @@ function firstValue(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-export default function SignInPage({ searchParams }: SignInPageProps) {
-  const requestedNext = firstValue(searchParams?.next) || '';
+export default async function SignInPage({ searchParams }: SignInPageProps) {
+  const requestedNext = firstValue((await searchParams)?.next) || '';
   const next = requestedNext.startsWith('/') && !requestedNext.startsWith('//') ? requestedNext : '';
-  const error = firstValue(searchParams?.error) || '';
+  const error = firstValue((await searchParams)?.error) || '';
   const message = messages[error];
   const isRentalFlow = next.includes('lei-en-kube');
   const backPath = next ? `/signin?next=${encodeURIComponent(next)}` : '/signin';

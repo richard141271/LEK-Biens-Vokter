@@ -219,7 +219,7 @@ const transcribeWithOpenAI = async (buffer: Buffer, mimeType: string, fileName: 
 
 export async function POST(request: Request) {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
 
     const {
       data: { user },
@@ -229,7 +229,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });
     }
 
-    const body = (await request.json().catch(() => ({}))) as { id?: string };
+    const body = await request.json().catch(() => ({})) as { id?: string };
     if (!body.id) {
       return NextResponse.json({ error: 'Mangler referat-id' }, { status: 400 });
     }
@@ -267,7 +267,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Mangler lydfil' }, { status: 400 });
       }
 
-      const admin = createAdminClient();
+      const admin = await createAdminClient();
       const bucketName = 'meeting-audio';
       const audioPath = note.audio_url;
 

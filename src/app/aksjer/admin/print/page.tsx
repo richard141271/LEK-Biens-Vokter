@@ -15,13 +15,13 @@ function isMissingDbObjectError(message: string | null | undefined) {
 }
 
 export default async function StockAdminPrintPage() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect('/aksjer/signin');
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
   if (profile?.role !== 'admin') redirect('/aksjer/dashboard');
 

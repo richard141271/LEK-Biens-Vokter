@@ -6,7 +6,7 @@ export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
 
     const {
       data: { user },
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });
     }
 
-    const body = (await request.json()) as { id?: string; audioPath?: string };
+    const body = await request.json() as { id?: string; audioPath?: string };
 
     if (!body.id && !body.audioPath) {
       return NextResponse.json({ error: 'Mangler referat-id eller lydsti' }, { status: 400 });
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Ingen lydfil knyttet til referatet' }, { status: 400 });
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     const bucketName = 'meeting-audio';
 
     const { data: signed, error: signedError } = await adminClient.storage

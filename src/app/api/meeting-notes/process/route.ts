@@ -171,7 +171,7 @@ const summarizeWithOpenAI = async (transcript: string) => {
 
 export async function POST(request: Request) {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
 
     const {
       data: { user },
@@ -181,7 +181,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     const bucketName = 'meeting-audio';
 
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -231,7 +231,7 @@ export async function POST(request: Request) {
     let buffer: Buffer | null = null;
 
     if (contentType.includes('application/json')) {
-      const body = (await request.json().catch(() => ({}))) as {
+      const body = await request.json().catch(() => ({})) as {
         audioPath?: string;
         duration_seconds?: number | string;
         mimeType?: string;

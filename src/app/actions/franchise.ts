@@ -3,7 +3,7 @@
 import { createAdminClient } from "@/utils/supabase/admin";
 
 export async function getFranchiseUnitById(id: string) {
-    const supabase = createAdminClient();
+    const supabase = await createAdminClient();
     
     try {
         const { data, error } = await supabase
@@ -28,7 +28,7 @@ export async function getFranchiseUnitById(id: string) {
 }
 
 export async function getFranchiseMessages(unitId: string) {
-    const supabase = createAdminClient();
+    const supabase = await createAdminClient();
     
     try {
         const { data, error } = await supabase

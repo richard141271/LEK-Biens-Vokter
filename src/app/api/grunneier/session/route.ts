@@ -9,10 +9,10 @@ const COOKIE_NAME = 'grunneier_token';
 
 export async function GET(request: Request) {
   try {
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
     const token = cookieStore.get(COOKIE_NAME)?.value || '';
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
 
     const normalizeEmail = (v: unknown) => String(v || '').trim().toLowerCase();
 
@@ -65,7 +65,7 @@ export async function GET(request: Request) {
     }
 
     if (!email) {
-      const supabase = createClient();
+      const supabase = await createClient();
       const {
         data: { user },
       } = await supabase.auth.getUser();

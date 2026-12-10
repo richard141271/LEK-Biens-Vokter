@@ -4,9 +4,9 @@ import { createAdminClient } from '@/utils/supabase/admin';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-export async function POST(request: Request, context: { params: { token: string } }) {
+export async function POST(request: Request, context: { params: Promise<{ token: string }> }) {
   try {
-    const token = String(context.params.token || '').trim();
+    const token = String((await context.params).token || '').trim();
     const body = await request.json().catch(() => ({}));
     const signatureName = String(body?.signatureName || '').trim();
     const hasRead = body?.hasRead === true;
@@ -15,7 +15,7 @@ export async function POST(request: Request, context: { params: { token: string 
       return NextResponse.json({ error: 'Mangler data' }, { status: 400 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const { data: signRequest, error } = await admin
       .from('sign_requests')
       .select('id, status, recipient_signed_at')

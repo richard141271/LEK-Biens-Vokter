@@ -22,7 +22,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Mangler e-post' }, { status: 400 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
 
     const emailLower = email.toLowerCase();
     const apiaryOwnerUserId = apiaryId
@@ -96,7 +96,7 @@ export async function POST(request: Request) {
       apiaryId ? `&apiaryId=${encodeURIComponent(apiaryId)}` : ''
     }`;
 
-    const mail = getMailService(admin);
+    const mail = await getMailService(admin);
     const mailProvider = String((mail as any)?.constructor?.name || '');
     const mailResult = await mail.sendMail(
       'Biens Vokter',

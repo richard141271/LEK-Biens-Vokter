@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 async function persistCompletedEmailStatus(
-  admin: ReturnType<typeof createAdminClient>,
+  admin: Awaited<ReturnType<typeof createAdminClient>>,
   signRequestId: string,
   payload: {
     status: 'NOT_SENT' | 'SENT' | 'FAILED';
@@ -71,9 +71,9 @@ async function createPdfBufferFromHtml(html: string) {
   }
 }
 
-export async function POST(request: Request, context: { params: { id: string } }) {
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const id = String(context.params.id || '').trim();
+    const id = String((await context.params).id || '').trim();
     const body = await request.json().catch(() => ({}));
     const signatureName = String(body?.signatureName || '').trim();
 
@@ -81,7 +81,7 @@ export async function POST(request: Request, context: { params: { id: string } }
       return NextResponse.json({ error: 'Mangler data' }, { status: 400 });
     }
 
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -90,7 +90,7 @@ export async function POST(request: Request, context: { params: { id: string } }
       return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const { data: signRequest, error } = await admin
       .from('sign_requests')
       .select('*')
@@ -180,7 +180,7 @@ export async function POST(request: Request, context: { params: { id: string } }
     } catch {}
 
     try {
-      const mail = getMailService(admin);
+      const mail = await getMailService(admin);
       const attemptedAt = new Date().toISOString();
       const result = await mail.sendMail(
         'LEK-Signering',

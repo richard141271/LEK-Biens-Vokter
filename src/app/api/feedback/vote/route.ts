@@ -5,7 +5,7 @@ import { createAdminClient } from '@/utils/supabase/admin';
 export const dynamic = 'force-dynamic';
 
 async function requireUser() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -22,7 +22,7 @@ async function requireUser() {
 }
 
 async function syncDuplicateCount(reportId: string) {
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { count } = await admin
     .from('feedback_votes')
     .select('*', { count: 'exact', head: true })

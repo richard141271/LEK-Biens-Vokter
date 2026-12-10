@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const features = Array.isArray(body.features) ? body.features : [];
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
 
     // 1. Sett pilot_requested_at på profilen
     const { error: profileError } = await admin
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
         .filter((e: string) => e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
 
       if (adminEmails.length > 0) {
-        const mail = getMailService(admin);
+        const mail = await getMailService(admin);
         const subject = `🚀 Ny pilot-forespørsel: ${userName}`;
         const text = `${userName} vil bli pilottester i LEK-Biens Vokter.\n\nE-post: ${userEmail}\n${features.length > 0 ? `Ønskede funksjoner: ${features.join(', ')}\n` : ''}\nGå til Admin → Brukere → Venter for å godkjenne.`;
 

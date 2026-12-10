@@ -1,8 +1,8 @@
 import Link from 'next/link'
 import { headers } from 'next/headers'
 
-export default function InstallPage() {
-  const userAgent = (headers().get('user-agent') || '').toLowerCase()
+export default async function InstallPage() {
+  const userAgent = ((await headers()).get('user-agent') || '').toLowerCase()
   const isAndroid = userAgent.includes('android')
   const isSamsungBrowser = userAgent.includes('samsungbrowser')
   const isIOS = /iphone|ipad|ipod/.test(userAgent)

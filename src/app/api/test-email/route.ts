@@ -10,7 +10,7 @@ function isValidEmail(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 
-export async function GET() {
+export function GET() {
   return NextResponse.json({
     ok: true,
     method: 'POST',
@@ -25,7 +25,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -51,8 +51,8 @@ export async function POST(request: Request) {
     }
 
     const provider = getMailProviderName();
-    const admin = createAdminClient();
-    const mail = getMailService(admin);
+    const admin = await createAdminClient();
+    const mail = await getMailService(admin);
     const result = await mail.sendMail(
       'LEK-Biens Vokter',
       to,

@@ -29,8 +29,8 @@ export interface UseInspectionCameraOptions {
 }
 
 export interface UseInspectionCameraResult {
-  videoRef: React.RefObject<HTMLVideoElement>;
-  canvasRef: React.RefObject<HTMLCanvasElement>;
+  videoRef: React.RefObject<HTMLVideoElement | null>;
+  canvasRef: React.RefObject<HTMLCanvasElement | null>;
   cameraActive: boolean;
   setCameraActive: (v: boolean) => void;
   pendingCapture: boolean;

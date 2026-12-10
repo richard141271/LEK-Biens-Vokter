@@ -12,7 +12,7 @@ export async function getMattilsynetDashboardData() {
   };
 
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) {
@@ -22,7 +22,7 @@ export async function getMattilsynetDashboardData() {
     debug.user = user.email;
 
     // Verify access
-    const adminVerifier = createAdminClient();
+    const adminVerifier = await createAdminClient();
     const { data: adminProfile } = await adminVerifier
       .from('profiles')
       .select('role')
@@ -37,7 +37,7 @@ export async function getMattilsynetDashboardData() {
 
     debug.access = 'granted';
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     // 1. Fetch Alerts with safe error handling
     let activeAlerts: any[] = [];
@@ -140,7 +140,7 @@ export async function getIncidentData(incidentId: string) {
   };
 
   try {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     // 1. Fetch Alert Details
     const { data: alert, error: alertError } = await adminClient
@@ -271,7 +271,7 @@ export async function getIncidentData(incidentId: string) {
 }
 
 export async function claimAlert(alertId: string) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error('Ikke logget inn');
   
@@ -279,7 +279,7 @@ export async function claimAlert(alertId: string) {
   const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
   if (profile?.role !== 'admin') throw new Error('Kun administratorer kan overta varsler');
 
-  const adminClient = createAdminClient();
+  const adminClient = await createAdminClient();
   
   // Update hive_log
   const { error } = await adminClient
@@ -292,7 +292,7 @@ export async function claimAlert(alertId: string) {
 }
 
 export async function updateIncidentStatus(id: string, status: string) {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     try {
         // 1. Update the main incident status
         const { data: incident, error } = await adminClient
@@ -344,7 +344,7 @@ export async function updateIncidentStatus(id: string, status: string) {
 }
 
 export async function updateIncidentDisease(id: string, disease: string) {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     try {
         // Fetch current details to preserve other info if needed, 
         // but typically we just want to update the disease part.
@@ -383,8 +383,8 @@ export async function dismissIncident(id: string) {
 }
 
 export async function sendZoneAlert(incidentId: string, radius: number, emails: string[], message: string) {
-    const adminClient = createAdminClient();
-    const mailService = getMailService();
+    const adminClient = await createAdminClient();
+    const mailService = await getMailService();
     
     console.log(`SENDING ALERT for ${incidentId} within ${radius}m`);
     console.log(`Recipients (${emails.length}):`, emails);
@@ -422,7 +422,7 @@ export async function sendZoneAlert(incidentId: string, radius: number, emails: 
 }
 
 export async function getAllAlerts() {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     try {
         const { data: alerts, error } = await adminClient
             .from('hive_logs')

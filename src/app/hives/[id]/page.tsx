@@ -2,14 +2,14 @@
 
 import { createClient } from '@/utils/supabase/client';
 import { normalizeImage } from '@/utils/image';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, MapPin, Truck, Calendar, Activity, X, Check, Printer, ChevronDown, ChevronUp, History, AlertTriangle, Trash2, Image as ImageIcon, Pencil, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { Warehouse, Store } from 'lucide-react';
 import { useOffline } from '@/context/OfflineContext';
 
-export default function HiveDetailsPage({ params }: { params: { id: string } }) {
+export default function HiveDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const [hive, setHive] = useState<any>(null);
   const [logs, setLogs] = useState<any[]>([]);
   const [inspections, setInspections] = useState<any[]>([]);
@@ -180,14 +180,14 @@ export default function HiveDetailsPage({ params }: { params: { id: string } }) 
 
   useEffect(() => {
     fetchHiveDetails();
-  }, [params.id]);
+  }, [use(params).id]);
 
   useEffect(() => {
     if (!navigator.onLine) return;
     try {
-      router.prefetch(`/hives/${params.id}/new-inspection`);
+      router.prefetch(`/hives/${use(params).id}/new-inspection`);
     } catch {}
-  }, [params.id, router]);
+  }, [use(params).id, router]);
 
   const fetchHiveDetails = async () => {
     // 0. Check Offline Cache FIRST (if no network)
@@ -196,7 +196,7 @@ export default function HiveDetailsPage({ params }: { params: { id: string } }) 
             const offlineData = localStorage.getItem('offline_data');
             if (offlineData) {
                 const parsed = JSON.parse(offlineData);
-                const foundHive = parsed.hives?.find((h: any) => h.id === params.id);
+                const foundHive = parsed.hives?.find((h: any) => h.id === use(params).id);
                 
                 if (foundHive) {
                     console.log('📦 Loaded hive details from offline cache', foundHive);
@@ -213,8 +213,8 @@ export default function HiveDetailsPage({ params }: { params: { id: string } }) 
                         } : undefined
                     });
 
-                    const offlineLogs = (parsed.logs || []).filter((l: any) => l?.hive_id === params.id);
-                    const offlineInspections = (parsed.inspections || []).filter((i: any) => i?.hive_id === params.id);
+                    const offlineLogs = (parsed.logs || []).filter((l: any) => l?.hive_id === use(params).id);
+                    const offlineInspections = (parsed.inspections || []).filter((i: any) => i?.hive_id === use(params).id);
                     setLogs(offlineLogs);
                     setInspections(offlineInspections);
                 }
@@ -230,7 +230,7 @@ export default function HiveDetailsPage({ params }: { params: { id: string } }) 
     const { data: hiveData, error: hiveError } = await supabase
       .from('hives')
       .select('*, apiaries(name, location, type, apiary_number)')
-      .eq('id', params.id)
+      .eq('id', use(params).id)
       .single();
 
     if (hiveError) {
@@ -316,7 +316,7 @@ export default function HiveDetailsPage({ params }: { params: { id: string } }) 
     const { data: logsData } = await supabase
       .from('hive_logs')
       .select('*')
-      .eq('hive_id', params.id)
+      .eq('hive_id', use(params).id)
       .order('created_at', { ascending: false });
 
     if (logsData) setLogs(logsData);
@@ -325,7 +325,7 @@ export default function HiveDetailsPage({ params }: { params: { id: string } }) 
     const { data: inspectionsData } = await supabase
       .from('inspections')
       .select('*')
-      .eq('hive_id', params.id)
+      .eq('hive_id', use(params).id)
       .order('inspection_date', { ascending: false });
 
     const hasInspectionLog = Array.isArray(logsData)
@@ -338,12 +338,12 @@ export default function HiveDetailsPage({ params }: { params: { id: string } }) 
         await fetch('/api/inspections/repair-owner', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ hiveId: params.id }),
+          body: JSON.stringify({ hiveId: use(params).id }),
         });
         const { data: repaired } = await supabase
           .from('inspections')
           .select('*')
-          .eq('hive_id', params.id)
+          .eq('hive_id', use(params).id)
           .order('inspection_date', { ascending: false });
         if (repaired) setInspections(repaired);
       } catch {}
@@ -544,7 +544,7 @@ export default function HiveDetailsPage({ params }: { params: { id: string } }) 
       const { error: updateError } = await supabase
         .from('hives')
         .update({ apiary_id: targetApiaryId })
-        .eq('id', params.id);
+        .eq('id', use(params).id);
 
       if (updateError) throw updateError;
 
@@ -552,7 +552,7 @@ export default function HiveDetailsPage({ params }: { params: { id: string } }) 
       const { error: logError } = await supabase
         .from('hive_logs')
         .insert({
-          hive_id: params.id,
+          hive_id: use(params).id,
           user_id: user?.id,
           action: 'FLYTTET',
           details: `Flyttet fra ${hive.apiaries?.name || 'Ukjent'} til ${targetApiary?.name} (${targetApiary?.apiary_number})`
@@ -580,7 +580,7 @@ export default function HiveDetailsPage({ params }: { params: { id: string } }) 
     const { error } = await supabase
       .from('hives')
       .update({ type })
-      .eq('id', params.id);
+      .eq('id', use(params).id);
 
     if (error) {
       console.error('Failed to update type', error);
@@ -595,7 +595,7 @@ export default function HiveDetailsPage({ params }: { params: { id: string } }) 
     const { error } = await supabase
       .from('hives')
       .update({ two_queen_drift: twoQueenDrift })
-      .eq('id', params.id);
+      .eq('id', use(params).id);
 
     if (error) {
       console.error('Failed to update two_queen_drift', error);
@@ -651,14 +651,14 @@ export default function HiveDetailsPage({ params }: { params: { id: string } }) 
         const { error } = await supabase
         .from('hives')
         .update(updates)
-        .eq('id', params.id);
+        .eq('id', use(params).id);
 
         if (error) throw error;
 
         // Log it
         if (logAction) {
             await supabase.from('hive_logs').insert({
-                hive_id: params.id,
+                hive_id: use(params).id,
                 user_id: user?.id,
                 action: logAction,
                 details: logDetails
@@ -745,7 +745,7 @@ export default function HiveDetailsPage({ params }: { params: { id: string } }) 
 
   const uploadInspectionImage = async (file: File, inspectionId: string, index: number) => {
     const fileExt = file.name.split('.').pop() || 'jpg';
-    const filePath = `${params.id}/${inspectionId}/edit-${Date.now()}-${index}.${fileExt}`;
+    const filePath = `${use(params).id}/${inspectionId}/edit-${Date.now()}-${index}.${fileExt}`;
     const { error: uploadError } = await supabase.storage
       .from('inspection-images')
       .upload(filePath, file, { upsert: true });
@@ -933,7 +933,7 @@ export default function HiveDetailsPage({ params }: { params: { id: string } }) 
           archive_reason: archiveType === 'DESTRUERT' ? destructionReason : archiveType,
           archived_at: new Date().toISOString()
         })
-        .eq('id', params.id);
+        .eq('id', use(params).id);
 
       if (updateError) throw updateError;
 
@@ -941,7 +941,7 @@ export default function HiveDetailsPage({ params }: { params: { id: string } }) 
       const { error: logError } = await supabase
         .from('hive_logs')
         .insert({
-          hive_id: params.id,
+          hive_id: use(params).id,
           user_id: user?.id,
           action: archiveType,
           details: details

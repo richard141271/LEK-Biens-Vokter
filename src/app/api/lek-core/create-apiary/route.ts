@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as { apiaryName?: string; apiaryId?: string };
+    const body = await request.json() as { apiaryName?: string; apiaryId?: string };
     const apiaryName = body.apiaryName?.trim();
     const localApiaryId = body.apiaryId;
 
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Mangler navn eller lokal apiary-id' }, { status: 400 });
     }
 
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
 
     const { data: beekeeper, error: beekeeperError } = await admin
       .from('lek_core_beekeepers')
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const supabaseWithRls = createClient();
+    const supabaseWithRls = await createClient();
 
     const { error: linkError } = await supabaseWithRls
       .from('apiaries')

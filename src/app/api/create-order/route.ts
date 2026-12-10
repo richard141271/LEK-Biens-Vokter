@@ -49,11 +49,11 @@ function fail(request: Request, status: number, error: string) {
   );
 }
 
-export async function OPTIONS(request: Request) {
+export function OPTIONS(request: Request) {
   return new NextResponse(null, { status: 204, headers: corsHeaders(request) });
 }
 
-export async function GET(request: Request) {
+export function GET(request: Request) {
   return NextResponse.json(
     { success: false, error: 'Bruk POST /api/create-order' },
     { status: 200, headers: corsHeaders(request) }
@@ -96,7 +96,7 @@ function normalizePackageType(v: unknown):
 }
 
 export async function POST(request: Request) {
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
 
   try {
     const body = await request.json().catch(() => ({}));
@@ -305,7 +305,7 @@ export async function POST(request: Request) {
 
     const loginUrl = `${getBaseUrl(request)}/login?token=${encodeURIComponent(token)}`;
 
-    const mail = getMailService(admin);
+    const mail = await getMailService(admin);
     const mailResult = await mail.sendMail(
       'Biens Vokter',
       contactEmail,

@@ -1,7 +1,7 @@
 'use client';
 
 import { createClient } from '@/utils/supabase/client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, use } from 'react';
 import { Map as MapIcon, Phone, Mail, User, AlertTriangle, CheckCircle, Clock, Ruler, AlertOctagon, FileText, Camera, Mic, Send, Edit, Trash2, X, Activity, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -74,7 +74,7 @@ const MOCK_LOGS = [
     { time: '13:12', event: 'Varsel sendt til 4 birøktere', user: 'System' }
 ];
 
-export default function IncidentPage({ params }: { params: { id: string } }) {
+export default function IncidentPage({ params }: { params: Promise<{ id: string }> }) {
     const [loading, setLoading] = useState(true);
     const [alert, setAlert] = useState<any>(null);
     const [allApiaries, setAllApiaries] = useState<any[]>([]);
@@ -103,7 +103,7 @@ export default function IncidentPage({ params }: { params: { id: string } }) {
             }
         });
         fetchData();
-    }, [params.id]);
+    }, [use(params).id]);
 
     // Sync sliderValue with radius when radius changes externally (e.g. initial load)
     useEffect(() => {
@@ -148,7 +148,7 @@ Mattilsynet`
 
     async function fetchData() {
         try {
-            const result = await getIncidentData(params.id);
+            const result = await getIncidentData(use(params).id);
             
             if (result.error || !result.success) {
                 console.error("Server Action Error:", result.error);
@@ -287,7 +287,7 @@ Mattilsynet`
 
     async function handleStatusUpdate(newStatus: string) {
         try {
-            const result = await updateIncidentStatus(params.id, newStatus);
+            const result = await updateIncidentStatus(use(params).id, newStatus);
             if (result.error) throw new Error(result.error);
             setIncidentStatus(newStatus);
         } catch (e) {
@@ -300,7 +300,7 @@ Mattilsynet`
         try {
             // Clean "(Mistenkt)" from string if present for storage
             const cleanDisease = newDisease.replace(' (Mistenkt)', '');
-            const result = await updateIncidentDisease(params.id, cleanDisease);
+            const result = await updateIncidentDisease(use(params).id, cleanDisease);
             if (result.error) throw new Error(result.error);
             
             // Optimistically update local state
@@ -319,7 +319,7 @@ Mattilsynet`
     async function handleClaim() {
         if (!confirm('Er du sikker på at du vil knytte dette varselet til din bruker?')) return;
         try {
-            await claimAlert(params.id);
+            await claimAlert(use(params).id);
             alert('Varselet er nå knyttet til din bruker!');
             window.location.reload();
         } catch (e: any) {
@@ -331,7 +331,7 @@ Mattilsynet`
         setSendingAlert(true);
         try {
             const emails = affectedList.map(a => a.users?.email).filter(Boolean);
-            const result = await sendZoneAlert(params.id, radius, emails, alertMessage);
+            const result = await sendZoneAlert(use(params).id, radius, emails, alertMessage);
             
             if (result.success) {
                 setAlertSent(true);
@@ -775,7 +775,6 @@ Mattilsynet`
                                     <div className="grid grid-cols-2 gap-2">
                                         {parsedDetails.images.map((url, idx) => (
                                             <div key={idx} className="aspect-square bg-slate-100 rounded-lg flex items-center justify-center overflow-hidden border border-slate-200 relative group">
-                                                {/* eslint-disable-next-line @next/next/no-img-element */}
                                                 <img 
                                                     src={url} 
                                                     alt={`Smittebevis ${idx + 1}`} 

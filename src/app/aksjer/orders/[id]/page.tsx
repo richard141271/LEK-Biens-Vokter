@@ -13,16 +13,16 @@ function isMissingDbObjectError(message: string | null | undefined) {
   return m.includes('could not find the table') || m.includes('does not exist') || (m.includes('column') && m.includes('does not exist'));
 }
 
-export default async function OrderPage({ params }: { params: { id: string } }) {
-  const supabase = createClient();
+export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/aksjer/signin');
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data: order } = await admin
     .from('stock_orders')
     .select('id, buyer_id, seller_id, type, share_count, price_per_share, total_amount, fee_amount, payment_method, payment_reference, status, agreement_json, created_at, paid_at, approved_at')
-    .eq('id', params.id)
+    .eq('id', (await params).id)
     .maybeSingle();
 
   if (!order?.id) redirect('/aksjer/dashboard');

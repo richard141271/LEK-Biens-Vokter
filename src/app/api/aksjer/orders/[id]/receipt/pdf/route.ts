@@ -134,20 +134,21 @@ function renderReceiptHtml(params: {
 </html>`;
 }
 
-export async function GET(_: Request, ctx: { params: { id: string } }) {
-  const supabase = createClient();
+export async function GET(_: Request, ctx: { params: Promise<{ id: string }> }) {
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
 
+  const { id } = await ctx.params;
   const orderRes = await admin
     .from('stock_orders')
     .select('id, buyer_id, seller_id, type, status, share_count, price_per_share, total_amount, fee_amount, payment_method, payment_reference, created_at, paid_at, approved_at')
-    .eq('id', ctx.params.id)
+    .eq('id', id)
     .maybeSingle();
 
   const order = orderRes.data as any;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, use } from 'react';
 import Link from 'next/link';
 import NextImage from 'next/image';
 import { ArrowLeft, AlertTriangle, Bug, ShieldCheck, CheckCircle, XCircle, Maximize2, X } from 'lucide-react';
@@ -81,9 +81,9 @@ const DISEASES: Record<DiseaseKey, {
   }
 };
 
-export default function DiseaseShortPage({ params }: { params: { slug: DiseaseKey } }) {
+export default function DiseaseShortPage({ params }: { params: Promise<{ slug: DiseaseKey }> }) {
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
-  const key = params.slug;
+  const key = use(params).slug;
   const d = DISEASES[key];
 
   if (!d) {

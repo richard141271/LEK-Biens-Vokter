@@ -28,7 +28,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Ugyldig besøks-id' }, { status: 400 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
 
     const { count: existingCount, error: countError } = await admin
       .from('feedback_reports')

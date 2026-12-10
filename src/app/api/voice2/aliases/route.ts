@@ -16,13 +16,13 @@ const normalize = (t: string) =>
 
 export async function GET() {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const { data, error } = await admin
       .from('voice2_aliases')
       .select('alias_norm,intent,usage_count,updated_at')
@@ -41,13 +41,13 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });
 
-    const body = (await req.json().catch(() => ({}))) as { aliasText?: unknown; expectedIntent?: unknown };
+    const body = await req.json().catch(() => ({})) as { aliasText?: unknown; expectedIntent?: unknown };
     const aliasText = typeof body.aliasText === 'string' ? body.aliasText.trim() : '';
     const expectedIntent = body.expectedIntent as any;
     const aliasNorm = normalize(aliasText);
@@ -57,7 +57,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Mangler expectedIntent' }, { status: 400 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const existing = await admin
       .from('voice2_aliases')
       .select('usage_count')

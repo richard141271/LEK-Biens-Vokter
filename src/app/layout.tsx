@@ -31,12 +31,12 @@ import CartSidebar from "@/components/shop/CartSidebar";
 import { PWAProvider } from "@/context/PWAContext";
 import { OfflineProvider } from "@/context/OfflineContext";
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const h = headers();
+  const h = await headers();
   const rawHost =
     h.get("x-forwarded-host") ||
     h.get("host") ||

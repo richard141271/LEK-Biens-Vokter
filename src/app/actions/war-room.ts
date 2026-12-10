@@ -5,7 +5,7 @@ import { createAdminClient } from '@/utils/supabase/admin';
 import { revalidatePath } from 'next/cache';
 
 async function checkWarRoomAccess(userId: string) {
-    const adminVerifier = createAdminClient();
+    const adminVerifier = await createAdminClient();
     
     // Check auth metadata first
     const { data: { user: authUser } } = await adminVerifier.auth.admin.getUserById(userId);
@@ -56,14 +56,14 @@ function getOsloStartOfDayISO() {
 }
 
 export async function getWarRoomFeed() {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Not authenticated' };
 
     const hasAccess = await checkWarRoomAccess(user.id);
     if (!hasAccess) return { error: 'Ingen tilgang til War Room' };
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     // Check admin role properly for UI flags
     const { data: profile } = await adminClient
@@ -145,14 +145,14 @@ export async function getWarRoomFeed() {
 }
 
 export async function deleteWarRoomPost(postId: string) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Unauthorized' };
 
     const hasAccess = await checkWarRoomAccess(user.id);
     if (!hasAccess) return { error: 'Unauthorized' };
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     
     // Check admin role (Only admin can delete others' posts, but users can delete their own?)
     // Assuming delete is admin only based on original code
@@ -183,14 +183,14 @@ export async function deleteWarRoomPost(postId: string) {
 }
 
 export async function editWarRoomPost(postId: string, content: string) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Unauthorized' };
 
     const hasAccess = await checkWarRoomAccess(user.id);
     if (!hasAccess) return { error: 'Unauthorized' };
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     
     // Check ownership or admin
     const { data: post } = await adminClient.from('warroom_posts').select('user_id').eq('id', postId).single();
@@ -213,7 +213,7 @@ export async function editWarRoomPost(postId: string, content: string) {
 }
 
 export async function postWarRoomEntry(type: WarRoomPostType, content: string) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Not authenticated' };
 
@@ -222,7 +222,7 @@ export async function postWarRoomEntry(type: WarRoomPostType, content: string) {
 
     if (!content.trim()) return { error: 'Content cannot be empty' };
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     // 1. Create Post
     const { data: post, error } = await adminClient
@@ -290,14 +290,14 @@ export async function postWarRoomEntry(type: WarRoomPostType, content: string) {
 }
 
 export async function updateUserStatus(workingOn: string, statusColor: WarRoomStatusColor) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Not authenticated' };
 
     const hasAccess = await checkWarRoomAccess(user.id);
     if (!hasAccess) return { error: 'Ingen tilgang' };
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     const { error } = await adminClient
         .from('warroom_user_status')
@@ -314,7 +314,7 @@ export async function updateUserStatus(workingOn: string, statusColor: WarRoomSt
 }
 
 export async function getUserStatuses() {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     
     const { data: statuses, error } = await adminClient
         .from('warroom_user_status')
@@ -357,7 +357,7 @@ export async function getUserStatuses() {
 }
 
 export async function getDailyFocus() {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     const today = getOsloDate(); // YYYY-MM-DD in Oslo
 
     const { data, error } = await adminClient
@@ -413,14 +413,14 @@ export async function getDailyFocus() {
 }
 
 export async function setDailyFocus(text: string) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Not authenticated' };
 
     const hasAccess = await checkWarRoomAccess(user.id);
     if (!hasAccess) return { error: 'Ingen tilgang' };
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     const today = getOsloDate(); // YYYY-MM-DD in Oslo
     
     // Upsert logic for today's focus
@@ -444,14 +444,14 @@ export async function setDailyFocus(text: string) {
 
 export async function getWarRoomStats() {
     // Note: Stats are public info for authorized users
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { stats: {} }; // Return empty if not logged in
 
     const hasAccess = await checkWarRoomAccess(user.id);
     if (!hasAccess) return { stats: {} };
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     const todayISO = getOsloStartOfDayISO();
 
     const { data: posts } = await adminClient
@@ -478,7 +478,7 @@ export async function getWarRoomStats() {
 }
 
 export async function getIdeas() {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     
     // Use !inner join to filter by parent post's is_deleted status
     const { data: ideas, error } = await adminClient
@@ -498,11 +498,11 @@ export async function getIdeas() {
 }
 
 export async function sendRelationshipAlert() {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Not authenticated' };
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     // 1. Post to War Room as a "help" or "problem" type automatically?
     // Or just email/notify admin.

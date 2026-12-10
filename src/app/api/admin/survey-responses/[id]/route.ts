@@ -3,7 +3,7 @@ import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 
 async function requireAdmin() {
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const {
     data: { user },
@@ -13,7 +13,7 @@ async function requireAdmin() {
     return { user: null, isAdmin: false, errorResponse: NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 }) };
   }
 
-  const adminVerifier = createAdminClient();
+  const adminVerifier = await createAdminClient();
   const { data: adminProfile, error: profileError } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -50,12 +50,12 @@ async function requireAdmin() {
 
 export async function PATCH(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireAdmin();
   if (!auth.isAdmin && auth.errorResponse) return auth.errorResponse;
 
-  const adminClient = createAdminClient();
+  const adminClient = await createAdminClient();
   const body = await request.json();
 
   const { action } = body as { action: 'mark_test' | 'mark_invalid' | 'restore' };
@@ -65,7 +65,7 @@ export async function PATCH(
       const { error } = await adminClient
         .from('survey_responses')
         .update({ is_test: true, is_invalid: false })
-        .eq('id', params.id);
+        .eq('id', (await params).id);
 
       if (error) {
         console.error('Feil ved markering som test', error);
@@ -78,7 +78,7 @@ export async function PATCH(
       const { error } = await adminClient
         .from('survey_responses')
         .update({ is_invalid: true })
-        .eq('id', params.id);
+        .eq('id', (await params).id);
 
       if (error) {
         console.error('Feil ved markering som ugyldig', error);
@@ -91,7 +91,7 @@ export async function PATCH(
       const { error } = await adminClient
         .from('survey_responses')
         .update({ is_test: false, is_invalid: false })
-        .eq('id', params.id);
+        .eq('id', (await params).id);
 
       if (error) {
         console.error('Feil ved gjenoppretting av svar', error);
@@ -119,18 +119,18 @@ export async function PATCH(
 
 export async function DELETE(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireAdmin();
   if (!auth.isAdmin && auth.errorResponse) return auth.errorResponse;
 
-  const adminClient = createAdminClient();
+  const adminClient = await createAdminClient();
 
   try {
     const { error } = await adminClient
       .from('survey_responses')
       .delete()
-      .eq('id', params.id);
+      .eq('id', (await params).id);
 
     if (error) {
       console.error('Feil ved sletting av svar', error);

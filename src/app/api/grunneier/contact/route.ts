@@ -11,7 +11,7 @@ function normalizeEmail(value: unknown) {
 }
 
 export async function POST(request: Request) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -27,12 +27,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Navn mangler' }, { status: 400 });
   }
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
 
   let emailLower = normalizeEmail(user?.email);
   if (!emailLower) {
     try {
-      const cookieStore = cookies();
+      const cookieStore = await cookies();
       const token = cookieStore.get('grunneier_token')?.value || '';
       if (!token) {
         return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });

@@ -5,7 +5,7 @@ import { createAdminClient } from '@/utils/supabase/admin';
 export const dynamic = 'force-dynamic';
 
 async function assertAdmin() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false as const, status: 401, user: null };
   const { data: profile } = await supabase.from('profiles').select('role, email').eq('id', user.id).single();
@@ -17,7 +17,7 @@ async function assertAdmin() {
 export async function POST(req: Request) {
   const auth = await assertAdmin();
   if (!auth.ok) return NextResponse.json({ error: 'Forbidden' }, { status: auth.status });
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const body = await req.json();
   const alias = String(body.alias || '').trim().toLowerCase();
   const correct = String(body.correct_phrase || '').trim().toLowerCase();

@@ -3,7 +3,7 @@ import { ArrowLeft, ShoppingBag, Heart, Building, QrCode } from 'lucide-react';
 import { createClient } from '@/utils/supabase/server';
 
 export default async function FranchisePage() {
-  const supabase = createClient();
+  const supabase = await createClient();
   
   const { data } = await supabase
     .from('page_content')

@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
     try {
         // Sikkerhet: kun innloggede admin-brukere får kjøre denne test-ruten.
-        const supabase = createClient();
+        const supabase = await createClient();
         const {
             data: { user },
         } = await supabase.auth.getUser();
@@ -20,7 +20,7 @@ export async function GET() {
             );
         }
 
-        const admin = createAdminClient();
+        const admin = await createAdminClient();
 
         const { data: profile } = await admin
             .from('profiles')

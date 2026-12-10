@@ -23,8 +23,8 @@ function signInPath(error: string, next: string | null) {
   return `/signin?${query.toString()}`
 }
 
-function requestOrigin() {
-  const requestHeaders = headers()
+async function requestOrigin() {
+  const requestHeaders = await headers()
   const origin = requestHeaders.get('origin')
   if (origin) return origin.replace(/\/$/, '')
 
@@ -45,7 +45,7 @@ export async function signIn(formData: FormData) {
   if (!isValidEmail(email) || !password) redirect(signInPath('login-error', next))
   if (email.endsWith('@gmail.no')) redirect(signInPath('gmail-address', next))
 
-  const supabase = createClient()
+  const supabase = await createClient()
   const { error } = await supabase.auth.signInWithPassword({ email, password })
 
   if (error) {
@@ -73,7 +73,7 @@ async function sendSignInLink(formData: FormData) {
   if (!origin) redirect(signInPath('link-error', next))
 
   const emailRedirectTo = `${origin}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ''}`
-  const supabase = createClient()
+  const supabase = await createClient()
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: { emailRedirectTo },

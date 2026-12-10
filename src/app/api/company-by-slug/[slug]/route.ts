@@ -5,10 +5,10 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(
   _request: Request,
-  { params }: { params: { slug: string } }
+  { params }: { params: Promise<{ slug: string }> }
 ) {
-  const admin = createAdminClient();
-  const { slug } = params;
+  const admin = await createAdminClient();
+  const { slug } = await params;
 
   const publicSlug = String(slug || '').trim().toLowerCase();
   if (!publicSlug) {

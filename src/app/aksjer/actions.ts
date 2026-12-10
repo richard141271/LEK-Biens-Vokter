@@ -14,15 +14,15 @@ function timingSafeEqualStrings(a: string, b: string): boolean {
   return crypto.timingSafeEqual(ab, bb);
 }
 
-function getClientIp() {
-  const h = headers();
+async function getClientIp() {
+  const h = await headers();
   const forwarded = h.get('x-forwarded-for');
   if (!forwarded) return null;
   return forwarded.split(',')[0]?.trim() || null;
 }
 
 async function requireUser() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/aksjer/signin');
   return user;
@@ -30,7 +30,7 @@ async function requireUser() {
 
 async function requireStockAdmin() {
   const user = await requireUser();
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).single();
   if (profile?.role !== 'admin') redirect('/aksjer/dashboard');
   return user;
@@ -47,7 +47,7 @@ function isMissingDbObjectError(message: string | null | undefined) {
   return m.includes('could not find the table') || m.includes('does not exist') || m.includes('column') && m.includes('does not exist');
 }
 
-async function ensureShareholderForUser(admin: ReturnType<typeof createAdminClient>, userId: string) {
+async function ensureShareholderForUser(admin: Awaited<ReturnType<typeof createAdminClient>>, userId: string) {
   const { error } = await admin.rpc('stock_ensure_shareholder_for_user', { target_user_id: userId });
   if (error && !isMissingDbObjectError(error.message)) {
     redirect(`/aksjer/dashboard?error=${encodeURIComponent(error.message || 'Kunne ikke opprette aksjonær')}`);
@@ -55,7 +55,7 @@ async function ensureShareholderForUser(admin: ReturnType<typeof createAdminClie
 }
 
 async function requireFormalShareholderInfo(userId: string, nextPath: string) {
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data, error } = await admin
     .from('shareholders')
     .select('entity_type, birth_date, national_id, orgnr, address_line1, postal_code, city, country')
@@ -83,7 +83,7 @@ async function requireFormalShareholderInfo(userId: string, nextPath: string) {
   }
 }
 
-async function ensureUniqueRef(admin: ReturnType<typeof createAdminClient>) {
+async function ensureUniqueRef(admin: Awaited<ReturnType<typeof createAdminClient>>) {
   for (let i = 0; i < 8; i++) {
     const ref = randomRef();
     const { data } = await admin.from('stock_orders').select('id').eq('payment_reference', ref).maybeSingle();
@@ -94,7 +94,7 @@ async function ensureUniqueRef(admin: ReturnType<typeof createAdminClient>) {
 
 export async function createEmissionOrder(formData: FormData) {
   const user = await requireUser();
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
 
   await ensureShareholderForUser(admin, user.id);
   await requireFormalShareholderInfo(user.id, '/aksjer/buy');
@@ -128,7 +128,7 @@ export async function createEmissionOrder(formData: FormData) {
   const feeAmount = Number((totalAmount * feeRate).toFixed(2));
 
   const ref = await ensureUniqueRef(admin);
-  const ip = getClientIp();
+  const ip = await getClientIp();
   const nowIso = new Date().toISOString();
 
   const agreement = {
@@ -174,7 +174,7 @@ export async function createEmissionOrder(formData: FormData) {
 
 export async function createListing(formData: FormData) {
   const user = await requireUser();
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
 
   await ensureShareholderForUser(admin, user.id);
   await requireFormalShareholderInfo(user.id, '/aksjer/sell');
@@ -251,7 +251,7 @@ export async function createListing(formData: FormData) {
 
 export async function cancelListing(formData: FormData) {
   const user = await requireUser();
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const listingId = String(formData.get('listingId') || '');
   if (!listingId) return;
 
@@ -266,7 +266,7 @@ export async function cancelListing(formData: FormData) {
 
 export async function createResaleOrder(formData: FormData) {
   const user = await requireUser();
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
 
   await ensureShareholderForUser(admin, user.id);
   await requireFormalShareholderInfo(user.id, '/aksjer/buy');
@@ -325,7 +325,7 @@ export async function createResaleOrder(formData: FormData) {
   const feeAmount = Number((totalAmount * feeRate).toFixed(2));
 
   const ref = await ensureUniqueRef(admin);
-  const ip = getClientIp();
+  const ip = await getClientIp();
   const nowIso = new Date().toISOString();
 
   const agreement = {
@@ -372,11 +372,11 @@ export async function createResaleOrder(formData: FormData) {
 
 export async function markPaid(formData: FormData) {
   await requireUser();
-  const supabase = createClient();
+  const supabase = await createClient();
   const orderId = String(formData.get('orderId') || '');
   if (!orderId) return;
 
-  const ip = getClientIp();
+  const ip = await getClientIp();
   const { error } = await supabase.rpc('stock_mark_paid', { order_id_input: orderId, payer_ip: ip });
   if (error) return;
 
@@ -387,7 +387,7 @@ export async function markPaid(formData: FormData) {
 
 export async function adminInitSetup(formData: FormData) {
   const adminUser = await requireStockAdmin();
-  const ip = getClientIp();
+  const ip = await getClientIp();
   let admin;
   try {
     admin = createAdminClient({
@@ -436,7 +436,7 @@ export async function adminInitSetup(formData: FormData) {
 
 export async function adminSetOffering(formData: FormData) {
   const adminUser = await requireStockAdmin();
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
 
   const pricePerShare = Number(formData.get('pricePerShare') || 0);
   const availableShares = Number(formData.get('availableShares') || 0);
@@ -504,7 +504,7 @@ export async function adminUpdateCompanyInfo(formData: FormData) {
   await requireStockAdmin();
   let admin;
   try {
-    admin = createAdminClient();
+    admin = await createAdminClient();
   } catch (e: any) {
     redirect(`/aksjer/admin?error=${encodeURIComponent(e?.message || 'Server mangler admin-tilgang (service role)')}`);
   }
@@ -580,11 +580,11 @@ export async function adminRebuildShareLots() {
   const adminUser = await requireStockAdmin();
   let admin;
   try {
-    admin = createAdminClient();
+    admin = await createAdminClient();
   } catch (e: any) {
     redirect(`/aksjer/admin?error=${encodeURIComponent(e?.message || 'Server mangler admin-tilgang (service role)')}`);
   }
-  const ip = getClientIp();
+  const ip = await getClientIp();
 
   const { error } = await admin.rpc('stock_admin_rebuild_share_lots', { admin_user_id: adminUser.id, admin_ip: ip });
   if (error) {
@@ -605,10 +605,10 @@ export async function adminRebuildShareLots() {
 
 export async function adminApproveOrder(formData: FormData) {
   const adminUser = await requireStockAdmin();
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const orderId = String(formData.get('orderId') || '');
   if (!orderId) redirect('/aksjer/admin?error=Mangler%20ordre-ID');
-  const ip = getClientIp();
+  const ip = await getClientIp();
   const { error } = await admin.rpc('stock_admin_approve_order', { order_id_input: orderId, admin_user_id: adminUser.id, admin_ip: ip });
   if (error) {
     const msg = encodeURIComponent(error.message || 'Kunne ikke godkjenne ordre');
@@ -621,10 +621,10 @@ export async function adminApproveOrder(formData: FormData) {
 
 export async function adminRejectOrder(formData: FormData) {
   const adminUser = await requireStockAdmin();
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const orderId = String(formData.get('orderId') || '');
   if (!orderId) redirect('/aksjer/admin?error=Mangler%20ordre-ID');
-  const ip = getClientIp();
+  const ip = await getClientIp();
   const { error } = await admin.rpc('stock_admin_reject_order', { order_id_input: orderId, admin_user_id: adminUser.id, admin_ip: ip });
   if (error) {
     const msg = encodeURIComponent(error.message || 'Kunne ikke avvise ordre');
@@ -636,7 +636,7 @@ export async function adminRejectOrder(formData: FormData) {
 
 export async function adminUpdateShareholder(formData: FormData) {
   await requireStockAdmin();
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
 
   const shareholderId = String(formData.get('shareholderId') || '');
   if (!shareholderId) redirect('/aksjer/admin?error=Mangler%20aksjon%C3%A6r-ID');
@@ -702,7 +702,7 @@ export async function adminUpdateShareholder(formData: FormData) {
 
 export async function updateMyShareholder(formData: FormData) {
   const user = await requireUser();
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
 
   await ensureShareholderForUser(admin, user.id);
 
@@ -768,7 +768,7 @@ export async function updateMyShareholder(formData: FormData) {
 }
 
 export async function signOut() {
-  const supabase = createClient();
+  const supabase = await createClient();
   await supabase.auth.signOut();
   redirect('/aksjer/signin');
 }

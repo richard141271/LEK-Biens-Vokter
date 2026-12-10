@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
 
     const {
       data: { user },
@@ -16,7 +16,7 @@ export async function GET() {
       return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });
     }
 
-    const adminVerifier = createAdminClient();
+    const adminVerifier = await createAdminClient();
     const { data: adminProfile } = await adminVerifier
       .from('profiles')
       .select('role')
@@ -32,7 +32,7 @@ export async function GET() {
       );
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     
       // Fetch active sickness alerts
       // Explicitly checking for NULL status (pending) or investigating

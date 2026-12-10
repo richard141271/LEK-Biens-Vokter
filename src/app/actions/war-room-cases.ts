@@ -14,11 +14,11 @@ interface CreateCaseInput {
 }
 
 export async function createCase(input: CreateCaseInput, userId?: string | null) {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     let effectiveUserId = userId || null;
     if (!effectiveUserId) {
-        const supabase = createClient();
+        const supabase = await createClient();
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return { error: 'Not authenticated' };
         effectiveUserId = user.id;
@@ -55,7 +55,7 @@ export async function createCase(input: CreateCaseInput, userId?: string | null)
 }
 
 export async function getCasesForFeed() {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     const { data: cases, error } = await adminClient
         .from('cases')
@@ -125,11 +125,11 @@ export async function getCasesForFeed() {
 }
 
 export async function getCaseById(id: string) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Not authenticated' };
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     const { data: item, error } = await adminClient
         .from('cases')
@@ -157,11 +157,11 @@ export async function getCaseById(id: string) {
 export async function addCaseComment(caseId: string, message: string, userId?: string | null) {
     if (!message.trim()) return { error: 'Tom kommentar' };
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     let effectiveUserId = userId || null;
     if (!effectiveUserId) {
-        const supabase = createClient();
+        const supabase = await createClient();
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return { error: 'Not authenticated' };
         effectiveUserId = user.id;
@@ -190,7 +190,7 @@ export async function addCaseComment(caseId: string, message: string, userId?: s
 }
 
 export async function getCaseUpdates(caseId: string) {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     const { data, error } = await adminClient
         .from('case_updates')
         .select('*')
@@ -201,7 +201,7 @@ export async function getCaseUpdates(caseId: string) {
 }
 
 export async function getCaseAttachments(caseId: string) {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     const { data, error } = await adminClient
         .from('case_attachments')
         .select('*')
@@ -212,7 +212,7 @@ export async function getCaseAttachments(caseId: string) {
 }
 
 export async function getCaseSignedUploadUrl(fileName: string) {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     // Ensure bucket exists
     const { error: bucketError } = await adminClient.storage.createBucket('case-attachments', {
         public: true,
@@ -236,11 +236,11 @@ export async function addCaseAttachment(
     fileType: string,
     userId?: string | null
 ) {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     let effectiveUserId = userId || null;
     if (!effectiveUserId) {
-        const supabase = createClient();
+        const supabase = await createClient();
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return { error: 'Not authenticated' };
         effectiveUserId = user.id;
@@ -278,13 +278,13 @@ export async function updateCaseStatus(
     userId?: string | null,
     userEmail?: string | null
 ) {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     let effectiveUserId = userId || null;
     let effectiveEmail = userEmail || null;
 
     if (!effectiveUserId) {
-        const supabase = createClient();
+        const supabase = await createClient();
         const { data: { user } } = await supabase.auth.getUser();
         effectiveUserId = user?.id ?? null;
         effectiveEmail = user?.email ?? null;
@@ -345,7 +345,7 @@ export async function updateCaseStatus(
 }
 
 export async function getArchivedCases() {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     const { data: archived, error } = await adminClient
         .from('cases')

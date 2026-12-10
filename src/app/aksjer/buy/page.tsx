@@ -4,11 +4,11 @@ import { redirect } from 'next/navigation';
 import BuyClient from './ui';
 
 export default async function BuyPage() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/aksjer/signin');
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data: sh } = await admin.from('shareholders').select('navn').eq('user_id', user.id).maybeSingle();
   const { data: offering } = await admin
     .from('stock_offerings')

@@ -6,14 +6,14 @@ import { buildPublicCompletedSigningUrl, buildPublicSigningUrl, getBaseUrlFromHe
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-export async function GET(_request: Request, context: { params: { id: string } }) {
+export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const id = String(context.params.id || '').trim();
+    const id = String((await context.params).id || '').trim();
     if (!id) {
       return NextResponse.json({ error: 'Mangler id' }, { status: 400 });
     }
 
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -35,7 +35,7 @@ export async function GET(_request: Request, context: { params: { id: string } }
 
     const pdfPath = request.completed_pdf_path || request.pdf_path;
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const [{ data: profile }, { data: signedData, error: signedError }, receiptSigned] = await Promise.all([
       supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle(),
       admin.storage.from('sign-documents').createSignedUrl(pdfPath, 60 * 60),
@@ -59,14 +59,14 @@ export async function GET(_request: Request, context: { params: { id: string } }
   }
 }
 
-export async function DELETE(_request: Request, context: { params: { id: string } }) {
+export async function DELETE(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const id = String(context.params.id || '').trim();
+    const id = String((await context.params).id || '').trim();
     if (!id) {
       return NextResponse.json({ error: 'Mangler id' }, { status: 400 });
     }
 
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -75,7 +75,7 @@ export async function DELETE(_request: Request, context: { params: { id: string 
       return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const { data: signRequest, error: requestError } = await admin
       .from('sign_requests')
       .select('id, created_by_user_id, pdf_path, completed_pdf_path, receipt_pdf_path')

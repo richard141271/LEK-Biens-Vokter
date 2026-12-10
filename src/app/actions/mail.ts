@@ -7,7 +7,7 @@ import { getMailService } from '@/services/mail';
 import { MailAttachment } from '@/services/mail/types';
 
 export async function getMyMessages(folder: string = 'inbox') {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) return { error: 'Ikke logget inn' };
@@ -24,12 +24,12 @@ export async function getMyMessages(folder: string = 'inbox') {
   }
 
   // Use MailService instead of direct DB access
-  const mailService = getMailService(supabase);
+  const mailService = await getMailService(supabase);
   return await mailService.getInbox(profile.email_alias, folder);
 }
 
 export async function sendMessage(to: string, subject: string, body: string, attachments: MailAttachment[] = []) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
   if (!user) return { error: 'Ikke logget inn' };
@@ -46,7 +46,7 @@ export async function sendMessage(to: string, subject: string, body: string, att
   }
 
   // Use MailService instead of direct DB access
-  const mailService = getMailService(supabase);
+  const mailService = await getMailService(supabase);
   const result = await mailService.sendMail(profile.email_alias, to, subject, body, user.id, attachments);
 
   if (result.error) return { error: result.error };
@@ -56,9 +56,9 @@ export async function sendMessage(to: string, subject: string, body: string, att
 }
 
 export async function markAsRead(messageId: string) {
-    const supabase = createClient();
+    const supabase = await createClient();
     // Use MailService instead of direct DB access
-    const mailService = getMailService(supabase);
+    const mailService = await getMailService(supabase);
     const result = await mailService.markAsRead(messageId);
     
     if (result.error) return { error: result.error };
@@ -68,8 +68,8 @@ export async function markAsRead(messageId: string) {
 }
 
 export async function deleteMessage(messageId: string) {
-    const supabase = createClient();
-    const mailService = getMailService(supabase);
+    const supabase = await createClient();
+    const mailService = await getMailService(supabase);
     const result = await mailService.deleteMessage(messageId);
     
     if (result.success) {
@@ -82,7 +82,7 @@ export async function deleteMessage(messageId: string) {
 
 // Helper to check admin role securely bypassing RLS
 async function getRequesterRole(userId: string) {
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     const { data } = await adminClient.from('profiles').select('role').eq('id', userId).single();
     return data?.role;
 }
@@ -92,7 +92,7 @@ function isAuthorizedAdmin(email: string | undefined, role: string | undefined) 
 }
 
 export async function getAdminUserProfile(userId: string) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Ikke logget inn' };
 
@@ -101,7 +101,7 @@ export async function getAdminUserProfile(userId: string) {
         return { error: 'Ingen tilgang' };
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     const { data, error } = await adminClient.from('profiles').select('*').eq('id', userId).single();
     
     if (error) return { error: error.message };
@@ -109,7 +109,7 @@ export async function getAdminUserProfile(userId: string) {
 }
 
 export async function getUserFolders(userId: string) {
-    const supabase = createClient();
+    const supabase = await createClient();
     // Check if admin or owner
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Ikke logget inn' };
@@ -122,12 +122,12 @@ export async function getUserFolders(userId: string) {
     }
 
     const client = (isAdmin && user.id !== userId) ? createAdminClient() : supabase;
-    const mailService = getMailService(client);
+    const mailService = await getMailService(client);
     return await mailService.getFolders(userId);
 }
 
 export async function createUserFolder(userId: string, name: string) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Ikke logget inn' };
 
@@ -139,7 +139,7 @@ export async function createUserFolder(userId: string, name: string) {
     }
 
     const client = (isAdmin && user.id !== userId) ? createAdminClient() : supabase;
-    const mailService = getMailService(client);
+    const mailService = await getMailService(client);
     const result = await mailService.createFolder(userId, name);
     
     if (result.data) {
@@ -150,7 +150,7 @@ export async function createUserFolder(userId: string, name: string) {
 }
 
 export async function deleteUserFolder(userId: string, folderId: string) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Ikke logget inn' };
 
@@ -162,7 +162,7 @@ export async function deleteUserFolder(userId: string, folderId: string) {
     }
 
     const client = (isAdmin && user.id !== userId) ? createAdminClient() : supabase;
-    const mailService = getMailService(client);
+    const mailService = await getMailService(client);
     const result = await mailService.deleteFolder(userId, folderId);
 
     if (result.success) {
@@ -173,7 +173,7 @@ export async function deleteUserFolder(userId: string, folderId: string) {
 }
 
 export async function getUserSignature(userId: string) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Ikke logget inn' };
 
@@ -185,12 +185,12 @@ export async function getUserSignature(userId: string) {
     }
 
     const client = (isAdmin && user.id !== userId) ? createAdminClient() : supabase;
-    const mailService = getMailService(client);
+    const mailService = await getMailService(client);
     return await mailService.getSignature(userId);
 }
 
 export async function updateUserSignature(userId: string, signature: string) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Ikke logget inn' };
 
@@ -202,7 +202,7 @@ export async function updateUserSignature(userId: string, signature: string) {
     }
 
     const client = (isAdmin && user.id !== userId) ? createAdminClient() : supabase;
-    const mailService = getMailService(client);
+    const mailService = await getMailService(client);
     const result = await mailService.updateSignature(userId, signature);
     
     if (result.success) {
@@ -213,7 +213,7 @@ export async function updateUserSignature(userId: string, signature: string) {
 }
 
 export async function getAdminUserInbox(userId: string, folder: string = 'inbox') {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Ikke logget inn' };
 
@@ -225,7 +225,7 @@ export async function getAdminUserInbox(userId: string, folder: string = 'inbox'
     }
 
     // Use admin client to bypass RLS when fetching target profile and messages
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
 
     // Get target user's alias
     const { data: targetProfile } = await adminClient
@@ -238,12 +238,12 @@ export async function getAdminUserInbox(userId: string, folder: string = 'inbox'
         return { error: 'Bruker har ingen e-postadresse' };
     }
 
-    const mailService = getMailService(adminClient);
+    const mailService = await getMailService(adminClient);
     return await mailService.getInbox(targetProfile.email_alias, folder);
 }
 
 export async function adminSendMessage(senderId: string, to: string, subject: string, body: string, attachments: MailAttachment[] = []) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Ikke logget inn' };
 
@@ -252,7 +252,7 @@ export async function adminSendMessage(senderId: string, to: string, subject: st
         return { error: 'Ingen tilgang' };
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     
     // Get sender's profile (the user we are managing)
     const { data: senderProfile } = await adminClient
@@ -265,7 +265,7 @@ export async function adminSendMessage(senderId: string, to: string, subject: st
         return { error: 'Avsenders e-post er ikke aktivert' };
     }
 
-    const mailService = getMailService(adminClient);
+    const mailService = await getMailService(adminClient);
     const result = await mailService.sendMail(senderProfile.email_alias, to, subject, body, senderId, attachments);
 
     if (result.error) return { error: result.error };
@@ -275,7 +275,7 @@ export async function adminSendMessage(senderId: string, to: string, subject: st
 }
 
 export async function adminDeleteMessage(userId: string, messageId: string) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Ikke logget inn' };
 
@@ -284,8 +284,8 @@ export async function adminDeleteMessage(userId: string, messageId: string) {
         return { error: 'Ingen tilgang' };
     }
 
-    const adminClient = createAdminClient();
-    const mailService = getMailService(adminClient);
+    const adminClient = await createAdminClient();
+    const mailService = await getMailService(adminClient);
     
     const result = await mailService.deleteMessage(messageId);
     

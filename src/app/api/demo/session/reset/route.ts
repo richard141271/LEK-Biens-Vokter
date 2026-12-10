@@ -31,7 +31,7 @@ function isDemoEnabled() {
 }
 
 async function requireUser() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -112,7 +112,7 @@ export async function POST(request: Request) {
   const auth = await requireUser();
   if (!auth.ok) return auth.response;
 
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const sessionId = cookieStore.get('lek_demo_session_id')?.value || '';
   const token = cookieStore.get('lek_demo_session_token')?.value || '';
 
@@ -121,7 +121,7 @@ export async function POST(request: Request) {
   }
 
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
 
   const { data: session, error: sessionError } = await admin
     .from('demo_sessions')

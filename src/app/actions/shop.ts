@@ -6,7 +6,7 @@ import { PRODUCT_IMAGES } from '@/utils/shop-constants';
 import { revalidatePath } from 'next/cache';
 
 export async function createProductBucket() {
-  const supabase = createAdminClient();
+  const supabase = await createAdminClient();
   
   // Check if bucket exists
   const { data: buckets, error: listError } = await supabase.storage.listBuckets();
@@ -46,8 +46,8 @@ export async function createProductBucket() {
 }
 
 export async function addStandardProducts() {
-  const supabase = createClient();
-  const adminClient = createAdminClient();
+  const supabase = await createClient();
+  const adminClient = await createAdminClient();
 
   // Check auth
   const { data: { user } } = await supabase.auth.getUser();

@@ -21,7 +21,7 @@ function computePermissions(role: InviteRole, canWriteInput: unknown, canDeleteI
 
 export async function POST(request: Request) {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
     const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const { error } = await admin.from('account_invites').insert({
       owner_id: user.id,
       email,

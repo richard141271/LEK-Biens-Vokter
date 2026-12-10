@@ -5,7 +5,7 @@ import { createAdminClient } from '@/utils/supabase/admin';
 export const dynamic = 'force-dynamic';
 
 async function requireAdmin() {
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const {
     data: { user },
@@ -19,7 +19,7 @@ async function requireAdmin() {
     };
   }
 
-  const adminVerifier = createAdminClient();
+  const adminVerifier = await createAdminClient();
   const { data: adminProfile, error: profileError } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -119,7 +119,7 @@ function applyTabFilter(q: any, tab: AdminTab) {
   return q.not('status', 'in', '("LØST","IGNORERT")');
 }
 
-async function getCounts(adminClient: ReturnType<typeof createAdminClient>) {
+async function getCounts(adminClient: Awaited<ReturnType<typeof createAdminClient>>) {
   const [newRes, inboxRes, critRes, wishRes, prioritiesRes, archiveRes] = await Promise.all([
     adminClient.from('feedback_reports').select('*', { count: 'exact', head: true }).eq('status', 'NY'),
     adminClient
@@ -158,7 +158,7 @@ export async function GET(req: Request) {
   const auth = await requireAdmin();
   if (!auth.isAdmin && auth.errorResponse) return auth.errorResponse;
 
-  const adminClient = createAdminClient();
+  const adminClient = await createAdminClient();
 
   try {
     const url = new URL(req.url);
@@ -193,7 +193,7 @@ export async function PATCH(req: Request) {
   const auth = await requireAdmin();
   if (!auth.isAdmin && auth.errorResponse) return auth.errorResponse;
 
-  const adminClient = createAdminClient();
+  const adminClient = await createAdminClient();
 
   try {
     const body = await req.json().catch(() => ({}));

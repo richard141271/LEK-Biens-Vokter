@@ -14,16 +14,16 @@ export default async function AdminShareholderPage({
   params,
   searchParams,
 }: {
-  params: { id: string };
-  searchParams?: { ok?: string; error?: string };
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<{  ok?: string; error?: string }>;
 }) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect('/aksjer/signin');
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
   if (profile?.role !== 'admin') redirect('/aksjer/dashboard');
 
@@ -32,11 +32,11 @@ export default async function AdminShareholderPage({
   const shareholderRes = await admin
     .from('shareholders')
     .select('id, shareholder_no, navn, email, entity_type, birth_date, national_id, orgnr, address_line1, address_line2, postal_code, city, country')
-    .eq('id', params.id)
+    .eq('id', (await params).id)
     .maybeSingle();
   if (shareholderRes.error && isMissingDbObjectError(shareholderRes.error.message)) {
     shareholderExtended = false;
-    const fallback = await admin.from('shareholders').select('id, navn, email').eq('id', params.id).maybeSingle();
+    const fallback = await admin.from('shareholders').select('id, navn, email').eq('id', (await params).id).maybeSingle();
     shareholder = fallback.data;
     if (fallback.error || !shareholder?.id) {
       redirect(`/aksjer/admin?error=${encodeURIComponent(fallback.error?.message || 'Fant ikke aksjonær')}`);
@@ -48,7 +48,7 @@ export default async function AdminShareholderPage({
   const payoutRes = await admin
     .from('shareholders')
     .select('payout_bank_account, payout_vipps, payout_usdt_trc20')
-    .eq('id', params.id)
+    .eq('id', (await params).id)
     .maybeSingle();
   const payoutMissing = isMissingDbObjectError(payoutRes.error?.message);
   const payout = payoutMissing ? null : (payoutRes.data as any);
@@ -56,7 +56,7 @@ export default async function AdminShareholderPage({
   const lotsRes = await admin
     .from('stock_share_lots')
     .select('share_class, start_no, end_no')
-    .eq('shareholder_id', params.id)
+    .eq('shareholder_id', (await params).id)
     .order('start_no', { ascending: true })
     .limit(2000);
 
@@ -66,8 +66,8 @@ export default async function AdminShareholderPage({
     redirect(`/aksjer/admin?error=${encodeURIComponent(error || 'Fant ikke aksjonær')}`);
   }
 
-  const okParam = searchParams?.ok;
-  const errorParam = searchParams?.error;
+  const okParam = (await searchParams)?.ok;
+  const errorParam = (await searchParams)?.error;
 
   const lotsText = lotsMissing
     ? ''

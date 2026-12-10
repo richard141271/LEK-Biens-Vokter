@@ -31,7 +31,7 @@ function isDemoEnabled() {
 }
 
 async function requireUser() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -44,7 +44,7 @@ async function requireUser() {
 }
 
 async function requireValidDemoSession() {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const sessionId = cookieStore.get('lek_demo_session_id')?.value || '';
   const token = cookieStore.get('lek_demo_session_token')?.value || '';
 
@@ -53,7 +53,7 @@ async function requireValidDemoSession() {
   }
 
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data, error } = await admin
     .from('demo_sessions')
     .select('id, token_hash, expires_at, ended_at, demo_owner_id')
@@ -84,7 +84,7 @@ async function requireValidDemoSession() {
   return { ok: true as const, demoSessionId: sessionId, demoOwnerId };
 }
 
-async function getNextHiveNumber(admin: ReturnType<typeof createAdminClient>, ownerId: string) {
+async function getNextHiveNumber(admin: Awaited<ReturnType<typeof createAdminClient>>, ownerId: string) {
   const { data } = await admin.from('hives').select('hive_number').eq('user_id', ownerId);
   const list = Array.isArray(data) ? data : [];
 
@@ -129,7 +129,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Ugyldig antall' }, { status: 400 });
   }
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
 
   const { data: apiary, error: apiaryError } = await admin
     .from('apiaries')

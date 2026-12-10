@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as {
+    const body = await request.json() as {
       apiaryId?: string;
       hiveLocalId?: string;
     };
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
 
     const { data: coreHive, error: hiveError } = await admin
       .from('lek_core_hives')

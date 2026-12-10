@@ -5,7 +5,7 @@ import { createAdminClient } from '@/utils/supabase/admin';
 export const dynamic = 'force-dynamic';
 
 async function requireAdmin() {
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const {
     data: { user },
@@ -22,7 +22,7 @@ async function requireAdmin() {
     };
   }
 
-  const adminVerifier = createAdminClient();
+  const adminVerifier = await createAdminClient();
   const { data: adminProfile, error: profileError } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -61,7 +61,7 @@ export async function GET() {
   const auth = await requireAdmin();
   if (!auth.isAdmin && auth.errorResponse) return auth.errorResponse;
 
-  const adminClient = createAdminClient();
+  const adminClient = await createAdminClient();
 
   try {
     let interests: any[] = [];

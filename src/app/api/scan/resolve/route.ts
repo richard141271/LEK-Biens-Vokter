@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   const hiveIdsRaw = Array.isArray(body?.hiveIds) ? body.hiveIds : null;
   const decodedText = String(body?.decodedText || '');
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -40,9 +40,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Ikke logget inn' }, { status: 401 });
   }
 
-  let admin: ReturnType<typeof createAdminClient> | null = null;
+  let admin: Awaited<ReturnType<typeof createAdminClient>> | null = null;
   try {
-    admin = createAdminClient();
+    admin = await createAdminClient();
   } catch {
     admin = null;
   }

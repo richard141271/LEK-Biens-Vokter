@@ -108,8 +108,8 @@ function standardAgreementText(params: {
 
 export async function POST(request: Request) {
   try {
-    const supabase = createClient();
-    const admin = createAdminClient();
+    const supabase = await createClient();
+    const admin = await createAdminClient();
 
     const {
       data: { user },
@@ -372,7 +372,7 @@ export async function POST(request: Request) {
       apiaryId
     )}`;
 
-    const mail = getMailService(admin);
+    const mail = await getMailService(admin);
     const mailProvider = String((mail as any)?.constructor?.name || '');
     const mailResult = await mail.sendMail(
       'Biens Vokter',

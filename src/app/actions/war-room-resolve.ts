@@ -5,11 +5,11 @@ import { createAdminClient } from '@/utils/supabase/admin';
 import { revalidatePath } from 'next/cache';
 
 export async function resolveWarRoomPost(postId: string) {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return { error: 'Unauthorized' };
 
-    const adminClient = createAdminClient();
+    const adminClient = await createAdminClient();
     
     // Check admin role
     const { data: profile } = await adminClient

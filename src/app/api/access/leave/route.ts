@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     const ownerId = String(body?.ownerId || '').trim();
     if (!ownerId) return NextResponse.json({ success: false, error: 'Mangler ownerId' }, { status: 400 });
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const { error } = await admin
       .from('account_access')
       .delete()

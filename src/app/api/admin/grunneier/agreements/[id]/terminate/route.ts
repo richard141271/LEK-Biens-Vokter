@@ -6,10 +6,10 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -18,7 +18,7 @@ export async function POST(
       return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });
     }
 
-    const adminVerifier = createAdminClient();
+    const adminVerifier = await createAdminClient();
     const { data: adminProfile } = await adminVerifier
       .from('profiles')
       .select('role')
@@ -29,12 +29,13 @@ export async function POST(
       return NextResponse.json({ error: 'Ingen tilgang' }, { status: 403 });
     }
 
-    const agreementId = String(params?.id || '').trim();
+    const { id: agreementIdRaw } = await params;
+    const agreementId = String(agreementIdRaw || '').trim();
     if (!agreementId) {
       return NextResponse.json({ error: 'Mangler id' }, { status: 400 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const { data: agreement, error: agreementError } = await admin
       .from('grunneier_agreements')
       .select('apiary_id, contact_id')

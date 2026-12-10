@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Not available' }, { status: 404 });
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Ingen tilgang' }, { status: 403 });
   }
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const body = await request.json().catch(() => ({}));
   const dryRun = Boolean(body?.dryRun);
 

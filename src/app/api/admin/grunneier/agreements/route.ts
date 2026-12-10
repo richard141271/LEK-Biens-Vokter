@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -15,7 +15,7 @@ export async function GET() {
       return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });
     }
 
-    const adminVerifier = createAdminClient();
+    const adminVerifier = await createAdminClient();
     const { data: adminProfile } = await adminVerifier
       .from('profiles')
       .select('role')
@@ -26,7 +26,7 @@ export async function GET() {
       return NextResponse.json({ error: 'Ingen tilgang' }, { status: 403 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
 
     const { data: agreements, error: agreementsError } = await admin
       .from('grunneier_agreements')

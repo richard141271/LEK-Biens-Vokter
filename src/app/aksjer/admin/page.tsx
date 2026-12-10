@@ -31,13 +31,13 @@ function mapErrorMessage(raw: string | null | undefined) {
 export default async function StockAdminPage({
   searchParams,
 }: {
-  searchParams?: { ok?: string; error?: string };
+  searchParams?: Promise<{  ok?: string; error?: string }>;
 }) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/aksjer/signin');
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
   if (profile?.role !== 'admin') redirect('/aksjer/dashboard');
 
@@ -147,8 +147,8 @@ export default async function StockAdminPage({
     return holdingId && String(s?.id || '') === holdingId;
   });
 
-  const errorParam = searchParams?.error;
-  const okParam = searchParams?.ok;
+  const errorParam = (await searchParams)?.error;
+  const okParam = (await searchParams)?.ok;
 
   return (
     <div className="min-h-screen">

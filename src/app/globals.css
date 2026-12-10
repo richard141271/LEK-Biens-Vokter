@@ -1,6 +1,18 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@config "../../tailwind.config.ts";
+
+@theme {
+  --color-honey-50: #FFFAEB;
+  --color-honey-100: #FEF0C7;
+  --color-honey-200: #FEDF89;
+  --color-honey-300: #FEC84B;
+  --color-honey-400: #FDB022;
+  --color-honey-500: #F79009;
+  --color-honey-600: #DC6803;
+  --color-honey-700: #B54708;
+  --color-honey-800: #93370D;
+  --color-honey-900: #7A2E0E;
+}
 
 /* Animasjon for lang-trykk popup-meny (BankID-stil) */
 @keyframes menu-pop {

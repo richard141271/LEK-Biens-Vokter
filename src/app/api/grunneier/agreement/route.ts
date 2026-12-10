@@ -99,7 +99,7 @@ function standardAgreementText(params: {
 
 export async function POST(request: Request) {
   try {
-    const cookieStore = cookies();
+    const cookieStore = await cookies();
     const token = cookieStore.get(COOKIE_NAME)?.value || '';
     const body = await request.json().catch(() => ({}));
     const action = asString(body?.action).trim();
@@ -115,7 +115,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Mangler data' }, { status: 400 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
 
     const normalizeEmail = (v: unknown) => String(v || '').trim().toLowerCase();
 
@@ -148,7 +148,7 @@ export async function POST(request: Request) {
     }
 
     if (!email) {
-      const supabase = createClient();
+      const supabase = await createClient();
       const {
         data: { user },
       } = await supabase.auth.getUser();

@@ -45,7 +45,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Vennligst oppgi et gyldig telefonnummer' }, { status: 400 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
 
     // Opprett auth-bruker med midlertidig passord
     const tempPassword = generateTempPassword();

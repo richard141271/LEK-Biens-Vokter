@@ -37,14 +37,14 @@ async function createPdfBufferFromHtml(html: string) {
   }
 }
 
-export async function POST(request: Request, context: { params: { id: string } }) {
+export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const id = String(context.params.id || '').trim();
+    const id = String((await context.params).id || '').trim();
     if (!id) {
       return NextResponse.json({ error: 'Mangler id' }, { status: 400 });
     }
 
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -53,7 +53,7 @@ export async function POST(request: Request, context: { params: { id: string } }
       return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const { data: signRequest, error } = await admin
       .from('sign_requests')
       .select('*')

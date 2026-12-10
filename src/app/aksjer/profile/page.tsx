@@ -18,15 +18,15 @@ function isMissingDbObjectError(message: string | null | undefined) {
 export default async function StockProfilePage({
   searchParams,
 }: {
-  searchParams?: { next?: string; ok?: string; error?: string };
+  searchParams?: Promise<{  next?: string; ok?: string; error?: string }>;
 }) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect('/aksjer/signin');
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   await admin.rpc('stock_ensure_shareholder_for_user', { target_user_id: user.id });
 
   const shareholderRes = await admin
@@ -46,9 +46,9 @@ export default async function StockProfilePage({
   const payoutMissing = isMissingDbObjectError(payoutRes.error?.message);
   const payout = payoutMissing ? null : (payoutRes.data as any);
 
-  const okParam = searchParams?.ok;
-  const errorParam = searchParams?.error;
-  const nextPath = String(searchParams?.next || '').trim();
+  const okParam = (await searchParams)?.ok;
+  const errorParam = (await searchParams)?.error;
+  const nextPath = String((await searchParams)?.next || '').trim();
 
   return (
     <div className="min-h-screen">

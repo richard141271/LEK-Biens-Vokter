@@ -4,7 +4,7 @@ import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 
 export async function ensureMemberNumber() {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
 
     if (!user) return null;
@@ -20,7 +20,7 @@ export async function ensureMemberNumber() {
     }
 
     try {
-        const admin = createAdminClient();
+        const admin = await createAdminClient();
         const { data: beekeeper } = await admin
             .from('lek_core_beekeepers')
             .select('beekeeper_id')
@@ -39,7 +39,7 @@ export async function ensureMemberNumber() {
     } catch {}
 
     try {
-        const admin = createAdminClient();
+        const admin = await createAdminClient();
         const { data: maxRow } = await admin
             .from('profiles')
             .select('member_number')

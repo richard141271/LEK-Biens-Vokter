@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   // Sikkerhet: kun innloggede admin-brukere får tilgang til denne debug-ruten.
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -15,7 +15,7 @@ export async function GET() {
     return NextResponse.json({ error: 'Ikke logget inn' }, { status: 401 });
   }
 
-  const adminClient = createAdminClient();
+  const adminClient = await createAdminClient();
 
   const { data: profile } = await adminClient
     .from('profiles')

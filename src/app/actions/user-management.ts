@@ -5,7 +5,7 @@ import { createAdminClient } from '@/utils/supabase/admin'
 import { revalidatePath } from 'next/cache'
 
 export async function deleteUser(userId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
   
   // 1. Check if current user is admin
   const { data: { user } } = await supabase.auth.getUser()
@@ -19,7 +19,7 @@ export async function deleteUser(userId: string) {
     .eq('id', user.id)
     .single()
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -33,7 +33,7 @@ export async function deleteUser(userId: string) {
   }
 
   // 2. Soft delete (deactivate) user instead of hard delete
-  const adminClient = createAdminClient()
+  const adminClient = await createAdminClient()
 
   // Update profile to be inactive
   const { error: profileError } = await adminClient
@@ -65,7 +65,7 @@ export async function deleteUser(userId: string) {
 }
 
 export async function hardDeleteUser(userId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
   
   // 1. Check if current user is admin
   const { data: { user } } = await supabase.auth.getUser()
@@ -73,7 +73,7 @@ export async function hardDeleteUser(userId: string) {
     return { error: 'Ikke logget inn' }
   }
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -87,7 +87,7 @@ export async function hardDeleteUser(userId: string) {
   }
 
   // 2. Hard delete user from Auth (cascades to DB usually if configured, but we will ensure DB cleanup too)
-  const adminClient = createAdminClient()
+  const adminClient = await createAdminClient()
 
   try {
       // 2a. Manually delete related data to avoid Foreign Key constraints if CASCADE is missing
@@ -417,12 +417,12 @@ export async function hardDeleteUser(userId: string) {
 }
 
 export async function removeEmail(userId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
   
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Ikke logget inn' }
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -450,13 +450,13 @@ export async function removeEmail(userId: string) {
 }
 
 export async function toggleFounderStatus(userId: string, isFounder: boolean) {
-  const supabase = createClient()
+  const supabase = await createClient()
   
   // 1. Check permissions
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Ikke logget inn' }
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -470,7 +470,7 @@ export async function toggleFounderStatus(userId: string, isFounder: boolean) {
   }
 
   // 2. Update profile
-  const adminClient = createAdminClient()
+  const adminClient = await createAdminClient()
   const { error } = await adminClient
     .from('profiles')
     .update({ is_founder: isFounder })
@@ -503,13 +503,13 @@ export async function toggleFounderStatus(userId: string, isFounder: boolean) {
 }
 
 export async function toggleCourseFriendStatus(userId: string, isCourseFriend: boolean) {
-  const supabase = createClient()
+  const supabase = await createClient()
   
   // 1. Check permissions
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Ikke logget inn' }
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -523,7 +523,7 @@ export async function toggleCourseFriendStatus(userId: string, isCourseFriend: b
   }
 
   // 2. Update profile
-  const adminClient = createAdminClient()
+  const adminClient = await createAdminClient()
   
   // Update User Metadata (Primary storage for this flag now)
   const { error: authError } = await adminClient.auth.admin.updateUserById(userId, {
@@ -553,12 +553,12 @@ export async function toggleCourseFriendStatus(userId: string, isCourseFriend: b
  * Når `enabled` er false, fjernes `is_pilot_user` og alle pilot-flagg.
  */
 export async function togglePilotStatus(userId: string, enabled: boolean) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Ikke logget inn' }
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -569,7 +569,7 @@ export async function togglePilotStatus(userId: string, enabled: boolean) {
     return { error: 'Ingen tilgang' }
   }
 
-  const adminClient = createAdminClient()
+  const adminClient = await createAdminClient()
 
   // Hent nåværende feature_overrides for å ikke overskrive andre flagg
   const { data: existing } = await adminClient
@@ -624,11 +624,11 @@ export async function togglePilotStatus(userId: string, enabled: boolean) {
  * Batch: sett alle brukere til gründer (V/F) på/av.
  */
 export async function setAllFounders(isFounder: boolean) {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Ikke logget inn' }
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -637,7 +637,7 @@ export async function setAllFounders(isFounder: boolean) {
 
   if (adminProfile?.role !== 'admin') return { error: 'Ingen tilgang' }
 
-  const adminClient = createAdminClient()
+  const adminClient = await createAdminClient()
   const { error } = await adminClient
     .from('profiles')
     .update({ is_founder: isFounder })
@@ -653,11 +653,11 @@ export async function setAllFounders(isFounder: boolean) {
  * Batch: sett alle brukere til Kursvenn (K/V) på/av.
  */
 export async function setAllCourseFriends(isCourseFriend: boolean) {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Ikke logget inn' }
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -666,7 +666,7 @@ export async function setAllCourseFriends(isCourseFriend: boolean) {
 
   if (adminProfile?.role !== 'admin') return { error: 'Ingen tilgang' }
 
-  const adminClient = createAdminClient()
+  const adminClient = await createAdminClient()
 
   // Oppdater user_metadata for alle (utenom admin selv)
   const { data: allProfiles } = await adminClient
@@ -704,11 +704,11 @@ export async function setAllCourseFriends(isCourseFriend: boolean) {
  * Når `enabled` er false, fjernes is_pilot_user og alle pilot-flagg fra feature_overrides.
  */
 export async function setAllPilots(enabled: boolean) {
-  const supabase = createClient()
+  const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Ikke logget inn' }
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -717,7 +717,7 @@ export async function setAllPilots(enabled: boolean) {
 
   if (adminProfile?.role !== 'admin') return { error: 'Ingen tilgang' }
 
-  const adminClient = createAdminClient()
+  const adminClient = await createAdminClient()
 
   if (enabled) {
     // Aktiver pilot for alle (utenom admin selv)
@@ -761,12 +761,12 @@ export async function setAllPilots(enabled: boolean) {
 
 
 export async function getPilotRequests() {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Ikke logget inn' }
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -788,13 +788,13 @@ export async function getPilotRequests() {
 }
 
 export async function reactivateUser(userId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
   
   // 1. Check permissions
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Ikke logget inn' }
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -837,13 +837,13 @@ export async function reactivateUser(userId: string) {
 }
 
 export async function updateUserPassword(userId: string, newPassword: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
   
   // 1. Check permissions
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Ikke logget inn' }
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -872,12 +872,12 @@ export async function updateUserPassword(userId: string, newPassword: string) {
 }
 
 export async function getUsers() {
-  const supabase = createClient()
+  const supabase = await createClient()
   
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Ikke logget inn' }
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -926,12 +926,12 @@ export async function getUsers() {
 }
 
 export async function updateUserRole(userId: string, role: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
   
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Ikke logget inn' }
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -956,12 +956,12 @@ export async function updateUserRole(userId: string, role: string) {
 }
 
 export async function assignEmail(userId: string, alias: string, enableAccess: boolean = true) {
-  const supabase = createClient()
+  const supabase = await createClient()
   
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Ikke logget inn' }
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -1001,12 +1001,12 @@ export async function assignEmail(userId: string, alias: string, enableAccess: b
 }
 
 export async function toggleEmailAccess(userId: string, hasAccess: boolean) {
-  const supabase = createClient()
+  const supabase = await createClient()
   
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { error: 'Ikke logget inn' }
 
-  const adminVerifier = createAdminClient()
+  const adminVerifier = await createAdminClient()
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -1033,7 +1033,7 @@ export async function toggleEmailAccess(userId: string, hasAccess: boolean) {
 export async function getBeekeeperByAuthUser(authUserId: string) {
   if (!authUserId) return { error: 'Mangler authUserId' }
 
-  const adminClient = createAdminClient()
+  const adminClient = await createAdminClient()
 
   const { data, error } = await adminClient
     .from('lek_core_beekeepers')

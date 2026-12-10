@@ -5,10 +5,10 @@ import { redirect } from 'next/navigation';
 export const dynamic = 'force-dynamic';
 
 async function requireAdmin() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/sign-in');
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).single();
   if (profile?.role !== 'admin') redirect('/');
   return user;
@@ -121,7 +121,7 @@ function getEnvInfo() {
 export default async function DebugPage() {
   await requireAdmin();
   const envInfo = getEnvInfo();
-  const supabase = createAdminClient();
+  const supabase = await createAdminClient();
   
   // Henter alle bigårder med service_role (bypasser RLS)
   const { data: apiaries, error } = await supabase

@@ -80,8 +80,8 @@ const PRICE_OPTIONS = [
   "Gratis",
 ];
 
-export function BeekeeperSurvey() {
-  const supabase = createClient();
+export async function BeekeeperSurvey() {
+  const supabase = await createClient();
   const router = useRouter();
 
   const [step, setStep] = useState(1);

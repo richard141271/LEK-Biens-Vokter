@@ -15,7 +15,7 @@ interface SicknessReportData {
 }
 
 export async function getSignedUploadUrl(fileName: string) {
-  const adminClient = createAdminClient();
+  const adminClient = await createAdminClient();
   
   // Ensure bucket exists first
   const { error: bucketError } = await adminClient.storage.createBucket('sickness-images', {
@@ -43,8 +43,8 @@ export async function getSignedUploadUrl(fileName: string) {
 }
 
 export async function submitSicknessReport(data: SicknessReportData) {
-  const supabase = createClient();
-  const adminClient = createAdminClient();
+  const supabase = await createClient();
+  const adminClient = await createAdminClient();
 
   try {
     const { data: { user } } = await supabase.auth.getUser();

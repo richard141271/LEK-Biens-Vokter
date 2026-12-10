@@ -4,11 +4,11 @@ import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 
 export default async function TransactionsPage() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/aksjer/signin');
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data: tx } = await admin
     .from('transactions')
     .select('id, type, antall, pris, dato, total_amount, fee_amount, buyer, seller, order_id')

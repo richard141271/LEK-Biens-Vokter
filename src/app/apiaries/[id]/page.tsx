@@ -1,7 +1,7 @@
 'use client';
 
 import { createClient } from '@/utils/supabase/client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Archive, Truck, Trash2, X, Check, ClipboardList, Edit, QrCode, Calendar, UserPlus, FileText, ExternalLink, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import Link from 'next/link';
@@ -22,7 +22,7 @@ import {
   type DueKind,
 } from '@/lib/task-dates';
 
-export default function ApiaryDetailsPage({ params }: { params: { id: string } }) {
+export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const [apiary, setApiary] = useState<any>(null);
   const [hives, setHives] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -177,13 +177,13 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
       supabase
         .from('apiary_notes')
         .select('id, note, created_at, created_by')
-        .eq('apiary_id', params.id)
+        .eq('apiary_id', use(params).id)
         .order('created_at', { ascending: false })
         .limit(50),
       supabase
         .from('apiary_tasks')
         .select('id, title, source, due_kind, due_date, created_at, completed_at, calendar_event_id')
-        .eq('apiary_id', params.id)
+        .eq('apiary_id', use(params).id)
         .order('created_at', { ascending: false })
         .limit(200),
     ]);
@@ -391,7 +391,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
 
   useEffect(() => {
     fetchData();
-  }, [params.id]);
+  }, [use(params).id]);
 
   useEffect(() => {
     if (isMoveModalOpen) {
@@ -464,10 +464,10 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
         const offlineRaw = localStorage.getItem('offline_data');
         if (offlineRaw) {
           const parsed = JSON.parse(offlineRaw);
-          const offlineApiary = parsed.apiaries?.find((a: any) => a.id === params.id);
+          const offlineApiary = parsed.apiaries?.find((a: any) => a.id === use(params).id);
           const offlineHives = (offlineApiary?.hives && Array.isArray(offlineApiary.hives))
             ? offlineApiary.hives
-            : (parsed.hives || []).filter((h: any) => h.apiary_id === params.id);
+            : (parsed.hives || []).filter((h: any) => h.apiary_id === use(params).id);
 
           if (offlineApiary) {
             setApiary(offlineApiary);
@@ -513,7 +513,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
     const { data: apiaryData, error: apiaryError } = await supabase
       .from('apiaries')
       .select('*')
-      .eq('id', params.id)
+      .eq('id', use(params).id)
       .single();
 
     if (apiaryError) {
@@ -592,7 +592,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
         const { data: rentalData } = await supabase
             .from('rentals')
             .select('*')
-            .eq('apiary_id', params.id)
+            .eq('apiary_id', use(params).id)
             .maybeSingle();
         if (rentalData) setRental(rentalData);
 
@@ -600,7 +600,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
         const { data: inspectionsData } = await supabase
             .from('inspections')
             .select('*, beekeeper:profiles(full_name)')
-            .eq('apiary_id', params.id)
+            .eq('apiary_id', use(params).id)
             .order('planned_date', { ascending: true });
         if (inspectionsData) setInspections(inspectionsData);
     }
@@ -609,7 +609,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
     const { data: hivesData } = await supabase
       .from('hives')
       .select('*')
-      .eq('apiary_id', params.id)
+      .eq('apiary_id', use(params).id)
       .eq('active', true)
       .order('hive_number', { ascending: true });
     
@@ -644,7 +644,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
     const { data: certData } = await supabase
       .from('apiary_certifications')
       .select('*')
-      .eq('apiary_id', params.id)
+      .eq('apiary_id', use(params).id)
       .order('certified_from', { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -660,7 +660,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
       .select(
         'contact_id, role, special_terms, special_terms_contact_signature_name, special_terms_contact_signed_at, special_terms_beekeeper_signature_name, special_terms_beekeeper_signed_at'
       )
-      .eq('apiary_id', params.id);
+      .eq('apiary_id', use(params).id);
 
     if (linksError || !links || links.length === 0) {
       setApiaryContacts([]);
@@ -698,7 +698,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
     const { data } = await supabase
       .from('apiaries')
       .select('id, name, type, apiary_number')
-      .neq('id', params.id)
+      .neq('id', use(params).id)
       .order('name');
     
     if (data) setAvailableApiaries(data);
@@ -1247,7 +1247,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
       const res = await fetch('/api/grunneier/request-link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, apiaryId: apiary?.id || params.id }),
+        body: JSON.stringify({ email, apiaryId: apiary?.id || use(params).id }),
       });
       const data = await res.json().catch(() => ({}));
       const inviteUrl = String(data?.inviteUrl || '');
@@ -1375,7 +1375,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
         return;
       }
 
-      if (existingHive.apiary_id && existingHive.apiary_id !== params.id) {
+      if (existingHive.apiary_id && existingHive.apiary_id !== use(params).id) {
         try {
           const { data: sourceApiary } = await supabase
             .from('apiaries')
@@ -1401,7 +1401,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
 
           const { error: updateError } = await supabase
             .from('hives')
-            .update({ apiary_id: params.id })
+            .update({ apiary_id: use(params).id })
             .eq('id', existingHive.id);
 
           if (updateError) throw updateError;
@@ -1753,7 +1753,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
     const { error } = await supabase
         .from('inspections')
         .insert({
-            apiary_id: params.id,
+            apiary_id: use(params).id,
             rental_id: rental?.id,
             beekeeper_id: currentUser?.id,
             planned_date: date,
@@ -1801,7 +1801,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
     const { error } = await supabase
       .from('apiaries')
       .delete()
-      .eq('id', params.id);
+      .eq('id', use(params).id);
 
     if (error) {
       alert('Kunne ikke slette: ' + error.message);
@@ -2117,7 +2117,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
                 <span>Legg til kontakt</span>
               </button>
               <Link
-                href={`/apiaries/${params.id}/edit`}
+                href={`/apiaries/${use(params).id}/edit`}
                 className="col-span-1 sm:col-span-1 w-full sm:w-auto flex items-center justify-center gap-2 px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors text-sm font-medium"
                 title="Rediger lokasjon"
               >
@@ -2719,7 +2719,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
            
            <div className="flex gap-2 items-center">
              <Link
-               href={`/scan?returnTo=${encodeURIComponent(`/apiaries/${params.id}`)}`}
+               href={`/scan?returnTo=${encodeURIComponent(`/apiaries/${use(params).id}`)}`}
                className="bg-gray-900 text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-2 hover:bg-gray-800 whitespace-nowrap"
              >
                <QrCode className="w-4 h-4" />
@@ -3051,7 +3051,7 @@ export default function ApiaryDetailsPage({ params }: { params: { id: string } }
                     {/* Action Button (only when not selecting) */}
                     {!isSelectionMode && (
                         <Link 
-                            href={`/hives/${hive.id}/new-inspection?returnTo=${encodeURIComponent(`/apiaries/${params.id}`)}`}
+                            href={`/hives/${hive.id}/new-inspection?returnTo=${encodeURIComponent(`/apiaries/${use(params).id}`)}`}
                             onClick={(e) => e.stopPropagation()}
                             className="p-2 -mr-2 -mt-2 text-gray-400 hover:text-honey-600 hover:bg-honey-50 rounded-full transition-colors"
                             title="Ny inspeksjon"

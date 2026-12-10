@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -15,7 +15,7 @@ export async function GET() {
       return NextResponse.json({ success: false, error: 'Ikke logget inn' }, { status: 401 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
 
     const userEmail = String(user.email || '').trim().toLowerCase();
     const nowIso = new Date().toISOString();

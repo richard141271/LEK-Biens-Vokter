@@ -3,14 +3,14 @@ import { createClient } from '@/utils/supabase/server';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(_request: Request, context: { params: { id: string } }) {
+export async function POST(_request: Request, context: { params: Promise<{ id: string }> }) {
   try {
-    const id = String(context.params.id || '').trim();
+    const id = String((await context.params).id || '').trim();
     if (!id) {
       return NextResponse.json({ error: 'Mangler id' }, { status: 400 });
     }
 
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();

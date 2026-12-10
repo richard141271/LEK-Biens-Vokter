@@ -12,11 +12,11 @@ function asString(v: any) {
 }
 
 async function getVerifiedEmailFromMagicToken() {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value || '';
   if (!token) return { email: '', contactId: '' };
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data: magicToken } = await admin
     .from('magic_tokens')
     .select('email, expires_at, purpose, contact_id')
@@ -37,7 +37,7 @@ async function getVerifiedEmailFromMagicToken() {
   };
 }
 
-async function findUserByEmail(admin: ReturnType<typeof createAdminClient>, email: string) {
+async function findUserByEmail(admin: Awaited<ReturnType<typeof createAdminClient>>, email: string) {
   const target = email.toLowerCase();
   for (let page = 1; page <= 10; page++) {
     const listRes = await admin.auth.admin.listUsers({ page, perPage: 1000 });
@@ -68,7 +68,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Passord må være minst 8 tegn' }, { status: 400 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
 
     if (!fullName && contactId) {
       const { data: contact } = await admin.from('contacts').select('name').eq('id', contactId).maybeSingle();

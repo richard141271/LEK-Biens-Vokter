@@ -31,7 +31,7 @@ function isDemoEnabled() {
 }
 
 async function requireUser() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -44,7 +44,7 @@ async function requireUser() {
 }
 
 async function requireValidDemoSession(request: Request) {
-  const cookieStore = cookies();
+  const cookieStore = await cookies();
   const sessionId = cookieStore.get('lek_demo_session_id')?.value || '';
   const token = cookieStore.get('lek_demo_session_token')?.value || '';
 
@@ -58,7 +58,7 @@ async function requireValidDemoSession(request: Request) {
   }
 
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data, error } = await admin
     .from('demo_sessions')
     .select('id, token_hash, expires_at, ended_at, demo_owner_id')
@@ -122,7 +122,7 @@ function getPrefixesForType(type: string) {
   return ['BG'];
 }
 
-async function getNextApiaryNumber(admin: ReturnType<typeof createAdminClient>, ownerId: string, prefixes: string[]) {
+async function getNextApiaryNumber(admin: Awaited<ReturnType<typeof createAdminClient>>, ownerId: string, prefixes: string[]) {
   const { data } = await admin.from('apiaries').select('apiary_number').eq('user_id', ownerId);
   const list = Array.isArray(data) ? data : [];
 
@@ -177,7 +177,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Navn mangler' }, { status: 400 });
   }
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const prefixes = getPrefixesForType(type);
   const apiaryNumber = await getNextApiaryNumber(admin, demo.demoOwnerId, prefixes);
 

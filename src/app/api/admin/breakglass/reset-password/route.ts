@@ -20,7 +20,7 @@ function safeEqual(a: string, b: string) {
   return crypto.timingSafeEqual(ab, bb);
 }
 
-async function findUserByEmail(admin: ReturnType<typeof createAdminClient>, email: string) {
+async function findUserByEmail(admin: Awaited<ReturnType<typeof createAdminClient>>, email: string) {
   const target = normalizeEmail(email);
   for (let page = 1; page <= 20; page++) {
     const res = await admin.auth.admin.listUsers({ page, perPage: 1000 });
@@ -70,7 +70,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'E-post er ikke tillatt for breakglass' }, { status: 403 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const user = await findUserByEmail(admin, email);
     if (!user?.id) {
       return NextResponse.json({ error: 'Fant ikke bruker' }, { status: 404 });

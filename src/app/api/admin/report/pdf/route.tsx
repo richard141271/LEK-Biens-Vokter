@@ -8,11 +8,11 @@ export const dynamic = 'force-dynamic';
 
 // --- Auth Helper ---
 async function requireAdmin() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { user: null, isAdmin: false };
 
-  const adminVerifier = createAdminClient();
+  const adminVerifier = await createAdminClient();
   const { data: adminProfile } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -60,7 +60,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const adminClient = createAdminClient();
+  const adminClient = await createAdminClient();
   const { data: allResponses } = await adminClient
     .from('survey_responses')
     .select('*')

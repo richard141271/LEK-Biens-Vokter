@@ -1,11 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, use } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Box, CheckCircle, MapPin, Truck, AlertCircle, User, Phone, Mail } from 'lucide-react';
 
-export default function MissionDetailsPage({ params }: { params: { id: string } }) {
+export default function MissionDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const supabase = useMemo(() => createClient(), []);
   const router = useRouter();
   const [mission, setMission] = useState<any>(null);
@@ -18,7 +18,7 @@ export default function MissionDetailsPage({ params }: { params: { id: string } 
     const { data, error } = await supabase
       .from('rentals')
       .select('*')
-      .eq('id', params.id)
+      .eq('id', use(params).id)
       .single();
 
     if (error) {
@@ -30,7 +30,7 @@ export default function MissionDetailsPage({ params }: { params: { id: string } 
       }
     }
     setLoading(false);
-  }, [params.id, supabase]);
+  }, [use(params).id, supabase]);
 
   useEffect(() => {
     fetchMission();
@@ -89,7 +89,7 @@ export default function MissionDetailsPage({ params }: { params: { id: string } 
           delivery_checklist: checklist,
           notes: mission.notes + `\n\nLevert av birøkter (Signert: ${signature})`
         })
-        .eq('id', params.id);
+        .eq('id', use(params).id);
 
       if (error) throw error;
 

@@ -6,9 +6,9 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 
 export async function signup(formData: any) {
-  const adminClient = createAdminClient()
-  const supabase = createClient()
-  const origin = headers().get('origin') || ''
+  const adminClient = await createAdminClient()
+  const supabase = await createClient()
+  const origin = (await headers()).get('origin') || ''
 
   const {
     email,
@@ -202,7 +202,7 @@ export async function signupAndContinue(formData: FormData) {
     redirect(`/register?error=${errorCode}`)
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
   const { error } = await supabase.auth.signInWithPassword({ email, password })
   if (error) redirect('/signin?error=signup-login-error')
 

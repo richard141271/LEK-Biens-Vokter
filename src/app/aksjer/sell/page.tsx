@@ -13,13 +13,13 @@ function isMissingDbObjectError(message: string | null | undefined) {
 export default async function SellPage({
   searchParams,
 }: {
-  searchParams?: { ok?: string; error?: string };
+  searchParams?: Promise<{  ok?: string; error?: string }>;
 }) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/aksjer/signin');
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data: sh } = await admin.from('shareholders').select('navn, antall_aksjer').eq('user_id', user.id).maybeSingle();
   const owned = Number(sh?.antall_aksjer || 0);
   const defaultFullName = String((sh as any)?.navn || '').trim() || (user.user_metadata as any)?.full_name || '';
@@ -66,14 +66,14 @@ export default async function SellPage({
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-6 space-y-6">
-        {searchParams?.ok ? (
+        {(await searchParams)?.ok ? (
           <div className="rounded-2xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
             Lagret.
           </div>
         ) : null}
-        {searchParams?.error ? (
+        {(await searchParams)?.error ? (
           <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-            {decodeURIComponent(searchParams.error)}
+            {decodeURIComponent((await searchParams)?.error || '')}
           </div>
         ) : null}
         <section className="bg-white border border-gray-200 rounded-2xl p-5 shadow-sm">

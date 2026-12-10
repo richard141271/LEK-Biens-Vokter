@@ -5,14 +5,14 @@ import { normalizeSignRequestRecord } from '@/lib/signing';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-export async function GET(_request: Request, context: { params: { token: string } }) {
+export async function GET(_request: Request, context: { params: Promise<{ token: string }> }) {
   try {
-    const token = String(context.params.token || '').trim();
+    const token = String((await context.params).token || '').trim();
     if (!token) {
       return NextResponse.json({ error: 'Mangler token' }, { status: 400 });
     }
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const { data: signRequest, error } = await admin
       .from('sign_requests')
       .select(

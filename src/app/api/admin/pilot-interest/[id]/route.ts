@@ -3,7 +3,7 @@ import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 
 async function requireAdmin() {
-  const supabase = createClient();
+  const supabase = await createClient();
 
   const {
     data: { user },
@@ -20,7 +20,7 @@ async function requireAdmin() {
     };
   }
 
-  const adminVerifier = createAdminClient();
+  const adminVerifier = await createAdminClient();
   const { data: adminProfile, error: profileError } = await adminVerifier
     .from('profiles')
     .select('role')
@@ -57,18 +57,18 @@ async function requireAdmin() {
 
 export async function DELETE(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const auth = await requireAdmin();
   if (!auth.isAdmin && auth.errorResponse) return auth.errorResponse;
 
-  const adminClient = createAdminClient();
+  const adminClient = await createAdminClient();
 
   try {
     const { error: newError } = await adminClient
       .from('pilot_interest')
       .delete()
-      .eq('id', params.id);
+      .eq('id', (await params).id);
 
     if (newError) {
       console.error(

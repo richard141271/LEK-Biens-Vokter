@@ -3,6 +3,7 @@ import { MailService } from './types';
 import { MockMailService } from './mock-mail-service';
 import { NodemailerMailService } from './nodemailer-mail-service';
 import { ResendMailService } from './resend-mail-service';
+import { createClient } from '@/utils/supabase/server';
 import { SupabaseClient } from '@supabase/supabase-js';
 
 function pickProvider() {
@@ -21,15 +22,16 @@ function pickProvider() {
   return 'mock';
 }
 
-export function getMailService(client?: SupabaseClient): MailService {
+export async function getMailService(client?: SupabaseClient): Promise<MailService> {
+  const resolvedClient = client ?? (await createClient());
   const provider = pickProvider();
   if (provider === 'resend') {
-    return new ResendMailService(client);
+    return new ResendMailService(resolvedClient);
   }
   if (provider === 'nodemailer') {
-    return new NodemailerMailService(client);
+    return new NodemailerMailService(resolvedClient);
   }
-  return new MockMailService(client);
+  return new MockMailService(resolvedClient);
 }
 
 export function getMailProviderName() {

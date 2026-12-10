@@ -2,13 +2,13 @@
 
 import { createClient } from '@/utils/supabase/client';
 import { useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, use } from 'react';
 import { MapPin, Warehouse, Store, Truck, ArrowLeft, Map as MapIcon, X } from 'lucide-react';
 import Link from 'next/link';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
 import SafeMap from '@/components/SafeMap';
 
-export default function EditApiaryPage({ params }: { params: { id: string } }) {
+export default function EditApiaryPage({ params }: { params: Promise<{ id: string }> }) {
   const [name, setName] = useState('');
   const [type, setType] = useState('bigård');
   const [locationStr, setLocationStr] = useState('');
@@ -44,7 +44,7 @@ export default function EditApiaryPage({ params }: { params: { id: string } }) {
         const { data, error } = await supabase
           .from('apiaries')
           .select('*')
-          .eq('id', params.id)
+          .eq('id', use(params).id)
           .single();
 
         if (error) throw error;
@@ -59,14 +59,14 @@ export default function EditApiaryPage({ params }: { params: { id: string } }) {
       } catch (error) {
         console.error('Error fetching apiary:', error);
         alert('Kunne ikke laste inn bigård.');
-        router.push(`/apiaries/${params.id}`);
+        router.push(`/apiaries/${use(params).id}`);
       } finally {
         setLoading(false);
       }
     };
 
     fetchApiary();
-  }, [params.id]);
+  }, [use(params).id]);
 
   const handleGetLocation = () => {
     if (!isDeviceFeatureEnabled('location')) {
@@ -126,11 +126,11 @@ export default function EditApiaryPage({ params }: { params: { id: string } }) {
           longitude,
           registration_number: type === 'bil' ? registrationNumber : null,
         })
-        .eq('id', params.id);
+        .eq('id', use(params).id);
 
       if (error) throw error;
 
-      router.push(`/apiaries/${params.id}`);
+      router.push(`/apiaries/${use(params).id}`);
       router.refresh(); // Ensure the data is refreshed
     } catch (error: any) {
       alert('Feil ved lagring: ' + error.message);
@@ -147,7 +147,7 @@ export default function EditApiaryPage({ params }: { params: { id: string } }) {
     <div className="min-h-screen bg-gray-50 pb-20">
       {/* Header */}
       <header className="bg-white border-b border-gray-200 px-4 py-4 flex items-center gap-4 sticky top-0 z-10">
-        <Link href={`/apiaries/${params.id}`} className="p-2 -ml-2 hover:bg-gray-100 rounded-full">
+        <Link href={`/apiaries/${use(params).id}`} className="p-2 -ml-2 hover:bg-gray-100 rounded-full">
           <ArrowLeft className="w-6 h-6 text-gray-600" />
         </Link>
         <h1 className="text-xl font-bold text-gray-900">Rediger lokasjon</h1>

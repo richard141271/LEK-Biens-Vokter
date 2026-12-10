@@ -45,7 +45,7 @@ function isAllowlisted(email: string | null | undefined) {
 }
 
 async function requireAdmin() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -109,7 +109,7 @@ export async function POST(request: Request) {
   const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
 
   try {
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const { data, error } = await admin
       .from('demo_sessions')
       .insert({

@@ -1,13 +1,12 @@
 
-import { createClient } from '@/utils/supabase/server';
 import { MailService, MailMessage, MailFolder, MailAttachment } from './types';
 import { SupabaseClient } from '@supabase/supabase-js';
 
 export class MockMailService implements MailService {
     private supabase: SupabaseClient;
 
-    constructor(client?: SupabaseClient) {
-        this.supabase = client || createClient();
+    constructor(client: SupabaseClient) {
+        this.supabase = client;
     }
 
     async getInbox(emailAlias: string, folder: string = 'inbox'): Promise<{ data?: MailMessage[]; error?: string }> {

@@ -3,18 +3,18 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 
-export default async function StockAdminOrderPage({ params }: { params: { id: string } }) {
-  const supabase = createClient();
+export default async function StockAdminOrderPage({ params }: { params: Promise<{ id: string }> }) {
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect('/aksjer/signin');
 
-  const admin = createAdminClient();
+  const admin = await createAdminClient();
   const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
   if (profile?.role !== 'admin') redirect('/aksjer/dashboard');
 
-  const orderId = params.id;
+  const orderId = (await params).id;
   const { data: order, error } = await admin
     .from('stock_orders')
     .select(

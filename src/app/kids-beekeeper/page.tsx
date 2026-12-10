@@ -3,7 +3,7 @@ import { ArrowLeft, Smile, Award, BookOpen, Star } from 'lucide-react';
 import { createClient } from '@/utils/supabase/server';
 
 export default async function KidsBeekeeperPage() {
-  const supabase = createClient();
+  const supabase = await createClient();
   
   // Fetch content from DB
   const { data } = await supabase

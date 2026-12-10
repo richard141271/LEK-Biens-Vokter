@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
   try {
-    const supabase = createClient();
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
     const canWrite = Boolean(body?.canWrite);
     const canDelete = Boolean(body?.canDelete);
 
-    const admin = createAdminClient();
+    const admin = await createAdminClient();
     const { error } = await admin
       .from('account_access')
       .update({ can_write: canWrite, can_delete: canDelete })

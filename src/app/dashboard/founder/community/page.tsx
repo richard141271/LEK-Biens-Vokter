@@ -4,7 +4,7 @@ import { createAdminClient } from '@/utils/supabase/admin';
 import { redirect } from 'next/navigation';
 
 export default async function WarRoomPage() {
-    const supabase = createClient();
+    const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     
     if (!user) {
@@ -12,7 +12,7 @@ export default async function WarRoomPage() {
     }
 
     // Check access
-    const adminVerifier = createAdminClient();
+    const adminVerifier = await createAdminClient();
     
     // Check auth metadata
     const { data: { user: authUser } } = await adminVerifier.auth.admin.getUserById(user.id);

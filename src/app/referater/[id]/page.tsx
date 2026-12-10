@@ -1,7 +1,7 @@
 'use client';
 
 import { createClient } from '@/utils/supabase/client';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { jsPDF } from 'jspdf';
 import {
@@ -42,7 +42,7 @@ const formatDuration = (duration: number | null) => {
 
 const ERROR_TITLE = 'Transkripsjon feilet – lydopptaket er lagret';
 
-export default function MeetingNoteDetailPage({ params }: { params: { id: string } }) {
+export default function MeetingNoteDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const supabase = createClient();
   const router = useRouter();
 
@@ -68,14 +68,14 @@ export default function MeetingNoteDetailPage({ params }: { params: { id: string
       } = await supabase.auth.getUser();
 
       if (!user) {
-        router.push(`/login?next=/referater/${params.id}`);
+        router.push(`/login?next=/referater/${use(params).id}`);
         return;
       }
 
       const { data } = await supabase
         .from('meeting_notes')
         .select('*')
-        .eq('id', params.id)
+        .eq('id', use(params).id)
         .single();
 
       if (!data) {
@@ -97,7 +97,7 @@ export default function MeetingNoteDetailPage({ params }: { params: { id: string
             headers: {
               'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ id: params.id }),
+            body: JSON.stringify({ id: use(params).id }),
           });
 
           if (!res.ok) {
@@ -123,7 +123,7 @@ export default function MeetingNoteDetailPage({ params }: { params: { id: string
     };
 
     fetchNote();
-  }, [params.id, router, supabase]);
+  }, [use(params).id, router, supabase]);
 
   useEffect(() => {
     const maybeGenerate = async () => {

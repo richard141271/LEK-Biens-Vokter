@@ -5,12 +5,12 @@ import { createAdminClient } from '@/utils/supabase/admin';
 import { revalidatePath } from 'next/cache';
 
 export async function getCommunityMessages() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: 'Not authenticated' };
 
   // Use Admin Client to bypass RLS for reading messages (ensures Admin sees all)
-  const adminClient = createAdminClient();
+  const adminClient = await createAdminClient();
   
   // 1. Fetch messages first (without joining to avoid relationship errors)
   const { data: messages, error } = await adminClient
@@ -65,14 +65,14 @@ export async function getCommunityMessages() {
 }
 
 export async function postCommunityMessage(content: string) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: 'Not authenticated' };
 
   if (!content.trim()) return { error: 'Message cannot be empty' };
 
   // Use Admin Client to bypass RLS for inserting (fixes "policy violation" for Admin)
-  const adminClient = createAdminClient();
+  const adminClient = await createAdminClient();
 
   // Ensure user has a founder_profile (create if missing, e.g. for Admin)
   const { data: profile } = await adminClient
