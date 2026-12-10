@@ -70,45 +70,15 @@ function ResellContent() {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) throw new Error('Not logged in');
 
-        // Determine Keeper ID
-        // If the previous listing had a keeper, keep it. Otherwise, the previous seller was the keeper.
-        const keeperId = transaction.listing.keeper_id || transaction.listing.seller_id;
-
-        const { error } = await supabase
-            .from('honey_listings')
-            .insert({
-                seller_id: user.id, // I am the seller now
-                keeper_id: keeperId, // The physical holder remains the same
-                original_listing_id: transaction.listing.id,
-                
-                honey_type: transaction.listing.honey_type,
-                amount_kg: transaction.amount_kg, // Selling the whole batch I bought
-                remaining_kg: transaction.amount_kg,
-                
-                price_per_kg: Number(price),
-                currency: currency,
-                
-                moisture_percentage: transaction.listing.moisture_percentage,
-                production_year: transaction.listing.production_year,
-                location: transaction.listing.location,
-                description: transaction.listing.description + ` (Videresalg fra ${user.user_metadata.full_name || 'Trader'})`,
-                
-                status: 'active'
-            });
+        // Bruk atomisk RPC for videresalg
+        const { error } = await supabase.rpc('resell_honey', {
+          p_tx_id: transaction.id,
+          p_seller_id: user.id,
+          p_price_per_kg: Number(price),
+          p_currency: currency,
+        });
 
         if (error) throw error;
-
-        // Update original transaction status to 'resold' so the keeper doesn't ship it to me
-        const { error: updateError } = await supabase
-            .from('honey_transactions')
-            .update({ status: 'resold' })
-            .eq('id', transaction.id);
-
-        if (updateError) {
-             console.error('Failed to update old transaction status:', updateError);
-             // We don't throw here, as the listing is already created. 
-             // But in production we should use a transaction/RPC.
-        }
 
         alert('Partiet er lagt ut for salg igjen!');
         router.push('/honey-exchange');

@@ -8,7 +8,7 @@ import Image from 'next/image';
 import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import { generateHiveLabelsPDF } from '@/utils/hive-labels-pdf';
-import { LogOut, User, ShieldCheck, ArrowRight, Users, ChevronRight, Archive, Briefcase, Printer, Link as LinkIcon, X, CreditCard, List, QrCode, FileText, ClipboardCheck, Mic, Check } from 'lucide-react';
+import { LogOut, User, ShieldCheck, ArrowRight, Users, ChevronRight, Archive, Briefcase, Printer, Link as LinkIcon, X, CreditCard, List, QrCode, FileText, ClipboardCheck, Mic, Check, Sparkles } from 'lucide-react';
 import WordTraining from '@/components/WordTraining';
 import { getAutoCorrectEnabled, setAutoCorrectEnabled, getShareEnabled, setShareEnabled } from '@/utils/voice-diagnostics';
 import { useSigningAttention } from '@/hooks/useSigningAttention';
@@ -1585,6 +1585,27 @@ export default function SettingsPage() {
                         <div className="flex items-center gap-3">
                             <ShieldCheck className="w-5 h-5 text-gray-500" />
                             <span>Tilganger</span>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-gray-400" />
+                      </button>
+
+                      <button 
+                        onClick={() => router.push('/settings/pilot')}
+                        className="w-full bg-white text-gray-700 font-bold py-3 rounded-xl border border-gray-300 hover:bg-gray-50 transition-colors flex items-center justify-between px-4"
+                      >
+                        <div className="flex items-center gap-3">
+                            <Sparkles className="w-5 h-5 text-purple-500" />
+                            <span>Test nye funksjoner</span>
+                            {profile?.pilot_requested_at && !profile?.is_pilot_user && (
+                              <span className="text-[11px] font-black px-2 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                                Venter
+                              </span>
+                            )}
+                            {profile?.is_pilot_user && (
+                              <span className="text-[11px] font-black px-2 py-1 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+                                Pilot
+                              </span>
+                            )}
                         </div>
                         <ChevronRight className="w-4 h-4 text-gray-400" />
                       </button>

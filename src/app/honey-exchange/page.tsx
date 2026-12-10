@@ -3,7 +3,7 @@
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Plus, Droplets, MapPin, Scale, TrendingUp, DollarSign, Search, Clock, ArrowUpRight, Activity, FileText, ArrowDownRight, Minus, Users, Wallet, ChevronRight, Lock, Unlock, ShieldCheck, Box, Smile, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, Plus, Droplets, MapPin, Scale, TrendingUp, DollarSign, Search, Clock, ArrowUpRight, Activity, FileText, ArrowDownRight, Minus, Users, Wallet, ChevronRight, ShieldCheck, Box, Smile, ShoppingBag } from 'lucide-react';
 import { HoneyListing } from '@/types/honey-exchange';
 
 // Modules Data
@@ -69,22 +69,12 @@ export default function HoneyExchangePage() {
   const [listings, setListings] = useState<HoneyListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [isUnlocked, setIsUnlocked] = useState(false);
-  const [accessCode, setAccessCode] = useState('');
   const supabase = createClient();
   const router = useRouter();
 
   useEffect(() => {
     fetchListings();
   }, []);
-
-  const handleUnlock = () => {
-    if (accessCode.toUpperCase() === 'BIE' || accessCode === '1234') {
-        setIsUnlocked(true);
-    } else {
-        alert('Feil tilgangskode. Prøv "BIE"');
-    }
-  };
 
   const fetchListings = async () => {
     try {
@@ -253,38 +243,8 @@ export default function HoneyExchangePage() {
           </div>
         </div>
 
-        {/* Locked Marketplace Section */}
-        {!isUnlocked ? (
-            <div className="bg-white rounded-2xl shadow-xl p-8 text-center border border-honey-100 relative overflow-hidden">
-                <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-honey-400 to-honey-600"></div>
-                <div className="w-16 h-16 bg-honey-100 rounded-full flex items-center justify-center mx-auto mb-4 text-honey-600">
-                    <Lock className="w-8 h-8" />
-                </div>
-                <h2 className="text-2xl font-bold text-gray-900 mb-2">Honningbørsen er Låst</h2>
-                <p className="text-gray-500 mb-6 max-w-md mx-auto">
-                    Vi tester for tiden markedet med utvalgte partnere. Vennligst skriv inn din tilgangskode for å se børsen.
-                </p>
-                <div className="max-w-xs mx-auto flex gap-2">
-                    <input 
-                        type="text" 
-                        value={accessCode}
-                        onChange={(e) => setAccessCode(e.target.value)}
-                        placeholder="Skriv kode..."
-                        className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-honey-500 outline-none uppercase text-center tracking-widest font-mono"
-                    />
-                    <button 
-                        onClick={handleUnlock}
-                        className="bg-black text-white px-4 py-2 rounded-lg font-bold hover:bg-gray-800 transition-colors flex items-center gap-2"
-                    >
-                        <Unlock className="w-4 h-4" />
-                        Lås opp
-                    </button>
-                </div>
-                <p className="text-xs text-gray-400 mt-4">Prøv kode: <span className="font-mono">BIE</span></p>
-            </div>
-        ) : (
-            <>
-                {/* Actions & Stats (Original) */}
+        {/* Actions & Stats */}
+        <>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 
                 <button 
@@ -418,7 +378,6 @@ export default function HoneyExchangePage() {
                 )}
                 </div>
             </>
-        )}
       </div>
     </div>
   );

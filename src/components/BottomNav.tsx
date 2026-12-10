@@ -6,10 +6,12 @@ import { Home, Map, Box, Settings } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getFounderMeeting } from '@/app/actions/founder';
 import { useSigningAttention } from '@/hooks/useSigningAttention';
+import { createClient, getUserWithSessionFallback } from '@/utils/supabase/client';
 
 export default function BottomNav() {
   const pathname = usePathname();
   const [hasMeeting, setHasMeeting] = useState(false);
+  const [hasAdminNotifications, setHasAdminNotifications] = useState(false);
   const { hasAttention: hasSigningAttention, count: signingAttentionCount } = useSigningAttention();
 
   useEffect(() => {
@@ -20,6 +22,33 @@ export default function BottomNav() {
         if (date) setHasMeeting(true);
       })
       .catch(() => {});
+  }, []);
+
+  // Sjekk etter ubehandlede admin-varsler (pilot-forespørsler osv.)
+  useEffect(() => {
+    let isMounted = true;
+    const check = async () => {
+      try {
+        const supabase = createClient();
+        const user = await getUserWithSessionFallback(supabase);
+        if (!user) return;
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
+          .maybeSingle();
+        if (profile?.role !== 'admin') return;
+        const { count } = await supabase
+          .from('admin_notifications')
+          .select('*', { count: 'exact', head: true })
+          .eq('is_read', false);
+        if (isMounted) setHasAdminNotifications((count || 0) > 0);
+      } catch {
+        // ignore
+      }
+    };
+    check().catch(() => {});
+    return () => { isMounted = false; };
   }, []);
 
   // Hide on login/register pages
@@ -53,6 +82,9 @@ export default function BottomNav() {
             <Home className="w-6 h-6 mb-1" />
             {hasMeeting && (
                 <span className="w-2.5 h-2.5 bg-red-500 border-2 border-white rounded-full absolute -top-0.5 -right-0.5 animate-pulse" />
+            )}
+            {hasAdminNotifications && (
+                <span className="w-2.5 h-2.5 bg-red-500 border-2 border-white rounded-full absolute -top-0.5 -left-0.5 animate-pulse" />
             )}
           </div>
           <span className="text-[10px] font-medium">Min side</span>

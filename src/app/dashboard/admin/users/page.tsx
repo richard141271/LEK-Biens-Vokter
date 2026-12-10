@@ -18,10 +18,11 @@ import {
   Ban,
   HeartHandshake,
   GraduationCap,
-  Filter
+  Filter,
+  Sparkles
 } from 'lucide-react';
 import Link from 'next/link';
-import { deleteUser, reactivateUser, updateUserRole as updateUserRoleAction, getUsers, assignEmail, toggleEmailAccess, updateUserPassword, toggleFounderStatus, toggleCourseFriendStatus, hardDeleteUser } from '@/app/actions/user-management';
+import { deleteUser, reactivateUser, updateUserRole as updateUserRoleAction, getUsers, assignEmail, toggleEmailAccess, updateUserPassword, toggleFounderStatus, toggleCourseFriendStatus, hardDeleteUser, togglePilotStatus } from '@/app/actions/user-management';
 
 export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
@@ -33,6 +34,7 @@ export default function AdminUsersPage() {
   const [message, setMessage] = useState<{ text: string, type: 'success' | 'error' } | null>(null);
   const [selectedUser, setSelectedUser] = useState<any | null>(null);
   const [userStats, setUserStats] = useState<{ apiaries: number, hives: number } | null>(null);
+  const [filterTab, setFilterTab] = useState<'all' | 'pilot' | 'pending'>('all');
 
   // Email Modal State
   const [emailModalOpen, setEmailModalOpen] = useState(false);
@@ -87,6 +89,13 @@ export default function AdminUsersPage() {
         user.role?.toLowerCase().includes(searchTerm.toLowerCase())
       );
 
+      // Filter tabs
+      if (filterTab === 'pilot') {
+        result = result.filter(u => u.is_pilot_user === true);
+      } else if (filterTab === 'pending') {
+        result = result.filter(u => u.pilot_requested_at && !u.is_pilot_user);
+      }
+
       // Sorting logic
       switch (sortOption) {
         case 'active_first':
@@ -122,7 +131,7 @@ export default function AdminUsersPage() {
 
       setFilteredUsers(result);
     }
-  }, [searchTerm, users, sortOption]);
+  }, [searchTerm, users, sortOption, filterTab]);
 
   const fetchUsers = async () => {
     try {
@@ -279,6 +288,31 @@ export default function AdminUsersPage() {
     }
   };
 
+  const handleTogglePilot = async (user: any) => {
+    const newState = !user.is_pilot_user;
+    const confirmMsg = newState
+        ? 'Vil du gi denne brukeren pilottilgang? De vil få tilgang til pilot-funksjoner.'
+        : 'Vil du fjerne pilottilgangen fra denne brukeren?';
+
+    if (!confirm(confirmMsg)) return;
+
+    try {
+        setUpdatingId(user.id);
+        const result = await togglePilotStatus(user.id, newState);
+        if (result.error) {
+            setMessage({ text: result.error, type: 'error' });
+        } else {
+            setMessage({ text: newState ? 'Pilottilgang gitt' : 'Pilottilgang fjernet', type: 'success' });
+            setUsers(users.map(u => u.id === user.id ? { ...u, is_pilot_user: newState, pilot_requested_at: null } : u));
+            setFilteredUsers(filteredUsers.map(u => u.id === user.id ? { ...u, is_pilot_user: newState, pilot_requested_at: null } : u));
+        }
+    } catch (e) {
+        setMessage({ text: 'En feil oppstod', type: 'error' });
+    } finally {
+        setUpdatingId(null);
+    }
+  };
+
   const getRoleBadge = (role: string) => {
     switch (role) {
       case 'admin':
@@ -413,6 +447,27 @@ export default function AdminUsersPage() {
         )}
 
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          {/* Filter Tabs */}
+          <div className="flex gap-1 p-2 border-b border-gray-200 bg-gray-50">
+            <button
+              onClick={() => setFilterTab('all')}
+              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${filterTab === 'all' ? 'bg-honey-500 text-white' : 'text-gray-600 hover:bg-gray-200'}`}
+            >
+              Alle ({users.length})
+            </button>
+            <button
+              onClick={() => setFilterTab('pilot')}
+              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${filterTab === 'pilot' ? 'bg-purple-500 text-white' : 'text-gray-600 hover:bg-gray-200'}`}
+            >
+              Pilottestere ({users.filter(u => u.is_pilot_user === true).length})
+            </button>
+            <button
+              onClick={() => setFilterTab('pending')}
+              className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${filterTab === 'pending' ? 'bg-amber-500 text-white' : 'text-gray-600 hover:bg-gray-200'}`}
+            >
+              Venter ({users.filter(u => u.pilot_requested_at && !u.is_pilot_user).length})
+            </button>
+          </div>
           {/* Toolbar */}
           <div className="p-4 border-b border-gray-200 flex flex-col sm:flex-row gap-4 justify-between items-center">
             <div className="flex flex-col sm:flex-row gap-4 w-full">
@@ -457,6 +512,7 @@ export default function AdminUsersPage() {
                   <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Nåværende Rolle</th>
                   <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">V/F</th>
                   <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">K/V</th>
+                  <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">P</th>
                   <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Endre Rolle</th>
                   <th className="px-6 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Handlinger</th>
                 </tr>
@@ -464,7 +520,7 @@ export default function AdminUsersPage() {
               <tbody className="divide-y divide-gray-200">
                 {loading ? (
                   <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
+                    <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <Loader2 className="w-8 h-8 animate-spin text-honey-500" />
                         <p>Laster brukere...</p>
@@ -473,7 +529,7 @@ export default function AdminUsersPage() {
                   </tr>
                 ) : filteredUsers.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-6 py-12 text-center text-gray-500">
+                    <td colSpan={6} className="px-6 py-12 text-center text-gray-500">
                       Ingen brukere funnet
                     </td>
                   </tr>
@@ -521,6 +577,18 @@ export default function AdminUsersPage() {
                                 className="w-4 h-4 text-amber-600 border-gray-300 rounded focus:ring-amber-500 cursor-pointer disabled:opacity-50"
                             />
                             {user.is_course_friend && <GraduationCap className="w-4 h-4 text-amber-600" />}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center gap-2">
+                            <input 
+                                type="checkbox" 
+                                checked={user.is_pilot_user || false} 
+                                onChange={() => handleTogglePilot(user)}
+                                disabled={updatingId === user.id}
+                                className="w-4 h-4 text-purple-600 border-gray-300 rounded focus:ring-purple-500 cursor-pointer disabled:opacity-50"
+                            />
+                            {user.is_pilot_user && <Sparkles className="w-4 h-4 text-purple-600" />}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>

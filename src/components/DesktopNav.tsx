@@ -8,6 +8,7 @@ import { useEffect, useState } from 'react';
 import { getFounderMeeting } from '@/app/actions/founder';
 import Image from 'next/image';
 import { useSigningAttention } from '@/hooks/useSigningAttention';
+import { PilotRequestBadge } from './PilotRequestBadge';
 
 export default function DesktopNav() {
   const pathname = usePathname();
@@ -56,11 +57,14 @@ export default function DesktopNav() {
   return (
     <aside className="hidden md:flex flex-col w-64 bg-white border-r border-gray-200 h-screen fixed left-0 top-0 z-50 print:hidden">
       <div className="p-6 border-b border-gray-100">
-        <div className="flex items-center gap-3">
-          <Image src="/icon.png" alt="Logo" width={32} height={32} className="w-8 h-8 object-contain" />
-          <Link href="/dashboard" className="cursor-pointer text-gray-900 hover:text-gray-900">
-            <span className="font-bold text-lg text-gray-900">Biens Vokter</span>
-          </Link>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Image src="/icon.png" alt="Logo" width={32} height={32} className="w-8 h-8 object-contain" />
+            <Link href="/dashboard" className="cursor-pointer text-gray-900 hover:text-gray-900">
+              <span className="font-bold text-lg text-gray-900">Biens Vokter</span>
+            </Link>
+          </div>
+          <PilotRequestBadge />
         </div>
       </div>
 

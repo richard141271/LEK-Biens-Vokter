@@ -65,8 +65,8 @@ export default function SellHoneyPage() {
       }
 
       // Validation
-      if (Number(formData.amount_kg) < 20) {
-        throw new Error('Minimum salgsvolum er 20 kg');
+      if (Number(formData.amount_kg) < 1) {
+        throw new Error('Minimum salgsvolum er 1 kg');
       }
       // Minstepris sjekk (70 kr eller 140 HC)
       const minPrice = formData.currency === 'HC' ? 140 : 70;

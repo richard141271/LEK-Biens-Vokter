@@ -13,6 +13,8 @@ export default function ListingDetailPage() {
   const [buying, setBuying] = useState(false);
   const [success, setSuccess] = useState(false);
   const [buyAmount, setBuyAmount] = useState(1);
+  const [txId, setTxId] = useState<string | null>(null);
+  const [kid, setKid] = useState<string>('');
   
   const supabase = createClient();
   const router = useRouter();
@@ -95,99 +97,40 @@ export default function ListingDetailPage() {
         return;
       }
 
-      // 1. Create Transaction
       const totalPrice = buyAmount * listing.price_per_kg;
       const isHC = listing.currency === 'HC';
 
-      // Check balance if HC
       if (isHC) {
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('honnycoin_balance')
-            .eq('id', user.id)
-            .single();
-            
-          const userBalance = profile?.honnycoin_balance || 0;
-          
-          if (userBalance < totalPrice) {
-            alert(`Du har ikke nok HonnyCoins. Saldo: ${userBalance} HC. Pris: ${totalPrice} HC.`);
-            router.push('/wallet');
-            return;
-          }
+        // Bruk atomisk RPC for HC-kjøp (unngår race condition)
+        const { data, error } = await supabase.rpc('buy_honey_with_hc', {
+          p_listing_id: listing.id,
+          p_buyer_id: user.id,
+          p_amount_kg: buyAmount,
+        });
+
+        if (error) throw error;
+
+        const result = data as { transaction_id: string; total: number; remaining_kg: number };
+        setTxId(result.transaction_id);
+        setSuccess(true);
+      } else {
+        // NOK: bruk atomisk RPC for å reservere og opprette transaksjon
+        const { data, error } = await supabase.rpc('buy_honey_nok', {
+          p_listing_id: listing.id,
+          p_buyer_id: user.id,
+          p_amount_kg: buyAmount,
+        });
+
+        if (error) throw error;
+
+        const result = data as { transaction_id: string; total: number; remaining_kg: number; kid: string };
+        setTxId(result.transaction_id);
+        setKid(result.kid);
+        setSuccess(true);
       }
-      
-      const { data: txData, error: txError } = await supabase
-        .from('honey_transactions')
-        .insert({
-          listing_id: listing.id,
-          buyer_id: user.id,
-          seller_id: listing.seller_id,
-          amount_kg: buyAmount,
-          total_price: totalPrice,
-          currency: listing.currency || 'NOK',
-          status: isHC ? 'paid' : 'pending_payment' // HC is instant paid
-        })
-        .select()
-        .single();
-
-      if (txError) {
-        // If table doesn't exist (demo mode), just proceed
-        if (!txError.message.includes('relation "honey_transactions" does not exist')) {
-            throw txError;
-        }
-      }
-
-      // Handle HC Payment (Atomic-ish)
-      if (isHC && txData) {
-         // Debit Buyer
-         await supabase.from('wallet_transactions').insert({
-            user_id: user.id,
-            amount: -totalPrice,
-            transaction_type: 'purchase',
-            reference_id: txData.id,
-            description: `Kjøp av ${buyAmount}kg ${listing.honey_type}`
-         });
-         
-         // Credit Seller
-         await supabase.from('wallet_transactions').insert({
-            user_id: listing.seller_id,
-            amount: totalPrice,
-            transaction_type: 'sale',
-            reference_id: txData.id,
-            description: `Salg av ${buyAmount}kg ${listing.honey_type}`
-         });
-
-         // Update Profiles (Optimistic/Simple for MVP)
-         // Note: In production use RPC
-         const { data: buyerProfile } = await supabase.from('profiles').select('honnycoin_balance').eq('id', user.id).single();
-         await supabase.from('profiles').update({ honnycoin_balance: (buyerProfile?.honnycoin_balance || 0) - totalPrice }).eq('id', user.id);
-         
-         const { data: sellerProfile } = await supabase.from('profiles').select('honnycoin_balance').eq('id', listing.seller_id).single();
-         await supabase.from('profiles').update({ honnycoin_balance: (sellerProfile?.honnycoin_balance || 0) + totalPrice }).eq('id', listing.seller_id);
-      }
-
-      // 2. Update Listing Remaining Amount
-      const newRemaining = listing.remaining_kg - buyAmount;
-      const newStatus = newRemaining === 0 ? 'sold' : 'active';
-
-      const { error: updateError } = await supabase
-        .from('honey_listings')
-        .update({ 
-            remaining_kg: newRemaining,
-            status: newStatus 
-        })
-        .eq('id', listing.id);
-
-      if (updateError) {
-         if (!updateError.message.includes('relation "honey_listings" does not exist')) {
-            console.error('Failed to update listing balance', updateError);
-         }
-      }
-
-      setSuccess(true);
     } catch (err: any) {
       console.error('Purchase failed:', err);
-      alert('Kjøp feilet: ' + err.message);
+      alert('Kjøp feilet: ' + (err.message || 'Ukjent feil'));
     } finally {
       setBuying(false);
     }
@@ -221,8 +164,8 @@ export default function ListingDetailPage() {
 
                     <div className="bg-white p-3 rounded-lg border border-honey-100 text-sm">
                         <p className="text-xs text-gray-500 uppercase font-bold mb-1">Innbetaling til Klientkonto</p>
-                        <p>Konto: <strong>1234.56.78903</strong></p>
-                        <p>KID: <strong>{Math.floor(Math.random() * 1000000)}</strong></p>
+                        <p>Konto: <strong>3606 26 47110</strong></p>
+                        <p>KID: <strong>{kid || 'se transaksjon'}</strong></p>
                         <p className="text-xs text-gray-500 mt-2">
                             Pengene holdes trygt hos oss til du bekrefter at varen er mottatt. 
                             Selger får da utbetalt beløpet minus gebyr.

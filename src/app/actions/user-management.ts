@@ -546,6 +546,110 @@ export async function toggleCourseFriendStatus(userId: string, isCourseFriend: b
   return { success: true }
 }
 
+/**
+ * Slå på/av pilottilgang for en bruker.
+ * Når `enabled` er true, aktiveres `is_pilot_user` og alle tilgjengelige
+ * pilot-funksjoner legges til i `feature_overrides`.
+ * Når `enabled` er false, fjernes `is_pilot_user` og alle pilot-flagg.
+ */
+export async function togglePilotStatus(userId: string, enabled: boolean) {
+  const supabase = createClient()
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Ikke logget inn' }
+
+  const adminVerifier = createAdminClient()
+  const { data: adminProfile } = await adminVerifier
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single()
+
+  if (adminProfile?.role !== 'admin') {
+    return { error: 'Ingen tilgang' }
+  }
+
+  const adminClient = createAdminClient()
+
+  // Hent nåværende feature_overrides for å ikke overskrive andre flagg
+  const { data: existing } = await adminClient
+    .from('profiles')
+    .select('feature_overrides')
+    .eq('id', userId)
+    .single()
+
+  const currentOverrides = (existing?.feature_overrides as Record<string, unknown>) || {}
+
+  if (enabled) {
+    // Aktiverer alle tilgjengelige pilot-funksjoner
+    const pilotFeatures = ['honey_exchange', 'war_room']
+    const newOverrides = { ...currentOverrides }
+    for (const feat of pilotFeatures) {
+      newOverrides[feat] = true
+    }
+
+    const { error } = await adminClient
+      .from('profiles')
+      .update({
+        is_pilot_user: true,
+        feature_overrides: newOverrides,
+        pilot_requested_at: null,
+      })
+      .eq('id', userId)
+
+    if (error) return { error: error.message }
+  } else {
+    // Fjerner alle pilot-flagg, men beholder andre feature_overrides
+    const newOverrides = { ...currentOverrides }
+    delete newOverrides.honey_exchange
+    delete newOverrides.war_room
+
+    const { error } = await adminClient
+      .from('profiles')
+      .update({
+        is_pilot_user: false,
+        feature_overrides: newOverrides,
+        pilot_requested_at: null,
+      })
+      .eq('id', userId)
+
+    if (error) return { error: error.message }
+  }
+
+  revalidatePath('/dashboard/admin/users')
+  return { success: true }
+}
+
+/**
+ * Hent alle brukere som har bedt om pilot-tilgang (venter på godkjenning).
+ */
+export async function getPilotRequests() {
+  const supabase = createClient()
+
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Ikke logget inn' }
+
+  const adminVerifier = createAdminClient()
+  const { data: adminProfile } = await adminVerifier
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single()
+
+  if (adminProfile?.role !== 'admin') {
+    return { error: 'Ingen tilgang' }
+  }
+
+  const { data, error } = await adminVerifier
+    .from('profiles')
+    .select('id, full_name, email, phone, pilot_requested_at, pilot_requested_features, is_pilot_user')
+    .not('pilot_requested_at', 'is', null)
+    .order('pilot_requested_at', { ascending: false })
+
+  if (error) return { error: error.message }
+  return { requests: data || [] }
+}
+
 export async function reactivateUser(userId: string) {
   const supabase = createClient()
   
