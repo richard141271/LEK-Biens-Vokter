@@ -9,13 +9,15 @@ import { useVoiceRecognition } from '@/hooks/useVoiceRecognition';
 import { useInspectionCamera } from '@/hooks/useInspectionCamera';
 import { useInspectionAudio } from '@/hooks/useInspectionAudio';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Save, Calendar, Cloud, Thermometer, Info, ClipboardList, Image as ImageIcon, X, Camera } from 'lucide-react';
+import { ArrowLeft, Save, Calendar, Cloud, Thermometer, Info, ClipboardList, Image as ImageIcon, X, Camera, Bug, Sparkles } from 'lucide-react';
 import { useOffline } from '@/context/OfflineContext';
 import { Voice2Engine } from '@/voice2/engine';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
 import { parseVoice2Intent } from '@/voice2/parse';
 import { getVoice2AliasIntent, loadVoice2Aliases } from '@/voice2/alias-store';
 import { normalizeImage } from '@/utils/image';
+import { PilotGate } from '@/components/PilotGate';
+import { scanVarroaImage, recordVarroaObservation, type VarroaScanResult } from '@/lib/varroa';
 
 export default function NewInspectionPage({ params }: { params: Promise<{ id: string }> }) {
   const [hive, setHive] = useState<any>(null);
@@ -1052,6 +1054,13 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const [extraImages, setExtraImages] = useState<File[] | null>(null);
   const [photoCount, setPhotoCount] = useState(0);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
+
+  // LEK-VarroaScan™ — pilot: telle midd på bunnbrett
+  const [varroaScan, setVarroaScan] = useState<VarroaScanResult | null>(null);
+  const [varroaImage, setVarroaImage] = useState<File | null>(null);
+  const [varroaLoading, setVarroaLoading] = useState(false);
+  const [varroaError, setVarroaError] = useState<string | null>(null);
+  const varroaFileInputRef = useRef<HTMLInputElement | null>(null);
   // Lyd & TTS (AudioContext, server-TTS, nettleser-tale)
   const audio = useInspectionAudio({
     isListening,
@@ -1797,6 +1806,46 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     });
   };
 
+  // --- LEK-VarroaScan™ (pilot) ---------------------------------------------
+
+  const handleVarroaFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await runVarroaScan(file);
+  };
+
+  const runVarroaScan = async (file: File) => {
+    if (isOffline) {
+      setVarroaError('LEK-VarroaScan™ krever nettforbindelse. Koble til og prøv igjen.');
+      return;
+    }
+    setVarroaLoading(true);
+    setVarroaError(null);
+    try {
+      const normalized = await normalizeImage(file);
+      setVarroaImage(normalized);
+      const result = await scanVarroaImage(normalized);
+      setVarroaScan(result);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Ukjent feil';
+      console.error('[varroa] scan failed:', e);
+      setVarroaError(msg.includes('not_configured') || msg.includes('mangler')
+        ? 'AI-motoren er ikke konfigurert ennå (mangler API-nøkkel).'
+        : `Skanning feilet: ${msg}`);
+      setVarroaScan(null);
+      setVarroaImage(null);
+    } finally {
+      setVarroaLoading(false);
+    }
+  };
+
+  const clearVarroaScan = () => {
+    setVarroaScan(null);
+    setVarroaImage(null);
+    setVarroaError(null);
+  };
+
   const uploadImage = async (file: File, opId: string, index: number): Promise<string> => {
     let demoSessionId: string | null = null;
     if (isDemoActive) {
@@ -2120,13 +2169,18 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
       // 1. Insert Inspection
       const baseNotes = notesWithVoiceLog;
+      // If a LEK-VarroaScan™ was run, embed the result in the inspection notes.
+      const notesWithVarroa =
+        varroaScan
+          ? `${baseNotes}${baseNotes ? '\n' : ''}LEK-VarroaScan™: ${varroaScan.count} midd (est. lav: ${varroaScan.countLow} · høy: ${varroaScan.countHigh}) — risiko: ${varroaScan.risk.label}.`
+          : baseNotes;
       const notesWithImages =
         allPhotos.length > 1
-          ? `${baseNotes}${baseNotes ? '\n' : ''}${allPhotos
+          ? `${notesWithVarroa}${notesWithVarroa ? '\n' : ''}${allPhotos
               .slice(1)
               .map((u, i) => `Bilde ${i + 2}: ${u}`)
               .join('\n')}`
-          : baseNotes;
+          : notesWithVarroa;
       const insertPayload: any = {
           id: opId,
           hive_id: id,
@@ -2170,6 +2224,47 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         break;
       }
       if (inspectionError) throw inspectionError;
+
+      // 1b. LEK-VarroaScan™ — skriv observasjon til hoveddatabasen (med full kube-kontekst)
+      if (varroaScan) {
+        try {
+          const observedAt = date && time ? `${date}T${time}:00` : undefined;
+          const broodFramesNum = broodFrames ? parseInt(String(broodFrames), 10) : null;
+          await recordVarroaObservation(supabase, {
+            hiveId: id,
+            apiaryId: String((hive as any)?.apiary_id || ''),
+            ownerId: String((hive as any)?.user_id || user.id),
+            observedBy: user.id,
+            method: 'bunnbrett',
+            miteCount: varroaScan.count,
+            confidence: varroaScan.confidence,
+            beesEstimate: null,
+            broodFrames: Number.isFinite(broodFramesNum as number) ? (broodFramesNum as number) : null,
+            hiveStateSnapshot: {
+              status,
+              queen_seen: queenSeenValue,
+              eggs_seen: eggsSeenValue,
+              brood_condition: broodConditionToSave,
+              honey_stores: honeyStores,
+              temperament,
+              temperature: temperature ? parseFloat(temperature) : null,
+              weather,
+              brood_egg: broodEgg,
+              brood_larvae: broodLarvae,
+              brood_yngel: broodYngel,
+              brood_drones: broodDrones,
+              brood_frames: broodFrames || null,
+            },
+            treatmentContext: {
+              performed_actions: performedActions,
+            },
+            observedAt: observedAt || varroaScan.scannedAt,
+            images: allPhotos.length > 0 ? allPhotos : undefined,
+          });
+        } catch (e) {
+          console.error('[varroa] record observation failed:', e);
+        }
+      }
 
       // 2. Update Hive Status and Last Inspection Date
       await supabase
@@ -3050,6 +3145,89 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                   );
                 })()}
             </div>
+
+            {/* LEK-VarroaScan™ — pilot: telle midd på bunnbrett */}
+            <PilotGate feature="varroa_inspection">
+              <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-3 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Bug className="w-4 h-4 text-amber-700" />
+                    <h4 className="font-semibold text-sm text-amber-900">LEK-VarroaScan™</h4>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-medium text-amber-900">
+                      <Sparkles className="w-3 h-3" /> PILOT
+                    </span>
+                  </div>
+                  {varroaScan && (
+                    <button
+                      type="button"
+                      onClick={clearVarroaScan}
+                      className="text-xs text-amber-700 hover:text-amber-900"
+                    >
+                      Fjern
+                    </button>
+                  )}
+                </div>
+
+                {!varroaScan && !varroaLoading && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <label className="cursor-pointer flex items-center gap-2 px-3 py-2 border border-amber-300 bg-white rounded-lg hover:bg-amber-50 transition-colors">
+                      <ImageIcon className="w-4 h-4 text-amber-700" />
+                      <span className="text-sm font-medium text-amber-900">Telle midd på bunnbrett</span>
+                      <input
+                        ref={varroaFileInputRef}
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={handleVarroaFileChange}
+                        className="hidden"
+                      />
+                    </label>
+                    {varroaImage && !varroaLoading && (
+                      <button
+                        type="button"
+                        onClick={() => varroaImage && runVarroaScan(varroaImage)}
+                        className="text-xs text-amber-700 underline"
+                      >
+                        Skann på nytt
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {varroaLoading && (
+                  <div className="text-sm text-amber-800 flex items-center gap-2">
+                    <span className="animate-pulse">Analyserer bunnbrettet…</span>
+                  </div>
+                )}
+
+                {varroaError && (
+                  <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg p-2">
+                    {varroaError}
+                  </div>
+                )}
+
+                {varroaScan && !varroaLoading && (
+                  <div className="space-y-2">
+                    <div className="flex items-baseline gap-3">
+                      <div className="text-3xl font-extrabold text-amber-900">
+                        {varroaScan.count}
+                      </div>
+                      <div className="text-xs text-amber-700">
+                        midd (est. lav: {varroaScan.countLow} · høy: {varroaScan.countHigh})
+                      </div>
+                      <span className={`ml-auto inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${varroaScan.risk.color}`}>
+                        Risiko: {varroaScan.risk.label}
+                      </span>
+                    </div>
+                    <p className="text-xs text-amber-800">{varroaScan.risk.advice}</p>
+                    <p className="text-[10px] text-amber-600">
+                      Modell: {varroaScan.modelVersion}
+                      {varroaScan.confidence != null ? ` · konfidens: ${Math.round(varroaScan.confidence * 100)}%` : ''}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </PilotGate>
 
             <div>
               <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Notater</label>

@@ -11,7 +11,7 @@
  * { "honey_exchange": true }
  */
 
-export type PilotFeatureKey = 'honey_exchange' | 'war_room';
+export type PilotFeatureKey = 'honey_exchange' | 'war_room' | 'varroa_inspection';
 
 export type PilotFeature = {
   key: PilotFeatureKey;
@@ -36,6 +36,12 @@ export const PILOT_FEATURES: PilotFeature[] = [
     key: 'war_room',
     label: 'War Room',
     description: 'Kursvennenes operative samlingspunkt for samarbeid.',
+    ready: true,
+  },
+  {
+    key: 'varroa_inspection',
+    label: 'LEK-VarroaScan™ i inspeksjon',
+    description: 'Tell midd på bunnbrett rett fra kube-inspeksjonen. Bruker Torgeirs AI-motor.',
     ready: true,
   },
 ];
