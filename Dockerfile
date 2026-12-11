@@ -21,6 +21,13 @@ COPY . .
 ARG GITHUB_SHA=local
 ENV NEXT_PUBLIC_BUILD_REVISION=$GITHUB_SHA
 
+# Supabase (NEXT_PUBLIC_ vars må være tilgjengelig ved BUILD-tidspunkt
+# for a bli inkludert i klientkoden. Sendes som build args fra compose.)
+ARG NEXT_PUBLIC_SUPABASE_URL
+ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
+ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL
+ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY
+
 RUN npm run build
 
 # ---- Runtime stage ----

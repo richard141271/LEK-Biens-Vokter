@@ -32,14 +32,19 @@ services:
 
   # ----------------------------------------------------------
   # LEK-Biens Vokter - PROD (branch: main)
+  # NEXT_PUBLIC_ vars sendes som build args slik at de blir
+  # inkludert i klientkoden (kreves av Next.js).
+  # Verdiene leses fra .env i samme mappe som denne filen.
   # ----------------------------------------------------------
   bv-prod:
     build:
       context: ./bv-prod
       args:
         GITHUB_SHA: ${BV_PROD_SHA:-local}
+        NEXT_PUBLIC_SUPABASE_URL: ${BV_PROD_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${BV_PROD_SUPABASE_ANON_KEY}
     image: lek-bv-prod:latest
-    container_name: lek-bv-prod
+    container_name: lek-app-bv-prod
     restart: unless-stopped
     env_file: ./bv-prod.env
     expose:
@@ -53,8 +58,10 @@ services:
       context: ./bv-staging
       args:
         GITHUB_SHA: ${BV_STAGING_SHA:-local}
+        NEXT_PUBLIC_SUPABASE_URL: ${BV_STAGING_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${BV_STAGING_SUPABASE_ANON_KEY}
     image: lek-bv-staging:latest
-    container_name: lek-bv-staging
+    container_name: lek-app-bv-staging
     restart: unless-stopped
     env_file: ./bv-staging.env
     expose:
@@ -70,6 +77,8 @@ services:
       context: ./rwanda-staging
       args:
         GITHUB_SHA: ${RWANDA_SHA:-local}
+        NEXT_PUBLIC_SUPABASE_URL: ${RWANDA_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${RWANDA_SUPABASE_ANON_KEY}
     image: lek-rwanda-staging:latest
     container_name: lek-app-rwanda-staging
     restart: unless-stopped
