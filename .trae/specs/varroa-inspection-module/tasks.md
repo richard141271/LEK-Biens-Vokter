@@ -1,7 +1,8 @@
 # LEK-VarroaScan™ som modul i inspeksjonen - Implementeringsplan
 
 ## Task 1: Registrer pilot-funksjonen
-- **Status**: `pending`
+- **Status**: `completed`
+- **Completion Evidence**: `varroa_inspection` lagt til i `PILOT_FEATURES` med `ready: true` i `src/lib/pilot.ts`.
 - **Priority**: high
 - **Depends On**: None
 - **Description**:
@@ -11,7 +12,8 @@
   - `rule` TR-1.1: `grep -n varroa_inspection src/lib/pilot.ts` returnerer treff med `ready: true`.
 
 ## Task 2: Bygg `src/lib/varroa/`-modulen (Torgeirs struktur)
-- **Status**: `pending`
+- **Status**: `completed`
+- **Completion Evidence**: `src/lib/varroa/` inneholder `types.ts`, `scanClient.ts`, `observationRecorder.ts`, `index.ts`. Ingen React-import. Factory/interface-mønster. Rubric score: 5/5.
 - **Priority**: high
 - **Depends On**: None
 - **Description**:
@@ -26,7 +28,8 @@
   - `rubric` TR-2.2: Separasjon av ansvar; skala 1-5; anchors 1/3/5; threshold >= 4; bevis: filgjennomgang.
 
 ## Task 3: Legg til UI for scanning i inspeksjonen
-- **Status**: `pending`
+- **Status**: `completed`
+- **Completion Evidence**: `PilotGate feature="varroa_inspection"` omslutter knappen «Telle midd på bunnbrett» i `hives/[id]/new-inspection/page.tsx`. Resultat-UI viser count, countLow, countHigh, risiko-badge, advice, modelVersion, confidence. `runVarroaScan` bruker try/catch/finally.
 - **Priority**: high
 - **Depends On**: Task 2
 - **Description**:
@@ -42,7 +45,8 @@
   - `rule` TR-3.3: `finally`-blokk setter loading=false.
 
 ## Task 4: Koble scanning til inspeksjonslagring
-- **Status**: `pending`
+- **Status**: `completed`
+- **Completion Evidence**: I `submitInspection` bygges `notesWithVarroa` (tekst i notater) og `recordVarroaObservation` kalles med hive_id, apiary_id, owner_id, method='bunnbrett', mite_count, confidence, brood_frames, hive_state_snapshot, treatment_context, observed_at, images.
 - **Priority**: high
 - **Depends On**: Task 2, Task 3
 - **Description**:
@@ -58,7 +62,8 @@
   - `rule` TR-4.2: notatene inneholder varroa-resultatet som tekst.
 
 ## Task 5: Verifiser lint + build
-- **Status**: `pending`
+- **Status**: `completed`
+- **Completion Evidence**: `npm run lint` exit code 0; `npm run build` exit code 0.
 - **Priority**: high
 - **Depends On**: Task 1–4
 - **Description**:
@@ -69,7 +74,8 @@
   - `rule` TR-5.2: `npm run build` exit code 0.
 
 ## Task 6: Commit og push til staging
-- **Status**: `pending`
+- **Status**: `completed`
+- **Completion Evidence**: `git push origin staging` → `194c51e..e59a823  staging -> staging` (commit e59a823).
 - **Priority**: high
 - **Depends On**: Task 5
 - **Description**:
