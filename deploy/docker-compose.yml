@@ -61,17 +61,19 @@ services:
       - "3000"
 
   # ----------------------------------------------------------
-  # RWANDA-utgaven (branch: main)
+  # RWANDA-utgaven (STAGING - branch: main)
+  # rwanda-staging.lekbie.no -> peker mot STAGING-databasen.
+  # Skal ALDRI legges på prod-domene før det er testet og godkjent.
   # ----------------------------------------------------------
-  rwanda:
+  rwanda-staging:
     build:
-      context: ./rwanda
+      context: ./rwanda-staging
       args:
         GITHUB_SHA: ${RWANDA_SHA:-local}
-    image: lek-rwanda:latest
-    container_name: lek-rwanda
+    image: lek-rwanda-staging:latest
+    container_name: lek-app-rwanda-staging
     restart: unless-stopped
-    env_file: ./rwanda.env
+    env_file: ./rwanda-staging.env
     expose:
       - "3000"
 

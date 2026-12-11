@@ -14,7 +14,7 @@ staging.lekbie.no {
     reverse_proxy bv-staging:3000
 }
 
-rwanda.lekbie.no {
+rwanda-staging.lekbie.no {
     encode gzip zstd
-    reverse_proxy rwanda:3000
+    reverse_proxy rwanda-staging:3000
 }
