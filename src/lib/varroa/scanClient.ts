@@ -53,17 +53,20 @@ export function averageConfidence(
 /**
  * Scanner et bilde via `/api/vision/analyze`.
  *
- * @param file - bildefil (forhåndsvis normalisert med `normalizeImage`)
+ * Viktig: bildet MÅ være lastet opp til en offentlig https-URL FØR denne
+ * kalles. Roboflow Workflow-APIet henter bildet selv — vi sender IKKE
+ * billedata over APIet. Dette holder forespørselen liten (kun JSON) og
+ * sparer tid.
+ *
+ * @param imageUrl - offentlig https-URL til bunnbrett-bildet
  * @returns `VarroaScanResult` med risiko og konfidens
  * @throws Error hvis API-et svarer med feil
  */
-export async function scanVarroaImage(file: File): Promise<VarroaScanResult> {
-  const form = new FormData();
-  form.append("image", file);
-
+export async function scanVarroaImage(imageUrl: string): Promise<VarroaScanResult> {
   const res = await fetch("/api/vision/analyze", {
     method: "POST",
-    body: form,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ imageUrl }),
   });
 
   if (!res.ok) {

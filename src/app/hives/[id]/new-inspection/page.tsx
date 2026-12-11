@@ -17,7 +17,15 @@ import { parseVoice2Intent } from '@/voice2/parse';
 import { getVoice2AliasIntent, loadVoice2Aliases } from '@/voice2/alias-store';
 import { normalizeImage } from '@/utils/image';
 import { PilotGate } from '@/components/PilotGate';
-import { scanVarroaImage, recordVarroaObservation, type VarroaScanResult } from '@/lib/varroa';
+import {
+  scanVarroaImage,
+  recordVarroaObservation,
+  compressVarroaImage,
+  validateVarroaImage,
+  annotateVarroaImage,
+  type VarroaScanResult,
+  type ImageQualityResult,
+} from '@/lib/varroa';
 
 export default function NewInspectionPage({ params }: { params: Promise<{ id: string }> }) {
   const [hive, setHive] = useState<any>(null);
@@ -1058,8 +1066,11 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   // LEK-VarroaScan™ — pilot: telle midd på bunnbrett
   const [varroaScan, setVarroaScan] = useState<VarroaScanResult | null>(null);
   const [varroaImage, setVarroaImage] = useState<File | null>(null);
+  const [varroaImageUrl, setVarroaImageUrl] = useState<string | null>(null);
+  const [varroaAnnotatedUrl, setVarroaAnnotatedUrl] = useState<string | null>(null);
   const [varroaLoading, setVarroaLoading] = useState(false);
   const [varroaError, setVarroaError] = useState<string | null>(null);
+  const [varroaQuality, setVarroaQuality] = useState<ImageQualityResult | null>(null);
   const varroaFileInputRef = useRef<HTMLInputElement | null>(null);
   // Lyd & TTS (AudioContext, server-TTS, nettleser-tale)
   const audio = useInspectionAudio({
@@ -1822,11 +1833,55 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     }
     setVarroaLoading(true);
     setVarroaError(null);
+    setVarroaQuality(null);
     try {
-      const normalized = await normalizeImage(file);
-      setVarroaImage(normalized);
-      const result = await scanVarroaImage(normalized);
+      // 1) Komprimer bildet i nettleseren før noe forlater telefonen.
+      //    8 MB → ~400 KB, slik at opplasting + Roboflow-nedlasting går raskt.
+      const compressed = await compressVarroaImage(file);
+      setVarroaImage(compressed);
+
+      // 2) Kvalitetssjekk — ikke kast bort tid/penger på dårlige bilder.
+      const quality = await validateVarroaImage(compressed);
+      setVarroaQuality(quality);
+      if (!quality.pass) {
+        setVarroaError(quality.message);
+        setVarroaImage(null);
+        setVarroaLoading(false);
+        return;
+      }
+
+      // 3) Last opp DIREKTE til Supabase Storage (unngår Vercel-hoppet).
+      const ext = (compressed.name.split('.').pop() || 'jpg').toLowerCase();
+      const varroaPath = `vision/${id}/${crypto.randomUUID()}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from('inspection-images')
+        .upload(varroaPath, compressed, { contentType: compressed.type || 'image/jpeg', upsert: true });
+      if (upErr) throw upErr;
+      const { data: pub } = supabase.storage.from('inspection-images').getPublicUrl(varroaPath);
+      const imageUrl = pub.publicUrl;
+      setVarroaImageUrl(imageUrl);
+
+      // 4) Kall AI-motoren — vi sender kun URL-en (lite JSON-forespørsel).
+      const result = await scanVarroaImage(imageUrl);
       setVarroaScan(result);
+
+      // 5) Annoter bildet (tegn bokser) og last opp det annoterte bildet.
+      //    Dette gir birøkteren dokumentasjon av hva modellen fant.
+      try {
+        const annotated = await annotateVarroaImage(compressed, result.boxes);
+        const annPath = `vision/${id}/${crypto.randomUUID()}_annotated.jpg`;
+        const annBlob = new Blob([annotated.blob], { type: 'image/jpeg' });
+        const annFile = new File([annBlob], 'annotated.jpg', { type: 'image/jpeg' });
+        const { error: annUpErr } = await supabase.storage
+          .from('inspection-images')
+          .upload(annPath, annFile, { contentType: 'image/jpeg', upsert: true });
+        if (!annUpErr) {
+          const { data: annPub } = supabase.storage.from('inspection-images').getPublicUrl(annPath);
+          setVarroaAnnotatedUrl(annPub.publicUrl);
+        }
+      } catch (annErr) {
+        console.warn('[varroa] annotering/opplasting feilet (resultatet er fortsatt gyldig):', annErr);
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Ukjent feil';
       console.error('[varroa] scan failed:', e);
@@ -1835,6 +1890,8 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         : `Skanning feilet: ${msg}`);
       setVarroaScan(null);
       setVarroaImage(null);
+      setVarroaImageUrl(null);
+      setVarroaAnnotatedUrl(null);
     } finally {
       setVarroaLoading(false);
     }
@@ -1843,7 +1900,10 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const clearVarroaScan = () => {
     setVarroaScan(null);
     setVarroaImage(null);
+    setVarroaImageUrl(null);
+    setVarroaAnnotatedUrl(null);
     setVarroaError(null);
+    setVarroaQuality(null);
   };
 
   const uploadImage = async (file: File, opId: string, index: number): Promise<string> => {
@@ -2259,7 +2319,11 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
               performed_actions: performedActions,
             },
             observedAt: observedAt || varroaScan.scannedAt,
-            images: allPhotos.length > 0 ? allPhotos : undefined,
+            images: [
+              ...(varroaImageUrl ? [varroaImageUrl] : []),
+              ...(varroaAnnotatedUrl ? [varroaAnnotatedUrl] : []),
+              ...(allPhotos.length > 0 ? allPhotos : []),
+            ],
           });
         } catch (e) {
           console.error('[varroa] record observation failed:', e);
@@ -3224,6 +3288,34 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                       Modell: {varroaScan.modelVersion}
                       {varroaScan.confidence != null ? ` · konfidens: ${Math.round(varroaScan.confidence * 100)}%` : ''}
                     </p>
+
+                    {/* Annotert bilde — hva AI-en fant */}
+                    {varroaAnnotatedUrl && (
+                      <div className="space-y-1">
+                        <img
+                          src={varroaAnnotatedUrl}
+                          alt="Bunnbrett med midd markert av AI"
+                          className="w-full rounded-lg border border-amber-200"
+                        />
+                        <div className="flex items-center gap-3 text-[10px] text-amber-700 flex-wrap">
+                          <span className="inline-flex items-center gap-1">
+                            <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: '#22c55e' }} />
+                            Sikker (&gt;80%)
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: '#f59e0b' }} />
+                            Sannsynlig (50–80%)
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: '#ef4444' }} />
+                            Usikker (&lt;50%)
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-amber-600 italic">
+                          Merkingene er AI-forslag. Bildet lagres sammen med inspeksjonen.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

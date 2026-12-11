@@ -22,3 +22,10 @@ export {
   recordVarroaObservation,
   type ObservationRecordResult,
 } from "./observationRecorder";
+export {
+  compressVarroaImage,
+  validateVarroaImage,
+  annotateVarroaImage,
+  type ImageQualityResult,
+  type AnnotatedImageResult,
+} from "./imageProcessing";
