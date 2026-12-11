@@ -80,13 +80,14 @@ services:
   # ----------------------------------------------------------
   # Portainer - dashbord for alle containere
   # (erstatter Vercel-dashbordet for app-delen)
+  # Port 9443 brukes kun internt; Caddy ruter portainer.lekbie.no hit.
   # ----------------------------------------------------------
   portainer:
     image: portainer/portainer-ce:latest
     container_name: lek-portainer
     restart: unless-stopped
-    ports:
-      - "9443:9443"
+    networks:
+      - default
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - portainer_data:/data
