@@ -1,0 +1,20 @@
+# ============================================================
+# Caddyfile - ruter alle tre domenene til riktig app
+# HTTPS hentes automatisk via Let's Encrypt.
+# Sørg for at alle A-records peker til serverens IP.
+# ============================================================
+
+lekbie.no {
+    encode gzip zstd
+    reverse_proxy bv-prod:3000
+}
+
+staging.lekbie.no {
+    encode gzip zstd
+    reverse_proxy bv-staging:3000
+}
+
+rwanda.lekbie.no {
+    encode gzip zstd
+    reverse_proxy rwanda:3000
+}

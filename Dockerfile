@@ -1,0 +1,55 @@
+# ============================================================
+# LEK-Biens Vokter - Dockerfile (self-host)
+# Brukes for BV prod, BV staging OG Rwanda-appen (samme base).
+# ============================================================
+
+# ---- Build stage ----
+FROM node:22-alpine AS builder
+WORKDIR /app
+
+# Byggverktøy (noen avhengigheter trenger kompilering)
+RUN apk add --no-cache python3 make g++ git
+
+COPY package*.json ./
+# Hopp over nedlasting av Chrome (vi bruker systemets chromium i runtime)
+ENV PUPPETEER_SKIP_DOWNLOAD=true
+RUN npm ci
+
+COPY . .
+
+# Build-revision (for debugging i appen)
+ARG GITHUB_SHA=local
+ENV NEXT_PUBLIC_BUILD_REVISION=$GITHUB_SHA
+
+RUN npm run build
+
+# ---- Runtime stage ----
+FROM node:22-alpine AS runner
+WORKDIR /app
+
+# Chromium + systemavhengigheter (erstatter @sparticuz/chromium på serverless)
+RUN apk add --no-cache \
+      chromium \
+      nss \
+      freetype \
+      harfbuzz \
+      ca-certificates \
+      tini \
+    && addgroup -S app && adduser -S app -G app
+
+ENV PUPPETEER_SKIP_DOWNLOAD=true \
+    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium \
+    NODE_ENV=production
+
+COPY --from=builder /app/package*.json ./
+RUN npm ci --omit=dev
+
+COPY --from=builder /app/.next ./.next
+COPY --from=builder /app/public ./public
+COPY --from=builder /app/next.config.js ./next.config.js
+
+USER app
+EXPOSE 3000
+
+ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["node", "node_modules/next/dist/bin/next", "start", "-p", "3000"]

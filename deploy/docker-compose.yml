@@ -1,0 +1,95 @@
+# ============================================================
+# LEK-Biens Vokter - docker-compose (self-host)
+# Kjører alle tre apper + Caddy + Portainer på én server.
+#
+# PÅ SERVEREN:
+#   /opt/lek-apps/
+#     ├── bv-prod/        (klonet LEK-Biens-Vokter, branch: main)
+#     ├── bv-staging/     (klonet LEK-Biens-Vokter, branch: staging)
+#     ├── rwanda/         (klonet rwanda_LEK-Biens-Vokter, branch: main)
+#     ├── bv-prod.env     (hemmeligheter for BV prod)
+#     ├── bv-staging.env  (hemmeligheter for BV staging)
+#     ├── rwanda.env      (hemmeligheter for Rwanda)
+#     ├── Caddyfile
+#     └── docker-compose.yml (denne filen)
+# ============================================================
+
+services:
+  # ----------------------------------------------------------
+  # Caddy - reverse proxy + automatisk HTTPS for alle domener
+  # ----------------------------------------------------------
+  caddy:
+    image: caddy:2-alpine
+    container_name: lek-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  # ----------------------------------------------------------
+  # LEK-Biens Vokter - PROD (branch: main)
+  # ----------------------------------------------------------
+  bv-prod:
+    build:
+      context: ./bv-prod
+      args:
+        GITHUB_SHA: ${BV_PROD_SHA:-local}
+    image: lek-bv-prod:latest
+    container_name: lek-bv-prod
+    restart: unless-stopped
+    env_file: ./bv-prod.env
+    expose:
+      - "3000"
+
+  # ----------------------------------------------------------
+  # LEK-Biens Vokter - STAGING (branch: staging)
+  # ----------------------------------------------------------
+  bv-staging:
+    build:
+      context: ./bv-staging
+      args:
+        GITHUB_SHA: ${BV_STAGING_SHA:-local}
+    image: lek-bv-staging:latest
+    container_name: lek-bv-staging
+    restart: unless-stopped
+    env_file: ./bv-staging.env
+    expose:
+      - "3000"
+
+  # ----------------------------------------------------------
+  # RWANDA-utgaven (branch: main)
+  # ----------------------------------------------------------
+  rwanda:
+    build:
+      context: ./rwanda
+      args:
+        GITHUB_SHA: ${RWANDA_SHA:-local}
+    image: lek-rwanda:latest
+    container_name: lek-rwanda
+    restart: unless-stopped
+    env_file: ./rwanda.env
+    expose:
+      - "3000"
+
+  # ----------------------------------------------------------
+  # Portainer - dashbord for alle containere
+  # (erstatter Vercel-dashbordet for app-delen)
+  # ----------------------------------------------------------
+  portainer:
+    image: portainer/portainer-ce:latest
+    container_name: lek-portainer
+    restart: unless-stopped
+    ports:
+      - "9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+
+volumes:
+  caddy_data:
+  caddy_config:
+  portainer_data:
