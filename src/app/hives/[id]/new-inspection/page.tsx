@@ -2234,10 +2234,25 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         varroaScan
           ? `${baseNotes}${baseNotes ? '\n' : ''}LEK-VarroaScan™: ${varroaScan.count} midd (est. lav: ${varroaScan.countLow} · høy: ${varroaScan.countHigh}) — risiko: ${varroaScan.risk.label}.`
           : baseNotes;
+
+      // Collect image URLs to embed in notes (everything except the thumbnail image_url).
+      // Includes: extra regular photos + varroa scan images (original + annotated).
+      const noteImageUrls: string[] = [];
+      if (allPhotos.length > 1) noteImageUrls.push(...allPhotos.slice(1));
+      if (varroaScan) {
+        if (varroaImageUrl) noteImageUrls.push(varroaImageUrl);
+        if (varroaAnnotatedUrl) noteImageUrls.push(varroaAnnotatedUrl);
+      }
+
+      // If no regular inspection photo but a varroa scan was run, use the
+      // annotated varroa image as the inspection thumbnail so it shows in history.
+      if (!imageUrl && varroaScan) {
+        imageUrl = varroaAnnotatedUrl || varroaImageUrl || null;
+      }
+
       const notesWithImages =
-        allPhotos.length > 1
-          ? `${notesWithVarroa}${notesWithVarroa ? '\n' : ''}${allPhotos
-              .slice(1)
+        noteImageUrls.length > 0
+          ? `${notesWithVarroa}${notesWithVarroa ? '\n' : ''}${noteImageUrls
               .map((u, i) => `Bilde ${i + 2}: ${u}`)
               .join('\n')}`
           : notesWithVarroa;
@@ -3300,15 +3315,15 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                         <div className="flex items-center gap-3 text-[10px] text-amber-700 flex-wrap">
                           <span className="inline-flex items-center gap-1">
                             <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: '#22c55e' }} />
-                            Sikker (&gt;80%)
+                            Sikker (&gt;85%)
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: '#f59e0b' }} />
-                            Sannsynlig (50–80%)
+                            Sannsynlig (60–85%)
                           </span>
                           <span className="inline-flex items-center gap-1">
                             <span className="inline-block w-2.5 h-2.5 rounded-sm" style={{ background: '#ef4444' }} />
-                            Usikker (&lt;50%)
+                            Usikker (&lt;60%)
                           </span>
                         </div>
                         <p className="text-[10px] text-amber-600 italic">

@@ -264,8 +264,9 @@ export async function validateVarroaImage(file: File): Promise<ImageQualityResul
 }
 
 function confidenceColor(confidence: number): string {
-  if (confidence >= 0.8) return CONFIDENCE_COLORS.high;
-  if (confidence >= 0.5) return CONFIDENCE_COLORS.medium;
+  // Terskler fra LEK-VarroaScan™ (varroaTypes.ts → getConfidenceLevel)
+  if (confidence >= 0.85) return CONFIDENCE_COLORS.high;
+  if (confidence >= 0.6) return CONFIDENCE_COLORS.medium;
   return CONFIDENCE_COLORS.low;
 }
 

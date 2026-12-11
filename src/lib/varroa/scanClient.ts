@@ -10,17 +10,16 @@ import type { VarroaRisk, VarroaRiskLevel, VarroaScanResult } from "./types";
 
 /**
  * Terskler for risikovurdering av midd på bunnbrett (per 24t).
- * Disse er midlertidige og skal senere hentes fra Kunnskapsbasen.
+ * Disse er hentet direkte fra LEK-VarroaScan™ (varroaTypes.ts → getMiteCountCategory).
  *
- * Kilde: norsk erfaringsverdi:
- *   - 0–3: lav (bare observer)
- *   - 4–9: moderat (vurder behandling)
- *   - 10+: høy (behandling anbefales)
+ *   - 0–3:  lav (lavt antall)
+ *   - 4–19: moderat (middels antall)
+ *   - 20+:  høy (behandling anbefales)
  */
 const RISK_THRESHOLDS: { max: number; level: VarroaRiskLevel; advice: string }[] = [
-  { max: 3, level: "low", advice: "Ingen umiddelbar handling. Fortsett overvåking." },
-  { max: 9, level: "moderate", advice: "Vurder middbehandling. Sjekk snu-tilstand." },
-  { max: Infinity, level: "high", advice: "Behandling anbefales. Rådfør deg med kursvenn." },
+  { max: 3, level: "low", advice: "Lavt antall midd. Fortsett overvåking." },
+  { max: 19, level: "moderate", advice: "Middels antall – observer neste uke og vurder behandling." },
+  { max: Infinity, level: "high", advice: "Behandling anbefales! Dette er en AI-forutsigelse, ikke et medisinsk råd. Rådfør deg med kursvenn." },
 ];
 
 const RISK_META: Record<VarroaRiskLevel, { label: string; color: string }> = {
