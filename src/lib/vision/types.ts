@@ -49,7 +49,8 @@ export class DetectorError extends Error {
 }
 
 // Kontrakten: alle detektorer må ha analyze().
-// Tar inn bildet som rå bytes. Gir tilbake et resultat, eller kaster DetectorError.
+// Roboflow Workflow-APIet henter bildet selv, så vi sender en OFFENTLIG https-URL.
+// Gir tilbake et resultat, eller kaster DetectorError.
 export interface Detector {
-  analyze(image: Uint8Array): Promise<DetectionResult>;
+  analyze(imageUrl: string): Promise<DetectionResult>;
 }

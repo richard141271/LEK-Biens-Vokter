@@ -4,13 +4,14 @@ import type { BoundingBox } from "./types";
 // Roboflow Workflow API (Torgeirs tilnærming — nyere, mer fleksibel)
 // ────────────────────────────────────────────────────────────────────────────
 
-// Ett funn slik Workflowen sender det. x og y er MIDTEN av boksen.
+// Ett funn slik Workflowen sender det. x og y er MIDTEN av boksen, i piksler.
 export type WorkflowPrediction = {
   x: number;
   y: number;
   width: number;
   height: number;
   confidence: number;
+  class?: string;
 };
 
 export type WorkflowResponse = {
@@ -21,7 +22,9 @@ export function getWorkflowPredictions(
   data: WorkflowResponse,
 ): WorkflowPrediction[] | null {
   const funn = data.outputs?.[0]?.predictions?.predictions;
-  return Array.isArray(funn) ? funn : null;
+  if (!Array.isArray(funn)) return null;
+  // Workflowen kan returnere flere klasser — vi vil kun "varroa".
+  return funn.filter((p) => !p.class || p.class === "varroa");
 }
 
 // Roboflow oppgir midten av boksen. Vi bruker øvre venstre hjørne.
