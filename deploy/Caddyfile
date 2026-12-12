@@ -1,36 +1,174 @@
 # ============================================================
-# Caddyfile - ruter alle tre domenene til riktig app
+# Caddyfile - ruter alle 4 apper + 4 API-er til riktig tjeneste
 # HTTPS hentes automatisk via Let's Encrypt.
 # Sørg for at alle A-records peker til serverens IP.
 #
-# Portainer bruker Basic Auth. Generer hash slik:
+# Hver app har sin EGEN isolerte Supabase-database.
+#
+# Basic Auth hash genereres slik:
 #   docker run --rm httpd:2.4-alpine htpasswd -bnBC 10 "" "DITT_PASSORD" | tr -d ':\n' | sed 's/^\$2y/\$2b/' | base64 -w0
 # Lim resultatet inn under basic_auth (erstatt <B64_HASH>).
 # ============================================================
 
-lekbie.no {
-    encode gzip zstd
-    reverse_proxy bv-prod:3000
+# ============================================================
+# Supabase API-ruter (hver til sin egen database)
+# ============================================================
+
+# --- biens-prod (api.lekbie.no) -> port 8100 ---
+api.lekbie.no {
+    @supabase_api path /auth/v1/* /rest/v1/* /graphql/v1 /realtime/v1/* /storage/v1/* /functions/v1/* /mcp /sso/* /.well-known/oauth-authorization-server/auth/v1
+
+    handle @supabase_api {
+        reverse_proxy 172.18.0.1:8100
+    }
+
+    handle {
+        basic_auth {
+            supabase <B64_HASH_SUPABASE_STUDIO>
+        }
+        reverse_proxy 172.18.0.1:8100
+    }
+
+    header -server
 }
 
+# --- biens-staging (api-staging.lekbie.no) -> port 8000 ---
+api-staging.lekbie.no {
+    @supabase_api path /auth/v1/* /rest/v1/* /graphql/v1 /realtime/v1/* /storage/v1/* /functions/v1/* /mcp /sso/* /.well-known/oauth-authorization-server/auth/v1
+
+    handle @supabase_api {
+        reverse_proxy 172.18.0.1:8000
+    }
+
+    handle {
+        basic_auth {
+            supabase <B64_HASH_SUPABASE_STUDIO>
+        }
+        reverse_proxy 172.18.0.1:8000
+    }
+
+    header -server
+}
+
+# --- varroa-staging (varroa-api-staging.lekbie.no) -> port 8200 ---
+varroa-api-staging.lekbie.no {
+    @supabase_api path /auth/v1/* /rest/v1/* /graphql/v1 /realtime/v1/* /storage/v1/* /functions/v1/* /mcp /sso/* /.well-known/oauth-authorization-server/auth/v1
+
+    handle @supabase_api {
+        reverse_proxy 172.18.0.1:8200
+    }
+
+    handle {
+        basic_auth {
+            supabase <B64_HASH_SUPABASE_STUDIO>
+        }
+        reverse_proxy 172.18.0.1:8200
+    }
+
+    header -server
+}
+
+# --- rwanda-staging (rwanda-api-staging.lekbie.no) -> port 8400 ---
+rwanda-api-staging.lekbie.no {
+    @supabase_api path /auth/v1/* /rest/v1/* /graphql/v1 /realtime/v1/* /storage/v1/* /functions/v1/* /mcp /sso/* /.well-known/oauth-authorization-server/auth/v1
+
+    handle @supabase_api {
+        reverse_proxy 172.18.0.1:8400
+    }
+
+    handle {
+        basic_auth {
+            supabase <B64_HASH_SUPABASE_STUDIO>
+        }
+        reverse_proxy 172.18.0.1:8400
+    }
+
+    header -server
+}
+
+# --- rwanda-prod (rwanda-api.lekbie.no) -> port 8500 ---
+rwanda-api.lekbie.no {
+    @supabase_api path /auth/v1/* /rest/v1/* /graphql/v1 /realtime/v1/* /storage/v1/* /functions/v1/* /mcp /sso/* /.well-known/oauth-authorization-server/auth/v1
+
+    handle @supabase_api {
+        reverse_proxy 172.18.0.1:8500
+    }
+
+    handle {
+        basic_auth {
+            supabase <B64_HASH_SUPABASE_STUDIO>
+        }
+        reverse_proxy 172.18.0.1:8500
+    }
+
+    header -server
+}
+
+# --- varroa-prod (varroa-api.lekbie.no) -> port 8300 ---
+varroa-api.lekbie.no {
+    @project_picker path /projects
+    handle @project_picker {
+        header Content-Type "text/html; charset=utf-8"
+        respond "<!doctype html><html lang='no'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>LEK Supabase</title><body style='font:16px system-ui;max-width:720px;margin:48px auto;padding:0 20px;background:#f7f8fa;color:#172033'><h1>Velg Supabase-prosjekt</h1><p>Velg miljo. Studio ber om dashboard-innlogging for valgt prosjekt.</p><ul style='line-height:2.6'><li><a href='https://api.lekbie.no/project/default'>LEK-Biens Vokter - Produksjon</a></li><li><a href='https://api-staging.lekbie.no/project/default'>LEK-Biens Vokter - Staging</a></li><li><a href='https://varroa-api.lekbie.no/project/default'>LEK-VarroaScan - Produksjon</a></li><li><a href='https://varroa-api-staging.lekbie.no/project/default'>LEK-VarroaScan - Staging</a></li><li><a href='https://rwanda-api.lekbie.no/project/default'>Rwanda - Produksjon</a></li><li><a href='https://rwanda-api-staging.lekbie.no/project/default'>Rwanda - Staging</a></li></ul></body></html>" 200
+    }
+    @supabase_api path /auth/v1/* /rest/v1/* /graphql/v1 /realtime/v1/* /storage/v1/* /functions/v1/* /mcp /sso/* /.well-known/oauth-authorization-server/auth/v1
+
+    handle @supabase_api {
+        reverse_proxy 172.18.0.1:8300
+    }
+
+    handle {
+        basic_auth {
+            supabase <B64_HASH_SUPABASE_STUDIO>
+        }
+        reverse_proxy 172.18.0.1:8300
+    }
+
+    header -server
+}
+
+# ============================================================
+# Next.js app-ruter
+# ============================================================
+
+# --- BV Produksjon ---
+lekbie.no,
+www.lekbie.no,
+admin.lekbie.no,
+aksjer.lekbie.no,
+mattilsynet.lekbie.no {
+    encode gzip zstd
+    reverse_proxy lek-app-bv-prod:3000
+}
+
+# --- BV Staging ---
 staging.lekbie.no {
     encode gzip zstd
-    reverse_proxy bv-staging:3000
+    reverse_proxy lek-app-bv-staging:3000
 }
 
+# --- Rwanda Staging ---
 rwanda-staging.lekbie.no {
     encode gzip zstd
-    reverse_proxy rwanda-staging:3000
+    reverse_proxy lek-app-rwanda-staging:3000
 }
 
-# Portainer - Docker-dashbord, dobbelt beskyttelse:
-# Caddy basic_auth + Portainer egen innlogging
+# --- Rwanda PROD ---
+rwanda.lekbie.no {
+    encode gzip zstd
+    reverse_proxy lek-app-rwanda-prod:3000
+}
+
+# ============================================================
+# Portainer - Docker dashboard
+# Dobbelt beskyttelse: Caddy basic_auth + Portainer egen innlogging
+# ============================================================
 portainer.lekbie.no {
     basic_auth {
-        admin <B64_HASH>
+        supabase <B64_HASH_PORTAINER>
     }
     encode gzip zstd
-    reverse_proxy portainer:9443 {
+    reverse_proxy lek-portainer:9443 {
         transport http {
             tls
             tls_insecure_skip_verify

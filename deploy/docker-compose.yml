@@ -1,40 +1,21 @@
 # ============================================================
-# LEK-Biens Vokter - docker-compose (self-host)
-# Kjører alle tre apper + Caddy + Portainer på én server.
+# LEK-Biens Vokter apps - self-host
+# Kjører BV prod, BV staging, Rwanda prod og Rwanda staging som containere.
+# Bruker den EKSISTERENDE supabase-caddy som reverse proxy.
 #
-# PÅ SERVEREN:
-#   /opt/lek-apps/
-#     ├── bv-prod/        (klonet LEK-Biens-Vokter, branch: main)
-#     ├── bv-staging/     (klonet LEK-Biens-Vokter, branch: staging)
-#     ├── rwanda/         (klonet rwanda_LEK-Biens-Vokter, branch: main)
-#     ├── bv-prod.env     (hemmeligheter for BV prod)
-#     ├── bv-staging.env  (hemmeligheter for BV staging)
-#     ├── rwanda.env      (hemmeligheter for Rwanda)
-#     ├── Caddyfile
-#     └── docker-compose.yml (denne filen)
+# NB: NEXT_PUBLIC_*-variabler bakes inn i klient-bundelen ved bygg.
+# Derfor sendes de som build-args (env_file gjelder KUN ved kjøring).
+# De offentlige verdiene (URL + anon-nøkkel) hentes fra .env i denne mappen.
+#
+# Hver app har sin EGEN isolerte Supabase-database:
+#   bv-prod      -> api.lekbie.no
+#   bv-staging   -> api-staging.lekbie.no
+#   rwanda-prod  -> rwanda-api.lekbie.no
+#   rwanda-staging -> rwanda-api-staging.lekbie.no
 # ============================================================
-
 services:
   # ----------------------------------------------------------
-  # Caddy - reverse proxy + automatisk HTTPS for alle domener
-  # ----------------------------------------------------------
-  caddy:
-    image: caddy:2-alpine
-    container_name: lek-caddy
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-
-  # ----------------------------------------------------------
   # LEK-Biens Vokter - PROD (branch: main)
-  # NEXT_PUBLIC_ vars sendes som build args slik at de blir
-  # inkludert i klientkoden (kreves av Next.js).
-  # Verdiene leses fra .env i samme mappe som denne filen.
   # ----------------------------------------------------------
   bv-prod:
     build:
@@ -47,6 +28,8 @@ services:
     container_name: lek-app-bv-prod
     restart: unless-stopped
     env_file: ./bv-prod.env
+    networks:
+      - lek-biens-staging_default
     expose:
       - "3000"
 
@@ -64,13 +47,14 @@ services:
     container_name: lek-app-bv-staging
     restart: unless-stopped
     env_file: ./bv-staging.env
+    networks:
+      - lek-biens-staging_default
     expose:
       - "3000"
 
   # ----------------------------------------------------------
-  # RWANDA-utgaven (STAGING - branch: main)
-  # rwanda-staging.lekbie.no -> peker mot STAGING-databasen.
-  # Skal ALDRI legges på prod-domene før det er testet og godkjent.
+  # RWANDA - STAGING
+  # rwanda-staging.lekbie.no -> egen database (rwanda-api-staging.lekbie.no)
   # ----------------------------------------------------------
   rwanda-staging:
     build:
@@ -79,29 +63,37 @@ services:
         GITHUB_SHA: ${RWANDA_SHA:-local}
         NEXT_PUBLIC_SUPABASE_URL: ${RWANDA_SUPABASE_URL}
         NEXT_PUBLIC_SUPABASE_ANON_KEY: ${RWANDA_SUPABASE_ANON_KEY}
+        NEXT_PUBLIC_APP_REGION: RW
     image: lek-rwanda-staging:latest
     container_name: lek-app-rwanda-staging
     restart: unless-stopped
     env_file: ./rwanda-staging.env
+    networks:
+      - lek-biens-staging_default
     expose:
       - "3000"
 
   # ----------------------------------------------------------
-  # Portainer - dashbord for alle containere
-  # (erstatter Vercel-dashbordet for app-delen)
-  # Port 9443 brukes kun internt; Caddy ruter portainer.lekbie.no hit.
+  # RWANDA - PROD
+  # rwanda.lekbie.no -> egen database (rwanda-api.lekbie.no)
   # ----------------------------------------------------------
-  portainer:
-    image: portainer/portainer-ce:latest
-    container_name: lek-portainer
+  rwanda-prod:
+    build:
+      context: ./rwanda-staging
+      args:
+        GITHUB_SHA: ${RWANDA_PROD_SHA:-local}
+        NEXT_PUBLIC_SUPABASE_URL: ${RWANDA_PROD_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${RWANDA_PROD_SUPABASE_ANON_KEY}
+        NEXT_PUBLIC_APP_REGION: RW
+    image: lek-rwanda-prod:latest
+    container_name: lek-app-rwanda-prod
     restart: unless-stopped
+    env_file: ./rwanda-prod.env
     networks:
-      - default
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - portainer_data:/data
+      - lek-biens-staging_default
+    expose:
+      - "3000"
 
-volumes:
-  caddy_data:
-  caddy_config:
-  portainer_data:
+networks:
+  lek-biens-staging_default:
+    external: true
