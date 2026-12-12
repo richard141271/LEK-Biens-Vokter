@@ -21,6 +21,7 @@ import {
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useRef, useState } from 'react';
 import { getFounderFollowupStats } from '@/app/actions/founder';
+import { PilotRequestBadge } from './PilotRequestBadge';
 
 export default function AdminNav() {
  const pathname = usePathname();
@@ -213,11 +214,14 @@ export default function AdminNav() {
  return (
  <aside className="hidden md:flex flex-col w-64 bg-[#111827] text-white border-r border-gray-800 h-screen fixed left-0 top-0 z-50 print:hidden">
  <div className="p-6 border-b border-gray-800">
+ <div className="flex items-center justify-between">
  <div className="flex items-center gap-3">
  <div className="bg-purple-600 p-1.5 rounded-lg">
  <Shield className="w-6 h-6 text-white" />
  </div>
  <span className="font-bold text-lg text-white">Admin</span>
+ </div>
+ <PilotRequestBadge variant="dark" />
  </div>
  </div>
 

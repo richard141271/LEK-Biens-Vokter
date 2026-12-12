@@ -21,12 +21,23 @@ type AdminNotification = {
  *
  * Klikk: navigér til neste ventende beslutning og merk varselet som lest.
  */
-export function PilotRequestBadge({ onClick }: { onClick?: () => void }) {
+export function PilotRequestBadge({
+  onClick,
+  variant = 'light',
+}: {
+  onClick?: () => void;
+  variant?: 'light' | 'dark';
+}) {
   const supabase = createClient();
   const router = useRouter();
   const [count, setCount] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(false);
+
+  const isDark = variant === 'dark';
+  const iconColor = isDark ? 'text-gray-300' : 'text-gray-600';
+  const hoverBg = isDark ? 'hover:bg-gray-800' : 'hover:bg-gray-100';
+  const dotBorder = isDark ? 'border-gray-900' : 'border-white';
 
   useEffect(() => {
     let isMounted = true;
@@ -117,12 +128,12 @@ export function PilotRequestBadge({ onClick }: { onClick?: () => void }) {
     <button
       onClick={handleClick}
       disabled={loading}
-      className="relative p-2 rounded-lg hover:bg-gray-100 transition-colors disabled:opacity-50"
+      className={`relative p-2 rounded-lg ${hoverBg} transition-colors disabled:opacity-50`}
       title={count > 0 ? `${count} ubehandlede varsler — klikk for å håndtere` : 'Ingen nye varsler'}
     >
-      <Bell className="w-5 h-5 text-gray-600" />
+      <Bell className={`w-5 h-5 ${iconColor}`} />
       {count > 0 && (
-        <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white animate-pulse" />
+        <span className={`absolute top-1 right-1 w-2.5 h-2.5 bg-red-500 rounded-full border-2 ${dotBorder} animate-pulse`} />
       )}
     </button>
   );
