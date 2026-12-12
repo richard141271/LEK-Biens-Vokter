@@ -255,6 +255,13 @@ export default function AllHivesPage() {
       urlUserId = params.get('user_id');
     } catch {}
     let targetUserId: string = (isDemoView && demoOwnerId) ? demoOwnerId : (forcedOwnerId || urlUserId || user.id);
+    // Les lagret aktiv eier fra localStorage (f.eks. etter admin-overblikk på bigårder)
+    if (!forcedOwnerId && !urlUserId && !isDemoView) {
+      try {
+        const stored = localStorage.getItem(ACTIVE_OWNER_KEY);
+        if (stored && stored !== user.id) targetUserId = stored;
+      } catch {}
+    }
     setActiveOwnerId(targetUserId);
 
     if (isDemoView && demoOwnerId && demoSessionId) {
@@ -288,7 +295,8 @@ export default function AllHivesPage() {
           }
           targetUserId = urlUserId;
           setActiveOwnerId(urlUserId);
-        } else if (!targetUserId || !owners.has(targetUserId)) {
+        } else if (!targetUserId || (!owners.has(targetUserId) && !isAdmin)) {
+          // Admin kan se alle kontoer - behold lagret aktiv eier selv om den ikke er i access-lista
           targetUserId = user.id;
           setActiveOwnerId(user.id);
         }
@@ -483,7 +491,7 @@ export default function AllHivesPage() {
             const inspections = selectedHives.map(id => ({
                 id: crypto.randomUUID(),
                 hive_id: id,
-                user_id: user.id,
+                user_id: ownerIdByHiveId.get(String(id)) || activeOwnerId || user.id,
                 inspection_date: today,
                 time: hhmm,
                 queen_seen: massInspectionData.queen_seen,
@@ -535,12 +543,15 @@ export default function AllHivesPage() {
             if (hiveUpdateError) throw hiveUpdateError;
 
             if (actionList.length > 0) {
-              const logs = selectedHives.map(id => ({
-                hive_id: id,
-                user_id: user.id,
-                action: 'BEHANDLING',
-                details: `Masseinspeksjon: ${actionList.join(', ')}${massInspectionData.notes ? `. ${massInspectionData.notes}` : ''}`
-              }));
+              const logs = selectedHives.map(id => {
+                const ownerId = ownerIdByHiveId.get(String(id)) || activeOwnerId || user.id;
+                return {
+                  hive_id: id,
+                  user_id: ownerId,
+                  action: 'BEHANDLING',
+                  details: `Masseinspeksjon: ${actionList.join(', ')}${massInspectionData.notes ? `. ${massInspectionData.notes}` : ''}`
+                };
+              });
               const { error: logError } = await supabase.from('hive_logs').insert(logs);
               if (logError) throw logError;
             }

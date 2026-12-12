@@ -529,8 +529,8 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
 
       try {
         await supabase.from('hive_logs').insert([
-          { hive_id: hive.id, user_id: user.id, action: 'AVLEGGER', details: parentDetails },
-          { hive_id: createdHive.id, user_id: user.id, action: 'OPPRETTET', details: childDetails },
+          { hive_id: hive.id, user_id: ownerId, action: 'AVLEGGER', details: parentDetails },
+          { hive_id: createdHive.id, user_id: ownerId, action: 'OPPRETTET', details: childDetails },
         ]);
       } catch {}
 
@@ -563,11 +563,12 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
       if (updateError) throw updateError;
 
       // 2. Log movement
+      const moveOwnerId = String(hive?.user_id || user?.id || '');
       const { error: logError } = await supabase
         .from('hive_logs')
         .insert({
           hive_id: id,
-          user_id: user?.id,
+          user_id: moveOwnerId,
           action: 'FLYTTET',
           details: `Flyttet fra ${hive.apiaries?.name || 'Ukjent'} til ${targetApiary?.name} (${targetApiary?.apiary_number})`
         });
@@ -671,9 +672,10 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
 
         // Log it
         if (logAction) {
+            const logOwnerId = String(hive?.user_id || user?.id || '');
             await supabase.from('hive_logs').insert({
                 hive_id: id,
-                user_id: user?.id,
+                user_id: logOwnerId,
                 action: logAction,
                 details: logDetails
             });
@@ -952,11 +954,12 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
       if (updateError) throw updateError;
 
       // 2. Log archival
+      const archiveOwnerId = String(hive?.user_id || user?.id || '');
       const { error: logError } = await supabase
         .from('hive_logs')
         .insert({
           hive_id: id,
-          user_id: user?.id,
+          user_id: archiveOwnerId,
           action: archiveType,
           details: details
         });

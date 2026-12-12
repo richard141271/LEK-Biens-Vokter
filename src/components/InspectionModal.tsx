@@ -104,7 +104,7 @@ export default function InspectionModal({ isOpen, onClose, allHives, onSuccess }
  }
 
  const { error } = await supabase.from('hive_logs').insert({
- user_id: user.id,
+ user_id: allHives.find(h => h.id === inspectionData.hiveId)?.user_id || user.id,
  hive_id: inspectionData.hiveId,
  action: 'INSPEKSJON',
  details: `Inspeksjon: ${inspectionData.temperament} gemytt. ${inspectionData.notes}`,

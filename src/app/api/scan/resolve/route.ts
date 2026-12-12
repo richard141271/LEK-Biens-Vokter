@@ -40,6 +40,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Ikke logget inn' }, { status: 401 });
   }
 
+  // Sjekk om brukeren er admin (admin har tilgang til alle kuber/bigårder)
+  let isAdmin = false;
+
   let admin: Awaited<ReturnType<typeof createAdminClient>> | null = null;
   try {
     admin = await createAdminClient();
@@ -48,6 +51,15 @@ export async function POST(request: Request) {
   }
 
   const db = admin ?? supabase;
+
+  try {
+    const { data: profile } = await db
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .maybeSingle();
+    isAdmin = String(profile?.role || '').trim().toLowerCase() === 'admin';
+  } catch {}
 
   if (hiveIdsRaw) {
     const hiveIds = Array.from(
@@ -83,7 +95,10 @@ export async function POST(request: Request) {
     );
 
     let allowedOwners = new Set<string>([user.id]);
-    if (owners.length > 0) {
+    if (isAdmin) {
+      // Admin har tilgang til alle kuber
+      allowedOwners = new Set(list.map((h) => String(h?.user_id || '').trim()).filter(Boolean));
+    } else if (owners.length > 0) {
       const { data: accessRows } = await db
         .from('account_access')
         .select('owner_id')
@@ -122,7 +137,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Kube mangler eier' }, { status: 500 });
     }
 
-    if (ownerId !== user.id) {
+    if (ownerId !== user.id && !isAdmin) {
       const { data: access } = await db
         .from('account_access')
         .select('owner_id, member_id')
@@ -153,7 +168,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Bigård mangler eier' }, { status: 500 });
   }
 
-  if (ownerId !== user.id) {
+  if (ownerId !== user.id && !isAdmin) {
     const { data: access } = await db
       .from('account_access')
       .select('owner_id, member_id')

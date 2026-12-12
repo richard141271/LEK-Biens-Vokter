@@ -57,9 +57,22 @@ export async function submitSicknessReport(data: SicknessReportData) {
       
     const details = `Sykdom: ${data.diseaseType}, Atferd: ${data.behavior}, Død: ${data.mortality}, Varroa: ${data.varroaCount}. Beskrivelse: ${data.description}${imageString}${data.aiDetails || ''}`;
 
+    // Finn hveiers ID slik at loggen tilhører riktig konto (ikke rapporterens)
+    let hiveOwnerId = user.id;
+    if (data.hiveId) {
+      try {
+        const { data: hiveRow } = await adminClient
+          .from('hives')
+          .select('user_id')
+          .eq('id', data.hiveId)
+          .maybeSingle();
+        if (hiveRow?.user_id) hiveOwnerId = String(hiveRow.user_id);
+      } catch {}
+    }
+
     const { error: logError } = await adminClient.from('hive_logs').insert({
       hive_id: data.hiveId || null,
-      user_id: user.id,
+      user_id: hiveOwnerId,
       action: 'SYKDOM',
       details: data.hiveId ? details : `(Generell Rapport) ${details}`,
       shared_with_mattilsynet: true,

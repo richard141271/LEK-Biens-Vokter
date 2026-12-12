@@ -2350,12 +2350,14 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         .eq('id', id);
 
       // 3. Log Activity
+      // Bruk kube-eierens user_id (ikke den innloggede) slik at loggen tilhører riktig konto
+      const hiveOwnerId = String((hive as any)?.user_id || user.id);
       const { error: logError } = await supabase
         .from('hive_logs')
         .insert({
           id: opId,
           hive_id: id,
-          user_id: user.id,
+          user_id: hiveOwnerId,
           action: 'INSPEKSJON',
           details: `Inspeksjon utført.${isTwoQueen ? ` Dronning ${queenSide}.` : ''} Status: ${status}. Temp: ${temperature}°C.${performedActions.length ? ` Tiltak: ${performedActions.map(performedActionLabel).join(', ')}.` : ''} ${notes ? 'Notater lagt til.' : ''}`
         });

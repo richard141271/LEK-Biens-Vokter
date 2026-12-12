@@ -221,7 +221,8 @@ export default function ApiariesPage() {
             const stored = typeof window !== 'undefined' ? localStorage.getItem(ACTIVE_OWNER_KEY) : null;
             const storedId = stored || user.id;
             const ok = owners.has(storedId);
-            finalId = ok ? storedId : user.id;
+            // Admin kan se alle kontoer - beholder lagret aktiv eier selv om den ikke er i access-lista
+            finalId = (ok || isAdmin) ? storedId : user.id;
           }
           try {
             localStorage.setItem(ACTIVE_OWNER_KEY, finalId);

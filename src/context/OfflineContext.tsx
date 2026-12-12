@@ -183,7 +183,7 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
  const { error: logInsertError } = await supabase.from('hive_logs').insert({
  id: item.id,
  hive_id: item.hiveId,
- user_id: user.id,
+ user_id: ownerId,
  action: 'INSPEKSJON',
  details: item.details,
  created_at: new Date(item.timestamp).toISOString()
@@ -196,10 +196,19 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
  }
 
  } else {
- // Default/Simple Log (Modal)
+ // Default/Simple Log (Modal) — bruk kube-eierens user_id
+ let simpleOwnerId = user.id;
+ try {
+ const { data: hiveRow } = await supabase
+ .from('hives')
+ .select('user_id')
+ .eq('id', item.hiveId)
+ .maybeSingle();
+ if (hiveRow?.user_id) simpleOwnerId = String(hiveRow.user_id);
+ } catch {}
  const { error: insertError } = await supabase.from('hive_logs').insert({
  id: item.id,
- user_id: user.id,
+ user_id: simpleOwnerId,
  hive_id: item.hiveId,
  action: item.action,
  details: item.details,

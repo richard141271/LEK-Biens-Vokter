@@ -523,16 +523,25 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
 
     const ownerId = String(apiaryData?.user_id || '').trim();
     if (ownerId && ownerId !== user.id) {
-      const { data: access } = await supabase
-        .from('account_access')
-        .select('owner_id, member_id')
-        .eq('owner_id', ownerId)
-        .eq('member_id', user.id)
+      // Sjekk om brukeren er admin (admin har tilgang til alle bigårder)
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
         .maybeSingle();
 
-      if (!access) {
-        router.push('/apiaries');
-        return;
+      if (profile?.role !== 'admin') {
+        const { data: access } = await supabase
+          .from('account_access')
+          .select('owner_id, member_id')
+          .eq('owner_id', ownerId)
+          .eq('member_id', user.id)
+          .maybeSingle();
+
+        if (!access) {
+          router.push('/apiaries');
+          return;
+        }
       }
     }
 
@@ -1583,7 +1592,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
             const inspections = ids.map(id => ({
                 id: crypto.randomUUID(),
                 hive_id: id,
-                user_id: user.id,
+                user_id: ownerIdByHiveId.get(String(id)) || user.id,
                 inspection_date: today,
                 time: hhmm,
                 queen_seen: massInspectionData.queen_seen,
@@ -1638,7 +1647,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
             if (actionList.length > 0) {
               const logs = ids.map(id => ({
                 hive_id: id,
-                user_id: user.id,
+                user_id: ownerIdByHiveId.get(String(id)) || user.id,
                 action: 'BEHANDLING',
                 details: `Masseinspeksjon: ${actionList.join(', ')}${massInspectionData.notes ? `. ${massInspectionData.notes}` : ''}`
               }));
