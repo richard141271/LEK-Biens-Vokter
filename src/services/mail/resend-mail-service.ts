@@ -57,7 +57,7 @@ export class ResendMailService implements MailService {
  return this.fallbackStore.getInbox(emailAlias, folder);
  }
 
- async sendMail(fromAlias: string, toAlias: string, subject: string, body: string, userId: string, attachments?: MailAttachment[]): Promise<{ success?: boolean; error?: string }> {
+ async sendMail(fromAlias: string, toAlias: string, subject: string, body: string, userId: string, attachments?: MailAttachment[], html?: string): Promise<{ success?: boolean; error?: string }> {
  const apiKey = this.getApiKey();
  if (!apiKey) {
  console.error('[MailService][Resend] Mangler RESEND_API_KEY', {
@@ -77,7 +77,7 @@ export class ResendMailService implements MailService {
  to: [toAlias],
  subject,
  text: body,
- html: this.buildHtml(body),
+ html: html || this.buildHtml(body),
  };
 
  if (attachmentPayload.length > 0) {

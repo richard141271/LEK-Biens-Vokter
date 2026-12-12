@@ -72,10 +72,28 @@ export async function POST(request: Request) {
       if (adminEmails.length > 0) {
         const mail = await getMailService(admin);
         const subject = `🚀 Ny pilot-forespørsel: ${userName}`;
-        const text = `${userName} vil bli pilottester i LEK-Biens Vokter.\n\nE-post: ${userEmail}\n${features.length > 0 ? `Ønskede funksjoner: ${features.join(', ')}\n` : ''}\nGå til Admin → Pilotprogram → App-brukere for å godkjenne.`;
+
+        // Bygg absolutt URL til App-brukere-fanen
+        const origin = request.headers.get('origin') || request.headers.get('x-forwarded-proto') + '://' + request.headers.get('host') || 'https://staging.lekbie.no';
+        const adminLink = `${origin}/dashboard/admin/pilot-interesser?tab=app_users`;
+
+        const text = `${userName} vil bli pilottester i LEK-Biens Vokter.\n\nE-post: ${userEmail}\n${features.length > 0 ? `Ønskede funksjoner: ${features.join(', ')}\n` : ''}\n\nKlikk her for å godkjenne: ${adminLink}`;
+        const html = `
+          <p><strong>${userName}</strong> vil bli pilottester i LEK-Biens Vokter.</p>
+          <p>E-post: ${userEmail}</p>
+          ${features.length > 0 ? `<p>Ønskede funksjoner: ${features.join(', ')}</p>` : ''}
+          <p style="margin-top: 20px;">
+            <a href="${adminLink}" style="display: inline-block; padding: 12px 24px; background-color: #dc2626; color: white; text-decoration: none; border-radius: 8px; font-weight: bold;">
+              Godkjenn pilottilgang →
+            </a>
+          </p>
+          <p style="color: #666; font-size: 12px; margin-top: 10px;">
+            Eller kopier denne lenken: ${adminLink}
+          </p>
+        `;
 
         for (const email of adminEmails) {
-          await mail.sendMail('LEK-Biens Vokter', email, subject, text, user.id).catch((e: any) => {
+          await mail.sendMail('LEK-Biens Vokter', email, subject, text, user.id, undefined, html).catch((e: any) => {
             console.error(`Kunne ikke sende e-post til ${email}:`, e);
           });
         }

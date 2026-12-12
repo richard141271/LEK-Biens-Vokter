@@ -24,7 +24,7 @@ export class NodemailerMailService implements MailService {
  return this.fallbackStore.getInbox(emailAlias, folder);
  }
 
- async sendMail(fromAlias: string, toAlias: string, subject: string, body: string, userId: string, attachments?: MailAttachment[]): Promise<{ success?: boolean; error?: string }> {
+ async sendMail(fromAlias: string, toAlias: string, subject: string, body: string, userId: string, attachments?: MailAttachment[], html?: string): Promise<{ success?: boolean; error?: string }> {
  try {
  const defaultFromAddress = 'post@leksystem.no';
  const fromAddress = process.env.SMTP_FROM || defaultFromAddress;
@@ -38,7 +38,7 @@ export class NodemailerMailService implements MailService {
  to: toAlias,
  subject: subject,
  text: body, // Fallback
- html: body.replace(/\n/g, '<br>'), // Simple HTML conversion
+ html: html || body.replace(/\n/g, '<br>'), // Custom HTML or simple conversion
  attachments: attachments?.map(att => ({
  filename: att.name,
  path: att.url

@@ -40,7 +40,7 @@ export class MockMailService implements MailService {
         return { data: messages as MailMessage[] };
     }
 
-    async sendMail(fromAlias: string, toAlias: string, subject: string, body: string, userId: string, attachments?: MailAttachment[]): Promise<{ success?: boolean; error?: string }> {
+    async sendMail(fromAlias: string, toAlias: string, subject: string, body: string, userId: string, attachments?: MailAttachment[], html?: string): Promise<{ success?: boolean; error?: string }> {
         const payload: any = {
             to_alias: toAlias,
             from_alias: fromAlias,

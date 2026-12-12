@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2, Mail, Calendar, Trash2, CheckSquare, Square, Copy, Send, Bug, Users, ArrowLeft, Sparkles, UserCheck } from 'lucide-react';
 import { togglePilotStatus } from '@/app/actions/user-management';
@@ -27,6 +28,7 @@ type AppPilotRequest = {
 type TabType = 'beekeeper' | 'non_beekeeper' | 'app_users';
 
 export default function PilotInterestPage() {
+  const searchParams = useSearchParams();
   const [interests, setInterests] = useState<PilotInterest[]>([]);
   const [appPilotRequests, setAppPilotRequests] = useState<AppPilotRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36,6 +38,14 @@ export default function PilotInterestPage() {
   const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('beekeeper');
   const [grantingId, setGrantingId] = useState<string | null>(null);
+
+  // Sett aktiv fane basert paa URL-parameter ?tab=app_users
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam === 'app_users' || tabParam === 'non_beekeeper' || tabParam === 'beekeeper') {
+      setActiveTab(tabParam);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     const fetchInterests = async () => {

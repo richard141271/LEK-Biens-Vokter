@@ -30,7 +30,7 @@ export interface MailFolder {
 
 export interface MailService {
     getInbox(emailAlias: string, folder?: string): Promise<{ data?: MailMessage[]; error?: string }>;
-    sendMail(fromAlias: string, toAlias: string, subject: string, body: string, userId: string, attachments?: MailAttachment[]): Promise<{ success?: boolean; error?: string }>;
+    sendMail(fromAlias: string, toAlias: string, subject: string, body: string, userId: string, attachments?: MailAttachment[], html?: string): Promise<{ success?: boolean; error?: string }>;
     markAsRead(messageId: string): Promise<{ success?: boolean; error?: string }>;
     deleteMessage(messageId: string): Promise<{ success?: boolean; error?: string }>;
     
