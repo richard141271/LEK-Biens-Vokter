@@ -3,7 +3,6 @@
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { jsPDF } from 'jspdf';
 import {
   ArrowLeft,
   FileText,
@@ -299,11 +298,12 @@ export default function MeetingNoteDetailPage({ params }: { params: Promise<{ id
     router.push('/referater');
   };
 
-  const exportAsPdf = () => {
+  const exportAsPdf = async () => {
     if (!note) return;
     setExporting(true);
 
     try {
+      const { jsPDF } = await import('jspdf');
       const doc = new jsPDF();
       const left = 14;
       let y = 16;

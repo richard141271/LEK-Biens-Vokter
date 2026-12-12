@@ -5,9 +5,7 @@ import { ensureMemberNumber } from '@/app/actions/profile';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
-import { jsPDF } from 'jspdf';
-import QRCode from 'qrcode';
-import { generateHiveLabelsPDF } from '@/utils/hive-labels-pdf';
+import type { jsPDF } from 'jspdf';
 import { LogOut, User, ShieldCheck, ArrowRight, Users, ChevronRight, Archive, Briefcase, Printer, Link as LinkIcon, X, CreditCard, List, QrCode, FileText, ClipboardCheck, Mic, Check, Sparkles } from 'lucide-react';
 import WordTraining from '@/components/WordTraining';
 import { getAutoCorrectEnabled, setAutoCorrectEnabled, getShareEnabled, setShareEnabled } from '@/utils/voice-diagnostics';
@@ -525,8 +523,9 @@ export default function SettingsPage() {
     document.body.appendChild(iframe);
   };
 
-  const generateLabelPDF = (type: 'standard' | 'child', mode: 'print' | 'save' = 'print') => {
-    const doc = new jsPDF();
+  const generateLabelPDF = async (type: 'standard' | 'child', mode: 'print' | 'save' = 'print') => {
+    const { jsPDF: JsPDF } = await import('jspdf');
+    const doc = new JsPDF();
     const cols = 3;
     const rows = 8;
     const labelWidth = 70;
@@ -643,6 +642,7 @@ export default function SettingsPage() {
   };
 
   const generateHiveLabelsPDFLocal = async (hives: any[], mode: 'print' | 'save' = 'save', after?: () => void) => {
+    const { generateHiveLabelsPDF } = await import('@/utils/hive-labels-pdf');
     await generateHiveLabelsPDF(hives, {
       mode,
       onPrint: (doc) => printPdf(doc, after),
@@ -703,6 +703,7 @@ export default function SettingsPage() {
 
         // Generate QR codes
         if (layout === 'cards') {
+            const QRCode = (await import('qrcode')).default;
             await Promise.all((hives || []).map(async (h) => {
                 try {
                     const qrUrl = `${window.location.origin}/hives/${h.id}`;

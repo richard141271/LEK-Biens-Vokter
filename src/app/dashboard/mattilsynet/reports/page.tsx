@@ -4,7 +4,6 @@ import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, FileText, BarChart3, AlertTriangle, CheckCircle, Users, Download } from 'lucide-react';
 import Link from 'next/link';
-import { jsPDF } from 'jspdf';
 
 export default function ReportsPage() {
   const [stats, setStats] = useState({
@@ -69,7 +68,8 @@ export default function ReportsPage() {
     }
   };
 
-  const generatePDF = () => {
+  const generatePDF = async () => {
+    const { jsPDF } = await import('jspdf');
     const doc = new jsPDF();
     const date = new Date().toLocaleDateString('no-NO');
 

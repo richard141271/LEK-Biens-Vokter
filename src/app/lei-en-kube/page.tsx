@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/utils/supabase/client';
-import { jsPDF } from 'jspdf';
 import { 
   ArrowLeft, 
   Box, 
@@ -325,7 +324,8 @@ export default function RentHivePage() {
     }
   };
 
-  const generateReceiptPDF = () => {
+  const generateReceiptPDF = async () => {
+    const { jsPDF } = await import('jspdf');
     const doc = new jsPDF();
     const receiptId = Math.floor(Math.random() * 100000);
     const date = new Date().toLocaleDateString('no-NO');

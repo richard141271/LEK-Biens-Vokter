@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient, getUserWithSessionFallback } from '@/utils/supabase/client';
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
 import { ArrowLeft, Link as LinkIcon, Printer, X } from 'lucide-react';
 
 type ProfileLike = {
@@ -76,7 +76,8 @@ export default function LabelsToolPage() {
     document.body.appendChild(iframe);
   };
 
-  const buildLabelDoc = (type: 'standard' | 'child') => {
+  const buildLabelDoc = async (type: 'standard' | 'child') => {
+    const { jsPDF } = await import('jspdf');
     const doc = new jsPDF();
     const cols = 3;
     const rows = 8;
@@ -178,8 +179,8 @@ export default function LabelsToolPage() {
     return { doc, filename };
   };
 
-  const handleLabels = (type: 'standard' | 'child', mode: 'print' | 'save') => {
-    const { doc, filename } = buildLabelDoc(type);
+  const handleLabels = async (type: 'standard' | 'child', mode: 'print' | 'save') => {
+    const { doc, filename } = await buildLabelDoc(type);
     if (mode === 'save') {
       doc.save(filename);
       return;

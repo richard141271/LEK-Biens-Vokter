@@ -5,8 +5,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { MapPin, Warehouse, Store, Truck, Box, Printer, CheckSquare, Square, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import jsPDF from 'jspdf';
-import QRCode from 'qrcode';
 
 const ACTIVE_OWNER_KEY = 'lek_active_owner_id';
 
@@ -327,6 +325,8 @@ export default function ApiariesPage() {
     setIsGeneratingPDF(true);
 
     try {
+      const { jsPDF } = await import('jspdf');
+      const QRCode = (await import('qrcode')).default;
       const doc = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
