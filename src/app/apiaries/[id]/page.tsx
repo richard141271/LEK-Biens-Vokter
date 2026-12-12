@@ -6,10 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, Archive, Truck, Trash2, X, Check, ClipboardList, Edit, QrCode, Calendar, UserPlus, FileText, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import Link from 'next/link';
 import { Warehouse, Store, MapPin } from 'lucide-react';
-import QRCode from 'qrcode';
-import { generateHiveLabelsPDF } from '@/utils/hive-labels-pdf';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
-import { suggestTasksFromText } from '@/lib/aurora';
 import {
   dueLabel,
   dueKindLabel,
@@ -366,6 +363,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
       const openTitles = new Set(
         apiaryTasks.filter((t) => !t?.completed_at).map((t) => String(t?.title || '').trim().toLowerCase())
       );
+      const { suggestTasksFromText } = await import('@/lib/aurora');
       const suggestions = suggestTasksFromText(note).filter((s) => !openTitles.has(s.title.toLowerCase()));
       setAuroraSuggestions(suggestions);
       const initialMeta: Record<string, { dueKind: 'NEXT_VISIT' | 'TOMORROW' | 'DAYS_3' | 'NEXT_WEEK' | 'PICK_DATE'; dueDate: string }> = {};
@@ -1476,6 +1474,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
       if (h?.apiaries?.name) return h;
       return { ...h, apiaries: { ...(h?.apiaries || {}), name: apiaryName } };
     });
+    const { generateHiveLabelsPDF } = await import('@/utils/hive-labels-pdf');
     await generateHiveLabelsPDF(hivesWithApiary);
   };
 
@@ -1525,6 +1524,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
 
     // Generate QR codes for Cards or Labels
     if (layout === 'cards') {
+        const QRCode = (await import('qrcode')).default;
         await Promise.all(hivesToPrint.map(async (h) => {
             try {
                 const qrUrl = `${window.location.origin}/hives/${h.id}`;

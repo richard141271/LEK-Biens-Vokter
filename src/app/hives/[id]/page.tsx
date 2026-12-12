@@ -1,7 +1,6 @@
 'use client';
 
 import { createClient } from '@/utils/supabase/client';
-import { normalizeImage } from '@/utils/image';
 import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, MapPin, Truck, Calendar, Activity, X, Check, Printer, ChevronDown, ChevronUp, History, AlertTriangle, Trash2, Image as ImageIcon, Pencil, Plus } from 'lucide-react';
@@ -1575,6 +1574,7 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                       const files = Array.from(e.target.files || []);
                       if (files.length === 0) return;
                       e.currentTarget.value = '';
+                      const { normalizeImage } = await import('@/utils/image');
                       const normalized = await Promise.all(files.map((f) => normalizeImage(f)));
                       setEditNewImages((prev) => (prev ? [...prev, ...normalized] : normalized));
                     }}
