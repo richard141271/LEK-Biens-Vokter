@@ -3,6 +3,7 @@
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { revalidatePath } from 'next/cache'
+import { PILOT_FEATURES } from '@/lib/pilot'
 
 /**
  * Én sannhet for e-post: auth.users (profiles har ingen email-kolonne).
@@ -606,8 +607,8 @@ export async function togglePilotStatus(userId: string, enabled: boolean) {
   const currentOverrides = (existing?.feature_overrides as Record<string, unknown>) || {}
 
   if (enabled) {
-    // Aktiverer alle tilgjengelige pilot-funksjoner
-    const pilotFeatures = ['honey_exchange', 'war_room']
+    // Aktiverer alle tilgjengelige pilot-funksjoner (én sannhet fra PILOT_FEATURES)
+    const pilotFeatures = PILOT_FEATURES.filter(f => f.ready).map(f => f.key)
     const newOverrides = { ...currentOverrides }
     for (const feat of pilotFeatures) {
       newOverrides[feat] = true
@@ -626,8 +627,10 @@ export async function togglePilotStatus(userId: string, enabled: boolean) {
   } else {
     // Fjerner alle pilot-flagg, men beholder andre feature_overrides
     const newOverrides = { ...currentOverrides }
-    delete newOverrides.honey_exchange
-    delete newOverrides.war_room
+    const pilotFeatures = PILOT_FEATURES.filter(f => f.ready).map(f => f.key)
+    for (const feat of pilotFeatures) {
+      delete newOverrides[feat]
+    }
 
     const { error } = await adminClient
       .from('profiles')
