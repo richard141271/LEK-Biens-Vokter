@@ -1364,7 +1364,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
     try {
       const { data: existingHive, error } = await supabase
         .from('hives')
-        .select('id, hive_number, apiary_id')
+        .select('id, hive_number, apiary_id, user_id')
         .or(`hive_number.eq.${hiveNumber},hive_number.eq.${input},id.eq.${input}`)
         .maybeSingle();
 
@@ -1401,6 +1401,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
           }
 
           const { data: authData } = await supabase.auth.getUser();
+          const moveLogOwnerId = String(existingHive.user_id || authData?.user?.id || '');
 
           const { error: updateError } = await supabase
             .from('hives')
@@ -1413,7 +1414,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
             .from('hive_logs')
             .insert({
               hive_id: existingHive.id,
-              user_id: authData?.user?.id,
+              user_id: moveLogOwnerId,
               action: 'FLYTTET',
               details: `Flyttet fra ${fromLabel} til ${toLabel} (via skann)`,
             });
