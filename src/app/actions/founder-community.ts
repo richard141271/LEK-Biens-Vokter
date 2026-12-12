@@ -3,6 +3,7 @@
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { revalidatePath } from 'next/cache';
+import { enrichProfilesWithAuth } from '@/app/actions/user-management';
 
 export async function getCommunityMessages() {
   const supabase = await createClient();
@@ -23,11 +24,13 @@ export async function getCommunityMessages() {
 
   // 2. Fetch profiles manually (direct from profiles table to avoid relationship issues)
   const founderIds = Array.from(new Set(messages.map(m => m.founder_id)));
-  
-  const { data: profiles } = await adminClient
+
+  const { data: profilesRaw } = await adminClient
     .from('profiles')
-    .select('id, full_name, email, avatar_url')
+    .select('id, full_name')
     .in('id', founderIds);
+
+  const profiles = await enrichProfilesWithAuth(profilesRaw || [], adminClient);
 
   // 3. Map profiles to messages
   const messagesWithProfiles = await Promise.all(messages.map(async (msg) => {
@@ -40,7 +43,7 @@ export async function getCommunityMessages() {
               profile = {
                   id: authUser.id,
                   full_name: authUser.user_metadata?.full_name || 'Ukjent (Auth)',
-                  email: authUser.email,
+                  email: authUser.email || '',
                   avatar_url: authUser.user_metadata?.avatar_url || null
               };
           }

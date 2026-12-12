@@ -4,6 +4,7 @@ import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { revalidatePath } from 'next/cache';
 import { getMailService } from '@/services/mail';
+import { enrichProfilesWithAuth } from '@/app/actions/user-management';
 
 export async function getFounderStatus() {
   const supabase = await createClient();
@@ -578,10 +579,12 @@ export async function getAllFoundersData() {
 
   // Manually fetch profiles to avoid relationship errors
   const founderIds = founders?.map(f => f.id) || [];
-  const { data: profiles } = await adminClient
+  const { data: profilesRaw } = await adminClient
     .from('profiles')
-    .select('id, full_name, email, avatar_url')
+    .select('id, full_name')
     .in('id', founderIds);
+
+  const profiles = await enrichProfilesWithAuth(profilesRaw || [], adminClient);
 
   // For each founder, get their latest logs and check status
   const foundersWithData = await Promise.all((founders || []).map(async (founder) => {
@@ -595,7 +598,7 @@ export async function getAllFoundersData() {
               profile = {
                   id: authUser.id,
                   full_name: authUser.user_metadata?.full_name || 'Ukjent (Auth)',
-                  email: authUser.email,
+                  email: authUser.email || '',
                   avatar_url: authUser.user_metadata?.avatar_url || null
               };
           }

@@ -3,6 +3,7 @@
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { revalidatePath } from 'next/cache';
+import { enrichProfilesWithAuth } from '@/app/actions/user-management';
 
 async function checkWarRoomAccess(userId: string) {
     const adminVerifier = await createAdminClient();
@@ -112,10 +113,12 @@ export async function getWarRoomFeed() {
 
     // Map profiles
     const userIds = Array.from(new Set(filteredPosts.map(p => p.user_id)));
-    const { data: profiles } = await adminClient
+    const { data: profilesRaw } = await adminClient
         .from('profiles')
-        .select('id, full_name, email, avatar_url')
+        .select('id, full_name')
         .in('id', userIds);
+
+    const profiles = await enrichProfilesWithAuth(profilesRaw || [], adminClient);
 
     const postsWithProfiles = await Promise.all(filteredPosts.map(async (post) => {
         let profile = profiles?.find(p => p.id === post.user_id);
@@ -126,7 +129,7 @@ export async function getWarRoomFeed() {
                 profile = {
                     id: authUser.id,
                     full_name: authUser.user_metadata?.full_name || 'Ukjent (Auth)',
-                    email: authUser.email,
+                    email: authUser.email || '',
                     avatar_url: authUser.user_metadata?.avatar_url || null
                 };
             }
@@ -325,10 +328,12 @@ export async function getUserStatuses() {
 
     // Map profiles
     const userIds = statuses.map(s => s.user_id);
-    const { data: profiles } = await adminClient
+    const { data: profilesRaw } = await adminClient
         .from('profiles')
-        .select('id, full_name, email, avatar_url')
+        .select('id, full_name')
         .in('id', userIds);
+
+    const profiles = await enrichProfilesWithAuth(profilesRaw || [], adminClient);
 
     const statusesWithProfiles = await Promise.all(statuses.map(async (status) => {
         let profile = profiles?.find(p => p.id === status.user_id);
@@ -338,7 +343,7 @@ export async function getUserStatuses() {
                  profile = {
                      id: authUser.id,
                      full_name: authUser.user_metadata?.full_name || 'Ukjent (Auth)',
-                     email: authUser.email,
+                     email: authUser.email || '',
                      avatar_url: authUser.user_metadata?.avatar_url
                  };
              }
@@ -390,7 +395,7 @@ export async function getDailyFocus() {
         if (authUser) {
             const { data: profile } = await adminClient
                 .from('profiles')
-                .select('full_name, role, email')
+                .select('full_name, role')
                 .eq('id', focusRow.created_by)
                 .single();
 
@@ -399,7 +404,6 @@ export async function getDailyFocus() {
             } else {
                 authorName =
                     profile?.full_name ||
-                    profile?.email ||
                     authUser.user_metadata?.full_name ||
                     authUser.email ||
                     'Ukjent';

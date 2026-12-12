@@ -4,6 +4,31 @@ import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
 import { revalidatePath } from 'next/cache'
 
+/**
+ * Én sannhet for e-post: auth.users (profiles har ingen email-kolonne).
+ * Beriker en liste av profiler med email og avatar_url fra auth.users.
+ */
+export async function enrichProfilesWithAuth<T extends { id: string }>(
+  profiles: T[],
+  adminClient: Awaited<ReturnType<typeof createAdminClient>>
+): Promise<(T & { email: string; avatar_url: string | null })[]> {
+  if (!profiles.length) return [];
+  try {
+    const { data: { users: authUsers } } = await adminClient.auth.admin.listUsers({ perPage: 1000 });
+    const authMap = new Map(authUsers?.map((u: any) => [u.id, u]) || []);
+    return profiles.map(p => {
+      const authUser = authMap.get(p.id);
+      return {
+        ...p,
+        email: authUser?.email || '',
+        avatar_url: authUser?.user_metadata?.avatar_url || null,
+      };
+    });
+  } catch {
+    return profiles.map(p => ({ ...p, email: '', avatar_url: null }));
+  }
+}
+
 export async function deleteUser(userId: string) {
   const supabase = await createClient()
   

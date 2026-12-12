@@ -3,6 +3,7 @@
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { getMailService } from '@/services/mail';
+import { enrichProfilesWithAuth } from '@/app/actions/user-management';
 
 export async function getMattilsynetDashboardData() {
   const debug: any = {
@@ -72,11 +73,13 @@ export async function getMattilsynetDashboardData() {
         let reportersMap: Record<string, any> = {};
         
         if (userIds.length > 0) {
-            const { data: reporters } = await adminClient
+            const { data: reportersRaw } = await adminClient
                 .from('profiles')
-                .select('id, full_name, email, phone_number')
+                .select('id, full_name, phone_number')
                 .in('id', userIds);
-                
+
+            const reporters = await enrichProfilesWithAuth(reportersRaw || [], adminClient);
+
             if (reporters) {
                 reporters.forEach(r => {
                     reportersMap[r.id] = r;
@@ -169,10 +172,10 @@ export async function getIncidentData(incidentId: string) {
     if (alert.user_id) {
         const { data } = await adminClient
             .from('profiles')
-            .select('id, full_name, email, phone_number, address, member_number, is_norges_birokterlag_member, is_lek_honning_member')
+            .select('id, full_name, phone_number, address, member_number, is_norges_birokterlag_member, is_lek_honning_member')
             .eq('id', alert.user_id)
             .single();
-        reporter = data;
+        reporter = data ? (await enrichProfilesWithAuth([data], adminClient))[0] : null;
         if (!reporter) {
              console.log(`Reporter lookup returned null for user_id ${alert.user_id} (User might be deleted)`);
              debug.errors.push(`Reporter profile not found for ID: ${alert.user_id}`);
@@ -186,10 +189,10 @@ export async function getIncidentData(incidentId: string) {
         console.log(`Reporter lookup failed for user_id ${alert.user_id}, falling back to owner ${alert.hives.apiaries.user_id}`);
         const { data } = await adminClient
             .from('profiles')
-            .select('id, full_name, email, phone_number, address, member_number, is_norges_birokterlag_member, is_lek_honning_member')
+            .select('id, full_name, phone_number, address, member_number, is_norges_birokterlag_member, is_lek_honning_member')
             .eq('id', alert.hives.apiaries.user_id)
             .single();
-        reporter = data;
+        reporter = data ? (await enrichProfilesWithAuth([data], adminClient))[0] : null;
     }
 
     const alertWithReporter = {
@@ -217,11 +220,13 @@ export async function getIncidentData(incidentId: string) {
         let usersMap: Record<string, any> = {};
         
         if (userIds.length > 0) {
-            const { data: users } = await adminClient
+            const { data: usersRaw } = await adminClient
                 .from('profiles')
-                .select('id, full_name, email, phone_number')
+                .select('id, full_name, phone_number')
                 .in('id', userIds);
-                
+
+            const users = await enrichProfilesWithAuth(usersRaw || [], adminClient);
+
             if (users) {
                 users.forEach((u: any) => usersMap[u.id] = u);
             }
@@ -236,7 +241,6 @@ export async function getIncidentData(incidentId: string) {
                             .from('profiles')
                             .insert({
                                 id,
-                                email: authUser.email,
                                 full_name: fullName,
                                 phone_number: null,
                                 role: 'beekeeper'
@@ -443,11 +447,13 @@ export async function getAllAlerts() {
         let reportersMap: Record<string, any> = {};
         
         if (userIds.length > 0) {
-            const { data: reporters } = await adminClient
+            const { data: reportersRaw } = await adminClient
                 .from('profiles')
-                .select('id, full_name, email')
+                .select('id, full_name')
                 .in('id', userIds);
-                
+
+            const reporters = await enrichProfilesWithAuth(reportersRaw || [], adminClient);
+
             if (reporters) {
                 reporters.forEach(r => reportersMap[r.id] = r);
             }
