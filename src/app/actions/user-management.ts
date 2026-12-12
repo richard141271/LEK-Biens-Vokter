@@ -754,7 +754,7 @@ export async function setAllPilots(enabled: boolean) {
       .select('id, feature_overrides')
       .neq('id', user.id)
 
-    const pilotFeatures = ['honey_exchange', 'war_room']
+    const pilotFeatures = PILOT_FEATURES.filter(f => f.ready).map(f => f.key)
     for (const p of (allProfiles || [])) {
       const current = (p.feature_overrides as Record<string, unknown>) || {}
       const next = { ...current }
@@ -771,11 +771,11 @@ export async function setAllPilots(enabled: boolean) {
       .select('id, feature_overrides')
       .neq('id', user.id)
 
+    const pilotFeatures = PILOT_FEATURES.filter(f => f.ready).map(f => f.key)
     for (const p of (allProfiles || [])) {
       const current = (p.feature_overrides as Record<string, unknown>) || {}
       const next = { ...current }
-      delete next.honey_exchange
-      delete next.war_room
+      for (const feat of pilotFeatures) delete next[feat]
       await adminClient
         .from('profiles')
         .update({ is_pilot_user: false, feature_overrides: next, pilot_requested_at: null })
