@@ -2,9 +2,6 @@
 
 import { createClient, getUserWithSessionFallback } from '@/utils/supabase/client';
 import { useEffect, useState, useRef, useCallback, use } from 'react';
-import { parseVoiceCommand } from '@/utils/voice-parser';
-import { analyzeAndCorrect } from '@/utils/voice-diagnostics';
-import { loadAliases } from '@/utils/voice-alias';
 import { useVoiceRecognition } from '@/hooks/useVoiceRecognition';
 import { useInspectionCamera } from '@/hooks/useInspectionCamera';
 import { useInspectionAudio } from '@/hooks/useInspectionAudio';
@@ -13,19 +10,8 @@ import { ArrowLeft, Save, Calendar, Cloud, Thermometer, Info, ClipboardList, Ima
 import { useOffline } from '@/context/OfflineContext';
 import { Voice2Engine } from '@/voice2/engine';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
-import { parseVoice2Intent } from '@/voice2/parse';
-import { getVoice2AliasIntent, loadVoice2Aliases } from '@/voice2/alias-store';
-import { normalizeImage } from '@/utils/image';
 import { PilotGate } from '@/components/PilotGate';
-import {
-  scanVarroaImage,
-  recordVarroaObservation,
-  compressVarroaImage,
-  validateVarroaImage,
-  annotateVarroaImage,
-  type VarroaScanResult,
-  type ImageQualityResult,
-} from '@/lib/varroa';
+import type { VarroaScanResult, ImageQualityResult } from '@/lib/varroa';
 
 export default function NewInspectionPage({ params }: { params: Promise<{ id: string }> }) {
   const [hive, setHive] = useState<any>(null);
@@ -63,7 +49,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const lastUnknownTextRef = useRef<string>('');
   const [queenSide, setQueenSide] = useState<1 | 2>(1);
   const [queenSideDbSupported, setQueenSideDbSupported] = useState<boolean | null>(null);
-  useEffect(() => { loadAliases(); }, []);
+  useEffect(() => { import('@/utils/voice-alias').then(m => m.loadAliases()); }, []);
   useEffect(() => {
     historyRef.current = history;
   }, [history]);
@@ -94,7 +80,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
   const [lastCorrection, setLastCorrection] = useState<{ phrase?: string; similarity?: number } | null>(null);
 
-  const handleVoiceCommand = (text: string) => {
+  const handleVoiceCommand = async (text: string) => {
       const raw = text || '';
       const lower = raw.toLowerCase();
       const isTwoQueen = Boolean((hive as any)?.two_queen_drift);
@@ -184,6 +170,8 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
               return;
           }
       }
+      const { parseVoiceCommand } = await import('@/utils/voice-parser');
+      const { analyzeAndCorrect } = await import('@/utils/voice-diagnostics');
       let parsed = parseVoiceCommand(text);
       const res = analyzeAndCorrect(text, parsed);
       parsed = res.parsed;
@@ -536,6 +524,8 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     if (!engine) return;
     appendSpeechLog(text);
     const rawText = String(text || '').trim();
+    const { parseVoice2Intent } = await import('@/voice2/parse');
+    const { getVoice2AliasIntent } = await import('@/voice2/alias-store');
     const parsed = parseVoice2Intent(text) as any;
     const fromAlias = parsed?.type === 'UNKNOWN' ? getVoice2AliasIntent(text) : null;
     const intent = (fromAlias && typeof fromAlias === 'object' && typeof (fromAlias as any).type === 'string'
@@ -1028,7 +1018,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     });
     voice2Ref.current = engine;
     setVoice2Supported(engine.isSupported());
-    void loadVoice2Aliases();
+    void import('@/voice2/alias-store').then(m => m.loadVoice2Aliases());
     return () => {
       try {
         engine.stop();
@@ -1441,7 +1431,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   }, [id]);
 
   useEffect(() => {
-    loadAliases();
+    import('@/utils/voice-alias').then(m => m.loadAliases());
   }, []);
 
   // Tale-annonsering (bruker voice2 hvis tilgjengelig, ellers server/nettleser-TTS)
@@ -1798,6 +1788,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     e.target.value = '';
 
     // Normaliser hvert bilde (HEIC → JPEG, evt. nedskalert) slik at det alltid kan vises.
+    const { normalizeImage } = await import('@/utils/image');
     const normalized = await Promise.all(files.map((f) => normalizeImage(f)));
 
     setSelectedImage((prevSelected) => {
@@ -1835,6 +1826,9 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     setVarroaError(null);
     setVarroaQuality(null);
     try {
+      // Lazy-load varroa-modulen (kun nødvendig ved skanning)
+      const { compressVarroaImage, validateVarroaImage, scanVarroaImage, annotateVarroaImage } = await import('@/lib/varroa');
+
       // 1) Komprimer bildet i nettleseren før noe forlater telefonen.
       //    8 MB → ~400 KB, slik at opplasting + Roboflow-nedlasting går raskt.
       const compressed = await compressVarroaImage(file);
@@ -2303,6 +2297,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       // 1b. LEK-VarroaScan™ — skriv observasjon til hoveddatabasen (med full kube-kontekst)
       if (varroaScan) {
         try {
+          const { recordVarroaObservation } = await import('@/lib/varroa');
           const observedAt = date && time ? `${date}T${time}:00` : undefined;
           const broodFramesNum = broodFrames ? parseInt(String(broodFrames), 10) : null;
           await recordVarroaObservation(supabase, {
