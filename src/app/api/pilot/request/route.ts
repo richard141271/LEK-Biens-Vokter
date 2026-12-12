@@ -34,12 +34,12 @@ export async function POST(request: Request) {
     // 2. Hent brukerens navn for varsel/e-post
     const { data: profile } = await admin
       .from('profiles')
-      .select('full_name, email')
+      .select('full_name')
       .eq('id', user.id)
       .single();
 
     const userName = profile?.full_name || user.email || 'Ukjent bruker';
-    const userEmail = profile?.email || user.email || '';
+    const userEmail = user.email || '';
 
     // 3. Opprett admin-varsel (rød prikk)
     try {
@@ -55,19 +55,24 @@ export async function POST(request: Request) {
 
     // 4. Send e-post til alle admins
     try {
-      const { data: admins } = await admin
+      // Hent admin-profiler (profiles har ingen email-kolonne)
+      const { data: adminProfiles } = await admin
         .from('profiles')
-        .select('email')
+        .select('id')
         .eq('role', 'admin');
 
-      const adminEmails = (admins || [])
-        .map((a: any) => a.email)
-        .filter((e: string) => e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
+      // Hent e-poster fra auth.users
+      const { data: { users: authUsers } } = await admin.auth.admin.listUsers({ perPage: 1000 });
+      const adminIds = new Set((adminProfiles || []).map((a: any) => a.id));
+      const adminEmails = (authUsers || [])
+        .filter((u: any) => adminIds.has(u.id) && u.email)
+        .map((u: any) => u.email)
+        .filter((e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
 
       if (adminEmails.length > 0) {
         const mail = await getMailService(admin);
         const subject = `🚀 Ny pilot-forespørsel: ${userName}`;
-        const text = `${userName} vil bli pilottester i LEK-Biens Vokter.\n\nE-post: ${userEmail}\n${features.length > 0 ? `Ønskede funksjoner: ${features.join(', ')}\n` : ''}\nGå til Admin → Brukere → Venter for å godkjenne.`;
+        const text = `${userName} vil bli pilottester i LEK-Biens Vokter.\n\nE-post: ${userEmail}\n${features.length > 0 ? `Ønskede funksjoner: ${features.join(', ')}\n` : ''}\nGå til Admin → Pilotprogram → App-brukere for å godkjenne.`;
 
         for (const email of adminEmails) {
           await mail.sendMail('LEK-Biens Vokter', email, subject, text, user.id).catch((e: any) => {
