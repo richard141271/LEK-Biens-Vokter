@@ -1,5 +1,5 @@
 # ============================================================
-# Caddyfile - ruter alle 4 apper + 4 API-er til riktig tjeneste
+# Caddyfile - ruter BV + Varroa apper + API-er til riktig tjeneste
 # HTTPS hentes automatisk via Let's Encrypt.
 # Sørg for at alle A-records peker til serverens IP.
 #
@@ -68,48 +68,12 @@ varroa-api-staging.lekbie.no {
     header -server
 }
 
-# --- rwanda-staging (rwanda-api-staging.lekbie.no) -> port 8400 ---
-rwanda-api-staging.lekbie.no {
-    @supabase_api path /auth/v1/* /rest/v1/* /graphql/v1 /realtime/v1/* /storage/v1/* /functions/v1/* /mcp /sso/* /.well-known/oauth-authorization-server/auth/v1
-
-    handle @supabase_api {
-        reverse_proxy 172.18.0.1:8400
-    }
-
-    handle {
-        basic_auth {
-            supabase <B64_HASH_SUPABASE_STUDIO>
-        }
-        reverse_proxy 172.18.0.1:8400
-    }
-
-    header -server
-}
-
-# --- rwanda-prod (rwanda-api.lekbie.no) -> port 8500 ---
-rwanda-api.lekbie.no {
-    @supabase_api path /auth/v1/* /rest/v1/* /graphql/v1 /realtime/v1/* /storage/v1/* /functions/v1/* /mcp /sso/* /.well-known/oauth-authorization-server/auth/v1
-
-    handle @supabase_api {
-        reverse_proxy 172.18.0.1:8500
-    }
-
-    handle {
-        basic_auth {
-            supabase <B64_HASH_SUPABASE_STUDIO>
-        }
-        reverse_proxy 172.18.0.1:8500
-    }
-
-    header -server
-}
-
 # --- varroa-prod (varroa-api.lekbie.no) -> port 8300 ---
 varroa-api.lekbie.no {
     @project_picker path /projects
     handle @project_picker {
         header Content-Type "text/html; charset=utf-8"
-        respond "<!doctype html><html lang='no'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>LEK Supabase</title><body style='font:16px system-ui;max-width:720px;margin:48px auto;padding:0 20px;background:#f7f8fa;color:#172033'><h1>Velg Supabase-prosjekt</h1><p>Velg miljo. Studio ber om dashboard-innlogging for valgt prosjekt.</p><ul style='line-height:2.6'><li><a href='https://api.lekbie.no/project/default'>LEK-Biens Vokter - Produksjon</a></li><li><a href='https://api-staging.lekbie.no/project/default'>LEK-Biens Vokter - Staging</a></li><li><a href='https://varroa-api.lekbie.no/project/default'>LEK-VarroaScan - Produksjon</a></li><li><a href='https://varroa-api-staging.lekbie.no/project/default'>LEK-VarroaScan - Staging</a></li><li><a href='https://rwanda-api.lekbie.no/project/default'>Rwanda - Produksjon</a></li><li><a href='https://rwanda-api-staging.lekbie.no/project/default'>Rwanda - Staging</a></li></ul></body></html>" 200
+        respond "<!doctype html><html lang='no'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>LEK Supabase</title><body style='font:16px system-ui;max-width:720px;margin:48px auto;padding:0 20px;background:#f7f8fa;color:#172033'><h1>Velg Supabase-prosjekt</h1><p>Velg miljo. Studio ber om dashboard-innlogging for valgt prosjekt.</p><ul style='line-height:2.6'><li><a href='https://api.lekbie.no/project/default'>LEK-Biens Vokter - Produksjon</a></li><li><a href='https://api-staging.lekbie.no/project/default'>LEK-Biens Vokter - Staging</a></li><li><a href='https://varroa-api.lekbie.no/project/default'>LEK-VarroaScan - Produksjon</a></li><li><a href='https://varroa-api-staging.lekbie.no/project/default'>LEK-VarroaScan - Staging</a></li></ul></body></html>" 200
     }
     @supabase_api path /auth/v1/* /rest/v1/* /graphql/v1 /realtime/v1/* /storage/v1/* /functions/v1/* /mcp /sso/* /.well-known/oauth-authorization-server/auth/v1
 
@@ -145,18 +109,6 @@ mattilsynet.lekbie.no {
 staging.lekbie.no {
     encode gzip zstd
     reverse_proxy lek-app-bv-staging:3000
-}
-
-# --- Rwanda Staging ---
-rwanda-staging.lekbie.no {
-    encode gzip zstd
-    reverse_proxy lek-app-rwanda-staging:3000
-}
-
-# --- Rwanda PROD ---
-rwanda.lekbie.no {
-    encode gzip zstd
-    reverse_proxy lek-app-rwanda-prod:3000
 }
 
 # ============================================================

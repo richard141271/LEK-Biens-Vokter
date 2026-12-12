@@ -1,6 +1,6 @@
 # ============================================================
 # LEK-Biens Vokter - Dockerfile (self-host)
-# Brukes for BV prod, BV staging OG Rwanda-appen (samme base).
+# Brukes for BV prod og BV staging.
 # ============================================================
 
 # ---- Build stage ----

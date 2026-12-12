@@ -1,6 +1,6 @@
 # ============================================================
 # LEK-Biens Vokter apps - self-host
-# Kjører BV prod, BV staging, Rwanda prod og Rwanda staging som containere.
+# Kjører BV prod og BV staging som containere.
 # Bruker den EKSISTERENDE supabase-caddy som reverse proxy.
 #
 # NB: NEXT_PUBLIC_*-variabler bakes inn i klient-bundelen ved bygg.
@@ -10,8 +10,6 @@
 # Hver app har sin EGEN isolerte Supabase-database:
 #   bv-prod      -> api.lekbie.no
 #   bv-staging   -> api-staging.lekbie.no
-#   rwanda-prod  -> rwanda-api.lekbie.no
-#   rwanda-staging -> rwanda-api-staging.lekbie.no
 # ============================================================
 services:
   # ----------------------------------------------------------
@@ -47,48 +45,6 @@ services:
     container_name: lek-app-bv-staging
     restart: unless-stopped
     env_file: ./bv-staging.env
-    networks:
-      - lek-biens-staging_default
-    expose:
-      - "3000"
-
-  # ----------------------------------------------------------
-  # RWANDA - STAGING
-  # rwanda-staging.lekbie.no -> egen database (rwanda-api-staging.lekbie.no)
-  # ----------------------------------------------------------
-  rwanda-staging:
-    build:
-      context: ./rwanda-staging
-      args:
-        GITHUB_SHA: ${RWANDA_SHA:-local}
-        NEXT_PUBLIC_SUPABASE_URL: ${RWANDA_SUPABASE_URL}
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${RWANDA_SUPABASE_ANON_KEY}
-        NEXT_PUBLIC_APP_REGION: RW
-    image: lek-rwanda-staging:latest
-    container_name: lek-app-rwanda-staging
-    restart: unless-stopped
-    env_file: ./rwanda-staging.env
-    networks:
-      - lek-biens-staging_default
-    expose:
-      - "3000"
-
-  # ----------------------------------------------------------
-  # RWANDA - PROD
-  # rwanda.lekbie.no -> egen database (rwanda-api.lekbie.no)
-  # ----------------------------------------------------------
-  rwanda-prod:
-    build:
-      context: ./rwanda-staging
-      args:
-        GITHUB_SHA: ${RWANDA_PROD_SHA:-local}
-        NEXT_PUBLIC_SUPABASE_URL: ${RWANDA_PROD_SUPABASE_URL}
-        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${RWANDA_PROD_SUPABASE_ANON_KEY}
-        NEXT_PUBLIC_APP_REGION: RW
-    image: lek-rwanda-prod:latest
-    container_name: lek-app-rwanda-prod
-    restart: unless-stopped
-    env_file: ./rwanda-prod.env
     networks:
       - lek-biens-staging_default
     expose:
