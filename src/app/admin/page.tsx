@@ -3,7 +3,7 @@
 import { createClient } from '@/utils/supabase/client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { Eye, EyeOff, ShieldCheck, Lock } from 'lucide-react';
+import { Eye, EyeOff, Lock } from 'lucide-react';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');

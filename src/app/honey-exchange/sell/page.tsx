@@ -3,7 +3,7 @@
 import { createClient } from '@/utils/supabase/client';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Check, AlertCircle, MapPin, Coins } from 'lucide-react';
+import { ArrowLeft, Check, MapPin, Coins } from 'lucide-react';
 import { HoneyType } from '@/types/honey-exchange';
 
 const HONEY_TYPES: HoneyType[] = ['Lynghonning', 'Sommerhonning', 'Raps', 'Bringebær', 'Skogshonning', 'Annet'];

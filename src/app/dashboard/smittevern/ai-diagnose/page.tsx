@@ -1,9 +1,8 @@
 'use client';
 
 import { useState, useRef } from 'react';
-import { Upload, Scan, CheckCircle, AlertTriangle, X, Loader2, Camera, ArrowLeft, Info } from 'lucide-react';
+import { Scan, CheckCircle, X, Loader2, Camera, ArrowLeft, Info } from 'lucide-react';
 import Link from 'next/link';
-import Image from 'next/image';
 
 export default function AiDiagnosePage() {
   const [image, setImage] = useState<string | null>(null);

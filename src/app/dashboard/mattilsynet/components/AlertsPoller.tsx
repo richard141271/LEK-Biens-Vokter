@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef } from 'react';
 import { getMattilsynetDashboardData } from '@/app/actions/mattilsynet';
-import { AlertTriangle, X, Volume2, VolumeX } from 'lucide-react';
+import { AlertTriangle, X } from 'lucide-react';
 import Link from 'next/link';
 
 export default function AlertsPoller() {

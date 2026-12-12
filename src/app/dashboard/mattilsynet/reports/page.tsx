@@ -2,7 +2,7 @@
 
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, FileText, BarChart3, AlertTriangle, CheckCircle, Users, Box as BoxIcon, Download } from 'lucide-react';
+import { ArrowLeft, FileText, BarChart3, AlertTriangle, CheckCircle, Users, Download } from 'lucide-react';
 import Link from 'next/link';
 import { jsPDF } from 'jspdf';
 

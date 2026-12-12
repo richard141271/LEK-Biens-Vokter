@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Survey, Question, Option } from '@/lib/survey/types';
+import { Survey, Question } from '@/lib/survey/types';
 import { ChevronRight, ChevronLeft, Check } from 'lucide-react';
 
 interface DynamicSurveyProps {

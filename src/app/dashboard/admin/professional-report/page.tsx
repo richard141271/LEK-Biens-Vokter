@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Printer, Download, BarChart3, PieChart as PieIcon, TrendingUp, Users, ShieldCheck, Mail, Award, Target, Info } from 'lucide-react';
+import { ArrowLeft, Download, BarChart3, PieChart as PieIcon, TrendingUp, Users, ShieldCheck, Award, Target } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 

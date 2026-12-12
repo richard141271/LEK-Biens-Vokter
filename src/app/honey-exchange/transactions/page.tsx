@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, TrendingUp, Calendar, Clock, DollarSign } from 'lucide-react';
+import { ArrowLeft, TrendingUp, Calendar } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { createClient, getUserWithSessionFallback } from '@/utils/supabase/client';
 

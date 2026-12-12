@@ -1,10 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { createClient } from '@/utils/supabase/client';
 import { BeekeeperSurvey } from '@/lib/survey/beekeeper';
 import { NonBeekeeperSurvey } from '@/lib/survey/non-beekeeper';
-import { Survey, Question } from '@/lib/survey/types';
+import { Question } from '@/lib/survey/types';
 import { Printer, ArrowLeft, Trash2, List, BarChart3, Calendar, User } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

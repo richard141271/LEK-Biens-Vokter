@@ -5,8 +5,6 @@ import { createClient } from '@/utils/supabase/client';
 import { Product } from '@/types/shop';
 import { Plus, Pencil, Trash2, Search, Loader2 } from 'lucide-react';
 import Link from 'next/link';
-import Image from 'next/image';
-import { PRODUCT_IMAGES } from '@/utils/shop-constants';
 
 import { addStandardProducts } from '@/app/actions/shop';
 

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowLeft, ShoppingBag, Heart, Building, QrCode } from 'lucide-react';
+import { ArrowLeft, ShoppingBag, QrCode } from 'lucide-react';
 import { createClient } from '@/utils/supabase/server';
 
 export default async function FranchisePage() {

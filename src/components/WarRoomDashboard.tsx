@@ -30,12 +30,8 @@ import {
  LayoutDashboard, 
  Users, 
  Activity,
- HeartHandshake,
  ArrowLeft,
- Trash2,
- Edit2,
  X,
- Check,
  Archive as ArchiveIcon
 } from 'lucide-react';
 import Link from 'next/link';

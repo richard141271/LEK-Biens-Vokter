@@ -7,7 +7,6 @@ import {
   Shield, 
   User, 
   Briefcase, 
-  Check, 
   X,
   Loader2,
   ArrowLeft,

@@ -2,7 +2,7 @@
 
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState, use } from 'react';
-import { Map as MapIcon, Phone, Mail, User, AlertTriangle, CheckCircle, Clock, Ruler, AlertOctagon, FileText, Camera, Mic, Send, Edit, Trash2, X, Activity, ArrowLeft } from 'lucide-react';
+import { Map as MapIcon, Phone, Mail, User, AlertTriangle, CheckCircle, AlertOctagon, FileText, Camera, Send, Edit, Trash2, X, Activity, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import ErrorBoundary from '@/components/ErrorBoundary';

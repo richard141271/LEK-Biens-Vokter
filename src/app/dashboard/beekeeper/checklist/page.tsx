@@ -11,7 +11,6 @@ import {
   Camera, 
   AlertTriangle, 
   Droplets,
-  CheckCircle,
   Save,
   Share2
 } from 'lucide-react';

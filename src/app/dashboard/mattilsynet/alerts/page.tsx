@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getAllAlerts } from '@/app/actions/mattilsynet';
-import { ArrowLeft, Bell, CheckCircle, AlertTriangle, Search, Filter } from 'lucide-react';
+import { ArrowLeft, Bell, CheckCircle, AlertTriangle, Search } from 'lucide-react';
 
 export default function MattilsynetAlertsPage() {
     const [loading, setLoading] = useState(true);

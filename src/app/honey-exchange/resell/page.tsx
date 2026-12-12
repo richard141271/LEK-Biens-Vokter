@@ -3,7 +3,7 @@
 import { createClient } from '@/utils/supabase/client';
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Check, AlertCircle, MapPin, Coins } from 'lucide-react';
+import { ArrowLeft, Coins } from 'lucide-react';
 import { HoneyTransaction } from '@/types/honey-exchange';
 
 function ResellContent() {

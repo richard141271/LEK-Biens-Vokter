@@ -12,9 +12,7 @@ import {
   FileText, 
   CheckCircle, 
   Search,
-  MoreVertical,
   Building,
-  BarChart2,
   X,
   ChevronDown
 } from 'lucide-react';

@@ -14,12 +14,9 @@ import {
   Edit2,
   Save,
   X,
-  CheckCircle,
-  ChevronDown,
   Search,
   MessageSquare,
-  Clock,
-  Send
+  Clock
 } from 'lucide-react';
 import { updateUserRole } from '@/app/actions/user-management';
 import { getFranchiseUnitById, getFranchiseMessages } from '@/app/actions/franchise';

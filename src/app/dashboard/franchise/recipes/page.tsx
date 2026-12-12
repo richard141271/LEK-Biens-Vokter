@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import Link from 'next/link';
-import { ArrowLeft, ChefHat, FileText, Download, Clock, Lock } from 'lucide-react';
+import { ArrowLeft, ChefHat, Clock, Lock } from 'lucide-react';
 
 interface FranchiseDocument {
   id: string;

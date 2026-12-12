@@ -3,7 +3,7 @@
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Wallet, TrendingUp, History, PlusCircle, Coins } from 'lucide-react';
+import { ArrowLeft, History, PlusCircle, Coins } from 'lucide-react';
 import { WalletTransaction } from '@/types/honey-exchange';
 
 export default function WalletPage() {

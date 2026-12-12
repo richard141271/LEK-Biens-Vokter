@@ -16,15 +16,12 @@ import {
   Loader2,
   Inbox,
   Send,
-  FileText,
   AlertCircle,
-  Copy,
   Check,
   RefreshCw,
   X,
   Paperclip
 } from 'lucide-react';
-import { createClient } from '@/utils/supabase/client';
 import { 
   getAdminUserInbox, 
   getUserFolders, 

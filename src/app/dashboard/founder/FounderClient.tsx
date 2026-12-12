@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { updateAgreementCheck, saveAmbitions, signAgreement, exitFounder, logActivity } from '@/app/actions/founder';
-import { HeartHandshake, FileText, Clock, CheckCircle, AlertTriangle, LogOut, Download, Save, History, Plus, MessageSquare } from 'lucide-react';
+import { HeartHandshake, FileText, Clock, LogOut, Save, History, Plus, MessageSquare } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { nb } from 'date-fns/locale';
 

@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { createClient } from '@/utils/supabase/client';
 import { Product, ProductInput } from '@/types/shop';
 import { useRouter } from 'next/navigation';
-import { Loader2, Upload, X, Image as ImageIcon } from 'lucide-react';
+import { Loader2, X, Image as ImageIcon } from 'lucide-react';
 
 import { createProductBucket } from '@/app/actions/shop';
 

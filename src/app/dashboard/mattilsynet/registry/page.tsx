@@ -2,7 +2,7 @@
 
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState } from 'react';
-import { Search, User, Home, Box, Filter, ChevronRight, ArrowLeft } from 'lucide-react';
+import { Search, User, Home, Box, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 
 export default function RegistryPage() {

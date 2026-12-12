@@ -3,7 +3,7 @@
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Plus, Droplets, MapPin, Scale, TrendingUp, DollarSign, Search, Clock, ArrowUpRight, Activity, FileText, ArrowDownRight, Minus, Users, Wallet, ChevronRight, ShieldCheck, Box, Smile, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, Plus, Droplets, MapPin, Scale, DollarSign, Search, ArrowUpRight, Activity, FileText, ArrowDownRight, Minus, Users, Wallet, ChevronRight, ShieldCheck, Box, Smile, ShoppingBag } from 'lucide-react';
 import { HoneyListing } from '@/types/honey-exchange';
 
 // Modules Data

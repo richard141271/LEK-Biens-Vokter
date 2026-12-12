@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import Link from 'next/link';
-import { ArrowLeft, MessageSquare, Send, User, Clock, CheckCircle } from 'lucide-react';
+import { ArrowLeft, MessageSquare, Send, Clock } from 'lucide-react';
 
 interface Message {
   id: string;

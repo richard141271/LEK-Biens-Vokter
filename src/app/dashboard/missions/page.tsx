@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { useRouter } from 'next/navigation';
 import { getDistanceFromLatLonInM } from '@/utils/geo';
-import { MapPin, Calendar, Users, ArrowRight, CheckCircle, AlertCircle } from 'lucide-react';
+import { MapPin, Users, ArrowRight, CheckCircle } from 'lucide-react';
 
 export default function MissionsPage() {
   const [loading, setLoading] = useState(true);

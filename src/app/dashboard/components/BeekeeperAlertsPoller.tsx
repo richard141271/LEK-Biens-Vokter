@@ -3,7 +3,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { AlertTriangle, X } from 'lucide-react';
-import Link from 'next/link';
 
 export default function BeekeeperAlertsPoller() {
  const [newAlert, setNewAlert] = useState<any | null>(null);

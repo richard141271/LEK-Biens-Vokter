@@ -3,7 +3,7 @@
 import { createClient } from '@/utils/supabase/client';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { MapPin, Warehouse, Store, Truck, ArrowLeft, ClipboardCheck, Map as MapIcon, X } from 'lucide-react';
+import { MapPin, Warehouse, Store, Truck, ArrowLeft, ClipboardCheck, X } from 'lucide-react';
 import Link from 'next/link';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
 import SafeMap from '@/components/SafeMap';

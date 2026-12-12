@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/utils/supabase/client";
 
 type PilotAnswer = "ja" | "kanskje" | "nei" | "";
 

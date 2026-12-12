@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { useRouter } from 'next/navigation';
-import { MapPin, Box, Calendar, ChevronRight, Truck, User } from 'lucide-react';
+import { MapPin, Box, ChevronRight, Truck } from 'lucide-react';
 import Link from 'next/link';
 
 export default function MissionsPage() {

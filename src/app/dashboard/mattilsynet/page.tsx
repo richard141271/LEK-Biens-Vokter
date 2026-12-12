@@ -3,7 +3,7 @@
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { ShieldCheck, Search, Map, LogOut, Bell, FileText, Activity, Mail, ArrowRight, Archive } from 'lucide-react';
+import { ShieldCheck, Search, Map, LogOut, Bell, FileText, Activity, ArrowRight, Archive } from 'lucide-react';
 import Link from 'next/link';
 
 import { getMattilsynetDashboardData } from '@/app/actions/mattilsynet';

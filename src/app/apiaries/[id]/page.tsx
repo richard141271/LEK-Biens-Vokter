@@ -3,7 +3,7 @@
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Archive, Truck, Trash2, X, Check, ClipboardList, Edit, QrCode, Calendar, UserPlus, FileText, ExternalLink, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
+import { ArrowLeft, Archive, Truck, Trash2, X, Check, ClipboardList, Edit, QrCode, Calendar, UserPlus, FileText, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import Link from 'next/link';
 import { Warehouse, Store, MapPin } from 'lucide-react';
 import QRCode from 'qrcode';
@@ -11,15 +11,10 @@ import { generateHiveLabelsPDF } from '@/utils/hive-labels-pdf';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
 import { suggestTasksFromText } from '@/lib/aurora';
 import {
-  toDateOnly,
   dueLabel,
   dueKindLabel,
   computeDue,
-  extractDateISOFromText,
-  getNextPlannedInspectionDateISO,
-  getEarliestOpenTaskDueDateISO,
   smartDefaultDueMetaForSuggestion,
-  type DueKind,
 } from '@/lib/task-dates';
 
 export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: string }> }) {

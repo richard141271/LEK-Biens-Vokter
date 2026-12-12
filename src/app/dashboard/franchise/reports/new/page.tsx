@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import Link from 'next/link';
-import { ArrowLeft, Send, ClipboardList, Calendar, DollarSign, Users, AlertTriangle, CheckCircle } from 'lucide-react';
+import { ArrowLeft, Send, ClipboardList, DollarSign, Users, AlertTriangle, CheckCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 interface FranchiseUnit {

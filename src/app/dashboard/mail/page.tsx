@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { 
   ArrowLeft, 
   Mail, 
@@ -17,7 +16,6 @@ import {
   Send,
   FileText,
   AlertCircle,
-  Copy,
   Check,
   X,
   RefreshCw,
