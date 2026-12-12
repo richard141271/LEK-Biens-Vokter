@@ -779,12 +779,23 @@ export async function getPilotRequests() {
 
   const { data, error } = await adminVerifier
     .from('profiles')
-    .select('id, full_name, email, phone, pilot_requested_at, pilot_requested_features, is_pilot_user')
+    .select('id, full_name, phone, pilot_requested_at, pilot_requested_features, is_pilot_user')
     .not('pilot_requested_at', 'is', null)
     .order('pilot_requested_at', { ascending: false })
 
   if (error) return { error: error.message }
-  return { requests: data || [] }
+
+  // Hent e-poster fra auth.users (profiles har ingen email-kolonne)
+  try {
+    const { data: { users: authUsers } } = await adminVerifier.auth.admin.listUsers({ perPage: 1000 });
+    const enriched = (data || []).map((p: any) => {
+      const authUser = authUsers?.find((u: any) => u.id === p.id);
+      return { ...p, email: authUser?.email || '' };
+    });
+    return { requests: enriched };
+  } catch {
+    return { requests: (data || []).map((p: any) => ({ ...p, email: '' })) };
+  }
 }
 
 export async function reactivateUser(userId: string) {
