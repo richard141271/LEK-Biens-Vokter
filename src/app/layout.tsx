@@ -23,7 +23,6 @@ export const viewport = {
 import BottomNav from "@/components/BottomNav";
 import DesktopNav from "@/components/DesktopNav";
 import Header from "@/components/Header";
-import ErrorBoundary from "@/components/ErrorBoundary";
 import MainLayout from "@/components/MainLayout";
 import DemoModeBanner from "@/components/DemoModeBanner";
 import { CartProvider } from "@/context/CartContext";
