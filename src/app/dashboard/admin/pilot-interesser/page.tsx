@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { Loader2, Mail, Calendar, Trash2, CheckSquare, Square, Copy, Send, Bug, Users, ArrowLeft } from 'lucide-react';
+import { Loader2, Mail, Calendar, Trash2, CheckSquare, Square, Copy, Send, Bug, Users, ArrowLeft, Sparkles, UserCheck } from 'lucide-react';
+import { togglePilotStatus } from '@/app/actions/user-management';
 
 type PilotInterest = {
   id: string;
@@ -13,16 +14,28 @@ type PilotInterest = {
   status: string | null;
 };
 
-type TabType = 'beekeeper' | 'non_beekeeper';
+type AppPilotRequest = {
+  id: string;
+  full_name: string | null;
+  email: string;
+  is_pilot_user: boolean;
+  pilot_requested_at: string | null;
+  pilot_requested_features: string[] | null;
+  created_at: string;
+};
+
+type TabType = 'beekeeper' | 'non_beekeeper' | 'app_users';
 
 export default function PilotInterestPage() {
   const [interests, setInterests] = useState<PilotInterest[]>([]);
+  const [appPilotRequests, setAppPilotRequests] = useState<AppPilotRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('beekeeper');
+  const [grantingId, setGrantingId] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchInterests = async () => {
@@ -37,6 +50,7 @@ export default function PilotInterestPage() {
 
         const data = await res.json();
         setInterests(data.interests || []);
+        setAppPilotRequests(data.appPilotRequests || []);
       } catch (e: any) {
         console.error('Feil ved henting av pilot-interesser:', e);
         setError(
@@ -224,6 +238,26 @@ export default function PilotInterestPage() {
     }
   };
 
+  const handleGrantPilot = async (userId: string) => {
+    if (!confirm('Vil du gi denne brukeren pilottilgang?')) return;
+    setGrantingId(userId);
+    setError(null);
+    try {
+      const result = await togglePilotStatus(userId, true);
+      if (result.error) throw new Error(result.error);
+      // Oppdater lokal state
+      setAppPilotRequests((prev) =>
+        prev.map((u) =>
+          u.id === userId ? { ...u, is_pilot_user: true, pilot_requested_at: null } : u
+        )
+      );
+    } catch (e: any) {
+      setError(e?.message || 'Kunne ikke gi pilottilgang');
+    } finally {
+      setGrantingId(null);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-gray-50">
@@ -254,9 +288,9 @@ export default function PilotInterestPage() {
           </div>
           <div className="flex flex-col items-end gap-1">
             <div className="text-sm text-gray-500">
-              Totalt: {filteredInterests.length} (av {interests.length})
+              Totalt: {activeTab === 'app_users' ? appPilotRequests.length : filteredInterests.length} (av {activeTab === 'app_users' ? appPilotRequests.length : interests.length})
             </div>
-            {filteredInterests.length > 0 && (
+            {filteredInterests.length > 0 && activeTab !== 'app_users' && (
               <div className="flex items-center gap-2 text-xs">
                 <button
                   onClick={toggleSelectAll}
@@ -332,6 +366,17 @@ export default function PilotInterestPage() {
             <Users className="w-4 h-4" />
             Ikke-birøktere ({interests.filter(i => i.source === 'survey_non_beekeeper').length})
           </button>
+          <button
+            onClick={() => setActiveTab('app_users')}
+            className={`flex items-center gap-2 px-6 py-3 text-sm font-medium border-b-2 transition-colors ${
+              activeTab === 'app_users'
+                ? 'border-purple-500 text-purple-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+            }`}
+          >
+            <Sparkles className="w-4 h-4" />
+            App-brukere ({appPilotRequests.length})
+          </button>
         </div>
 
         {error && (
@@ -340,6 +385,102 @@ export default function PilotInterestPage() {
           </div>
         )}
 
+        {/* App-brukere tabell */}
+        {activeTab === 'app_users' && (
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-gray-50 text-gray-600 font-medium border-b border-gray-200">
+                  <tr>
+                    <th className="px-6 py-4">Navn</th>
+                    <th className="px-6 py-4">E-post</th>
+                    <th className="px-6 py-4">Status</th>
+                    <th className="px-6 py-4">Dato forespurt</th>
+                    <th className="px-6 py-4 text-right">Handlinger</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {appPilotRequests.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="px-6 py-8 text-center text-gray-500">
+                        Ingen app-brukere har bedt om pilottilgang ennå.
+                      </td>
+                    </tr>
+                  ) : (
+                    appPilotRequests.map((user) => (
+                      <tr key={user.id} className="hover:bg-gray-50/50 transition-colors">
+                        <td className="px-6 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="h-9 w-9 flex-shrink-0 rounded-full bg-purple-100 flex items-center justify-center font-bold text-purple-600">
+                              {(user.full_name || 'U')[0].toUpperCase()}
+                            </div>
+                            <div className="font-medium text-gray-900">
+                              {user.full_name || 'Ukjent navn'}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          {user.email ? (
+                            <a href={`mailto:${user.email}`} className="text-gray-700 hover:text-purple-600 hover:underline flex items-center gap-1">
+                              <Mail className="w-3.5 h-3.5 text-gray-400" />
+                              {user.email}
+                            </a>
+                          ) : (
+                            <span className="text-gray-400">Ingen e-post</span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4">
+                          {user.is_pilot_user ? (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                              <Sparkles className="w-3 h-3 mr-1" />
+                              Pilottester
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800">
+                              Venter på godkjenning
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 text-gray-500">
+                          <div className="flex items-center gap-2">
+                            <Calendar className="w-4 h-4 text-gray-400" />
+                            {new Date(user.pilot_requested_at || user.created_at).toLocaleString('nb-NO')}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            {!user.is_pilot_user && (
+                              <button
+                                onClick={() => handleGrantPilot(user.id)}
+                                disabled={grantingId === user.id}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-md border border-purple-200 text-purple-700 hover:bg-purple-50 disabled:opacity-50 font-medium"
+                              >
+                                {grantingId === user.id ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <UserCheck className="w-3 h-3" />
+                                )}
+                                Gi pilottilgang
+                              </button>
+                            )}
+                            <Link
+                              href={`/dashboard/admin/users?highlight=${user.id}`}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-md border border-gray-200 text-gray-700 hover:bg-gray-50"
+                            >
+                              Brukeradmin
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {activeTab !== 'app_users' && (
         <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left">
@@ -448,6 +589,7 @@ export default function PilotInterestPage() {
             </table>
           </div>
         </div>
+        )}
       </div>
     </div>
   );

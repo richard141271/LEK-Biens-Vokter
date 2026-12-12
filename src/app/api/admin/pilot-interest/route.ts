@@ -81,9 +81,34 @@ export async function GET() {
       interests = data || [];
     }
 
+    // Hent app-brukere som har bedt om pilottilgang (pilot_requested_at er satt)
+    let appPilotRequests: any[] = [];
+    try {
+      const { data: appUsers, error: appError } = await adminClient
+        .from('profiles')
+        .select('id, full_name, email, is_pilot_user, pilot_requested_at, pilot_requested_features, created_at')
+        .not('pilot_requested_at', 'is', null)
+        .order('pilot_requested_at', { ascending: false });
+
+      if (!appError && appUsers) {
+        // Hent e-post fra auth.users for de som mangler
+        const { data: { users: authUsers } } = await adminClient.auth.admin.listUsers({ perPage: 1000 });
+        appPilotRequests = appUsers.map(p => {
+          const authUser = authUsers?.find(u => u.id === p.id);
+          return {
+            ...p,
+            email: p.email || authUser?.email || '',
+          };
+        });
+      }
+    } catch (e) {
+      console.error('Feil ved henting av app-pilotforespørsler:', e);
+    }
+
     return NextResponse.json(
       {
         interests,
+        appPilotRequests,
       },
       { status: 200 }
     );

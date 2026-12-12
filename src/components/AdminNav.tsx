@@ -28,6 +28,7 @@ export default function AdminNav() {
  const supabase = createClient();
  const [alertCount, setAlertCount] = useState(0);
  const [feedbackNewCount, setFeedbackNewCount] = useState(0);
+ const [pilotPendingCount, setPilotPendingCount] = useState(0);
  const lastNotifiedRef = useRef(0);
 
  useEffect(() => {
@@ -63,6 +64,28 @@ export default function AdminNav() {
 
  void poll();
  const timer = window.setInterval(() => void poll(), 30_000);
+ return () => {
+ mounted = false;
+ window.clearInterval(timer);
+ };
+ }, []);
+
+ // Poll etter ventende pilot-forespørsler
+ useEffect(() => {
+ let mounted = true;
+ const pollPilot = async () => {
+ try {
+ const res = await fetch('/api/admin/pilot-interest', { cache: 'no-store' });
+ const data = await res.json().catch(() => ({}));
+ if (!res.ok || !mounted) return;
+ const pending = (data.appPilotRequests || []).filter(
+ (u: any) => u.pilot_requested_at && !u.is_pilot_user
+ ).length;
+ setPilotPendingCount(pending);
+ } catch {}
+ };
+ void pollPilot();
+ const timer = window.setInterval(() => void pollPilot(), 30_000);
  return () => {
  mounted = false;
  window.clearInterval(timer);
@@ -179,7 +202,7 @@ export default function AdminNav() {
  { href: '/dashboard/admin/voice', label: 'Tale', icon: Mic },
  { href: '/dashboard/admin/shop', label: 'Nettbutikk', icon: ShoppingBag },
  { href: '/dashboard/admin/email', label: 'E-post', icon: Mail },
- { href: '/dashboard/admin/pilot-interesser', label: 'Pilotprogram', icon: Activity },
+ { href: '/dashboard/admin/pilot-interesser', label: 'Pilotprogram', icon: Activity, badge: pilotPendingCount },
  { href: '/dashboard/admin/feedback', label: 'Tilbakemeldinger', icon: MessageSquare, badge: feedbackNewCount },
  { href: '/dashboard/admin/meeting-notes', label: 'Referater', icon: ClipboardList },
  { href: 'https://aksjer.lekbie.no/aksjer/admin', label: 'Aksjeadmin', icon: TrendingUp },
