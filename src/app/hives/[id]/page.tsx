@@ -249,17 +249,26 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
 
       const ownerId = String(hiveData?.user_id || '').trim();
       if (ownerId && ownerId !== user.id) {
-        const { data: access } = await supabase
-          .from('account_access')
-          .select('owner_id, member_id')
-          .eq('owner_id', ownerId)
-          .eq('member_id', user.id)
+        // Sjekk om brukeren er admin (admin har tilgang til alle kuber)
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', user.id)
           .maybeSingle();
 
-        if (!access) {
-          setAccessDenied('Ingen tilgang til denne kuben');
-          setLoading(false);
-          return;
+        if (profile?.role !== 'admin') {
+          const { data: access } = await supabase
+            .from('account_access')
+            .select('owner_id, member_id')
+            .eq('owner_id', ownerId)
+            .eq('member_id', user.id)
+            .maybeSingle();
+
+          if (!access) {
+            setAccessDenied('Ingen tilgang til denne kuben');
+            setLoading(false);
+            return;
+          }
         }
       }
       setAccessDenied(null);

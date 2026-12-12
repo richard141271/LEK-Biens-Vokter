@@ -278,11 +278,21 @@ export default function AllHivesPage() {
           const name = row?.ownerProfile?.full_name ? String(row.ownerProfile.full_name) : ownerId.slice(0, 8);
           owners.set(ownerId, name);
         }
-        setAccounts(Array.from(owners.entries()).map(([id, label]) => ({ id, label })));
-        if (!targetUserId || !owners.has(targetUserId)) {
+
+        // Admin kan se alle brukeres kuber via ?user_id= (admin-overblikk)
+        const isAdmin = profileData?.role === 'admin';
+        if (isAdmin && urlUserId) {
+          // Sørg for at den valgte brukeren også finnes i kontolisten
+          if (!owners.has(urlUserId)) {
+            owners.set(urlUserId, urlUserId.slice(0, 8));
+          }
+          targetUserId = urlUserId;
+          setActiveOwnerId(urlUserId);
+        } else if (!targetUserId || !owners.has(targetUserId)) {
           targetUserId = user.id;
           setActiveOwnerId(user.id);
         }
+        setAccounts(Array.from(owners.entries()).map(([id, label]) => ({ id, label })));
       } catch (e) {
         console.error('[hives] access/list failed:', e);
       }

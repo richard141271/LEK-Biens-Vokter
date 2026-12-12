@@ -574,11 +574,12 @@ export async function toggleCourseFriendStatus(userId: string, isCourseFriend: b
 
 /**
  * Slå på/av pilottilgang for en bruker.
- * Når `enabled` er true, aktiveres `is_pilot_user` og alle tilgjengelige
- * pilot-funksjoner legges til i `feature_overrides`.
+ * Når `enabled` er true, aktiveres `is_pilot_user` og valgte pilot-funksjoner
+ * legges til i `feature_overrides`. Hvis `features` ikke oppgis, aktiveres alle
+ * tilgjengelige pilot-funksjoner.
  * Når `enabled` er false, fjernes `is_pilot_user` og alle pilot-flagg.
  */
-export async function togglePilotStatus(userId: string, enabled: boolean) {
+export async function togglePilotStatus(userId: string, enabled: boolean, features?: string[]) {
   const supabase = await createClient()
 
   const { data: { user } } = await supabase.auth.getUser()
@@ -605,12 +606,22 @@ export async function togglePilotStatus(userId: string, enabled: boolean) {
     .single()
 
   const currentOverrides = (existing?.feature_overrides as Record<string, unknown>) || {}
+  // Alle tilgjengelige pilot-funksjoner (én sannhet fra PILOT_FEATURES)
+  const allPilotKeys = PILOT_FEATURES.filter(f => f.ready).map(f => f.key)
 
   if (enabled) {
-    // Aktiverer alle tilgjengelige pilot-funksjoner (én sannhet fra PILOT_FEATURES)
-    const pilotFeatures = PILOT_FEATURES.filter(f => f.ready).map(f => f.key)
+    // Bruk oppgitte funksjoner, eller alle tilgjengelige hvis ingen er oppgitt
+    const allPilotKeysStr: string[] = allPilotKeys
+    const selectedFeatures = features && features.length > 0
+      ? features.filter(f => allPilotKeysStr.includes(f))
+      : allPilotKeys
+
     const newOverrides = { ...currentOverrides }
-    for (const feat of pilotFeatures) {
+    // Fjern først alle pilot-flagg, så legg til kun de valgte
+    for (const feat of allPilotKeys) {
+      delete newOverrides[feat]
+    }
+    for (const feat of selectedFeatures) {
       newOverrides[feat] = true
     }
 
@@ -627,8 +638,7 @@ export async function togglePilotStatus(userId: string, enabled: boolean) {
   } else {
     // Fjerner alle pilot-flagg, men beholder andre feature_overrides
     const newOverrides = { ...currentOverrides }
-    const pilotFeatures = PILOT_FEATURES.filter(f => f.ready).map(f => f.key)
-    for (const feat of pilotFeatures) {
+    for (const feat of allPilotKeys) {
       delete newOverrides[feat]
     }
 

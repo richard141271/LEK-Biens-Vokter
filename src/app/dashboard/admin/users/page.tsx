@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { deleteUser, reactivateUser, updateUserRole as updateUserRoleAction, getUsers, assignEmail, toggleEmailAccess, updateUserPassword, toggleFounderStatus, toggleCourseFriendStatus, hardDeleteUser, togglePilotStatus, setAllFounders, setAllCourseFriends, setAllPilots } from '@/app/actions/user-management';
+import { PILOT_FEATURES } from '@/lib/pilot';
 
 export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
@@ -48,6 +49,12 @@ export default function AdminUsersPage() {
   const [passwordUser, setPasswordUser] = useState<any | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [isPasswordSubmitting, setIsPasswordSubmitting] = useState(false);
+
+  // Pilot Feature Selection Modal State
+  const [pilotModalOpen, setPilotModalOpen] = useState(false);
+  const [pilotModalUser, setPilotModalUser] = useState<any | null>(null);
+  const [pilotSelectedFeatures, setPilotSelectedFeatures] = useState<string[]>([]);
+  const [isPilotSubmitting, setIsPilotSubmitting] = useState(false);
 
   const supabase = createClient();
 
@@ -290,26 +297,55 @@ export default function AdminUsersPage() {
 
   const handleTogglePilot = async (user: any) => {
     const newState = !user.is_pilot_user;
-    const confirmMsg = newState
-        ? 'Vil du gi denne brukeren pilottilgang? De vil få tilgang til pilot-funksjoner.'
-        : 'Vil du fjerne pilottilgangen fra denne brukeren?';
 
-    if (!confirm(confirmMsg)) return;
+    if (newState) {
+      // Åpne modal for å velge hvilke pilot-funksjoner som skal aktiveres
+      // Forhåndsvalgt: alle tilgjengelige funksjoner
+      const readyFeatures = PILOT_FEATURES.filter(f => f.ready);
+      setPilotSelectedFeatures(readyFeatures.map(f => f.key));
+      setPilotModalUser(user);
+      setPilotModalOpen(true);
+    } else {
+      // Fjerner pilottilgang - bare bekreft
+      if (!confirm('Vil du fjerne pilottilgangen fra denne brukeren?')) return;
+
+      try {
+        setUpdatingId(user.id);
+        const result = await togglePilotStatus(user.id, false);
+        if (result.error) {
+          setMessage({ text: result.error, type: 'error' });
+        } else {
+          setMessage({ text: 'Pilottilgang fjernet', type: 'success' });
+          setUsers(users.map(u => u.id === user.id ? { ...u, is_pilot_user: false, pilot_requested_at: null } : u));
+          setFilteredUsers(filteredUsers.map(u => u.id === user.id ? { ...u, is_pilot_user: false, pilot_requested_at: null } : u));
+        }
+      } catch (e) {
+        setMessage({ text: 'En feil oppstod', type: 'error' });
+      } finally {
+        setUpdatingId(null);
+      }
+    }
+  };
+
+  const handleConfirmPilotFeatures = async () => {
+    if (!pilotModalUser) return;
 
     try {
-        setUpdatingId(user.id);
-        const result = await togglePilotStatus(user.id, newState);
-        if (result.error) {
-            setMessage({ text: result.error, type: 'error' });
-        } else {
-            setMessage({ text: newState ? 'Pilottilgang gitt' : 'Pilottilgang fjernet', type: 'success' });
-            setUsers(users.map(u => u.id === user.id ? { ...u, is_pilot_user: newState, pilot_requested_at: null } : u));
-            setFilteredUsers(filteredUsers.map(u => u.id === user.id ? { ...u, is_pilot_user: newState, pilot_requested_at: null } : u));
-        }
+      setIsPilotSubmitting(true);
+      const result = await togglePilotStatus(pilotModalUser.id, true, pilotSelectedFeatures);
+      if (result.error) {
+        setMessage({ text: result.error, type: 'error' });
+      } else {
+        setMessage({ text: 'Pilottilgang gitt', type: 'success' });
+        setUsers(users.map(u => u.id === pilotModalUser.id ? { ...u, is_pilot_user: true, pilot_requested_at: null } : u));
+        setFilteredUsers(filteredUsers.map(u => u.id === pilotModalUser.id ? { ...u, is_pilot_user: true, pilot_requested_at: null } : u));
+        setPilotModalOpen(false);
+        setPilotModalUser(null);
+      }
     } catch (e) {
-        setMessage({ text: 'En feil oppstod', type: 'error' });
+      setMessage({ text: 'En feil oppstod', type: 'error' });
     } finally {
-        setUpdatingId(null);
+      setIsPilotSubmitting(false);
     }
   };
 
@@ -1038,6 +1074,79 @@ export default function AdminUsersPage() {
                 >
                   {isEmailSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   {emailUser.email_enabled ? 'Lagre endringer' : 'Opprett e-post'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Pilot Feature Selection Modal */}
+      {pilotModalOpen && pilotModalUser && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onClick={() => setPilotModalOpen(false)}>
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
+            <div className="p-6 border-b border-gray-100 flex justify-between items-center">
+              <h3 className="text-lg font-bold text-gray-900">Velg pilot-funksjoner</h3>
+              <button onClick={() => setPilotModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center text-purple-600">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="font-medium text-gray-900">{pilotModalUser.full_name}</p>
+                  <p className="text-xs text-gray-500">{pilotModalUser.email || 'Ingen e-post'}</p>
+                </div>
+              </div>
+
+              <p className="text-sm text-gray-600">
+                Velg hvilke pilot-funksjoner brukeren skal få tilgang til. Alle er forhåndsvalgt.
+              </p>
+
+              <div className="space-y-2">
+                {PILOT_FEATURES.filter(f => f.ready).map(feature => (
+                  <label
+                    key={feature.key}
+                    className="flex items-start gap-3 p-3 rounded-lg border border-gray-200 hover:bg-gray-50 cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={pilotSelectedFeatures.includes(feature.key)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setPilotSelectedFeatures([...pilotSelectedFeatures, feature.key]);
+                        } else {
+                          setPilotSelectedFeatures(pilotSelectedFeatures.filter(f => f !== feature.key));
+                        }
+                      }}
+                      className="mt-0.5 h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                    />
+                    <div>
+                      <p className="font-medium text-gray-900 text-sm">{feature.label}</p>
+                      <p className="text-xs text-gray-500">{feature.description}</p>
+                    </div>
+                  </label>
+                ))}
+              </div>
+
+              <div className="pt-4 flex justify-end gap-3">
+                <button
+                  onClick={() => setPilotModalOpen(false)}
+                  className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+                >
+                  Avbryt
+                </button>
+                <button
+                  onClick={handleConfirmPilotFeatures}
+                  disabled={isPilotSubmitting || pilotSelectedFeatures.length === 0}
+                  className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+                >
+                  {isPilotSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Gi pilottilgang
                 </button>
               </div>
             </div>

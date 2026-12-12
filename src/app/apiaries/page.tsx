@@ -142,9 +142,11 @@ export default function ApiariesPage() {
       let isDemoView = false;
       let demoOwnerId: string | null = null;
       let demoSessionId: string | null = null;
+      let urlUserId: string | null = null;
       try {
         const params = new URLSearchParams(window.location.search);
         isDemoView = params.get('demo') === '1';
+        urlUserId = params.get('user_id');
       } catch {}
       if (isDemoView) {
         try {
@@ -206,15 +208,24 @@ export default function ApiariesPage() {
           const list = Array.from(owners.entries()).map(([id, label]) => ({ id, label }));
           setAccounts(list);
 
-          const stored = typeof window !== 'undefined' ? localStorage.getItem(ACTIVE_OWNER_KEY) : null;
-          const storedId = stored || user.id;
-          const ok = owners.has(storedId);
-          const finalId = ok ? storedId : user.id;
-          if (finalId !== storedId) {
-            try {
-              localStorage.setItem(ACTIVE_OWNER_KEY, finalId);
-            } catch {}
+          // Admin kan se alle brukeres bigårder via ?user_id= (admin-overblikk)
+          const isAdmin = profileData?.role === 'admin';
+          let finalId: string;
+          if (isAdmin && urlUserId) {
+            if (!owners.has(urlUserId)) {
+              owners.set(urlUserId, urlUserId.slice(0, 8));
+              setAccounts(Array.from(owners.entries()).map(([id, label]) => ({ id, label })));
+            }
+            finalId = urlUserId;
+          } else {
+            const stored = typeof window !== 'undefined' ? localStorage.getItem(ACTIVE_OWNER_KEY) : null;
+            const storedId = stored || user.id;
+            const ok = owners.has(storedId);
+            finalId = ok ? storedId : user.id;
           }
+          try {
+            localStorage.setItem(ACTIVE_OWNER_KEY, finalId);
+          } catch {}
           setActiveOwnerId(finalId);
         } catch {}
       }
