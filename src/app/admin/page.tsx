@@ -1,61 +1,22 @@
 'use client';
 
-import { createClient } from '@/utils/supabase/client';
 import { useState } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, Lock } from 'lucide-react';
+import { adminSignIn } from './actions';
 
 export default function AdminLoginPage() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState('');
-  const supabase = createClient();
+  const searchParams = useSearchParams();
+  const error = searchParams.get('error');
 
-  const normalizeEmail = (raw: string) => raw.trim().toLowerCase();
-
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setMessage('');
-
-    try {
-      const emailValue = normalizeEmail(email);
-      if (emailValue.endsWith('@gmail.no')) {
-        throw new Error('Obs: Gmail bruker vanligvis @gmail.com (ikke @gmail.no). Sjekk at e-posten er riktig.');
-      }
-      const { data: { user }, error: signInError } = await supabase.auth.signInWithPassword({
-        email: emailValue,
-        password,
-      });
-      
-      if (signInError) throw signInError;
-      if (!user) throw new Error('Ingen bruker funnet');
-
-      // Check role
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single();
-
-      if (profileError) {
-        throw new Error('Kunne ikke hente brukerprofil: ' + (profileError.message || JSON.stringify(profileError)));
-      }
-
-      if (profile?.role !== 'admin') {
-        await supabase.auth.signOut();
-        throw new Error(`Brukeren har ikke administrator-tilgang (Rolle: ${profile?.role || 'ingen'}).`);
-      }
-      
-      // Redirect to admin dashboard
-      window.location.href = '/dashboard/admin';
-    } catch (error: any) {
-      const msg = error.message || (typeof error === 'object' ? JSON.stringify(error) : String(error));
-      setMessage('Kunne ikke logge inn: ' + msg);
-      setLoading(false);
-    }
+  const errorMessage: Record<string, string> = {
+    'login-error': 'Kunne ikke logge inn. Sjekk e-post og passord.',
+    'invalid-login': 'Ugyldig e-post eller passord.',
+    'email-not-confirmed': 'E-posten er ikke bekreftet.',
+    'gmail-address': 'Gmail bruker vanligvis @gmail.com (ikke @gmail.no).',
+    'not-admin': 'Brukeren har ikke administrator-tilgang.',
   };
 
   return (
@@ -77,14 +38,13 @@ export default function AdminLoginPage() {
             Kun for autorisert personell
           </p>
         </div>
-        
-        <form onSubmit={handleLogin} className="space-y-5">
+
+        <form action={adminSignIn} className="space-y-5">
           <div>
             <label className="block text-sm font-medium text-gray-300 mb-1.5">E-post</label>
             <input
               type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              name="email"
               placeholder="admin@biensvokter.no"
               required
               className="w-full px-4 py-3 bg-gray-700 border border-gray-600 text-white rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none transition-all placeholder-gray-500"
@@ -96,8 +56,7 @@ export default function AdminLoginPage() {
             <div className="relative">
               <input
                 type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                name="password"
                 placeholder="••••••••"
                 required
                 className="w-full px-4 py-3 pr-12 bg-gray-700 border border-gray-600 text-white rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none transition-all placeholder-gray-500"
@@ -113,18 +72,17 @@ export default function AdminLoginPage() {
             </div>
           </div>
 
-          {message && (
+          {error && (
             <div className="p-3 bg-red-900/50 border border-red-800 rounded-lg text-red-200 text-sm">
-              {message}
+              {errorMessage[error] || 'Kunne ikke logge inn.'}
             </div>
           )}
 
           <button
             type="submit"
-            disabled={loading}
             className="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3.5 px-4 rounded-lg transition-all transform hover:scale-[1.02] disabled:opacity-50 disabled:hover:scale-100 shadow-lg shadow-red-900/20"
           >
-            {loading ? 'Verifiserer...' : 'Logg inn som Admin'}
+            Logg inn som Admin
           </button>
 
           <Link
