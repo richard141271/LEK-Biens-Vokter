@@ -21,6 +21,7 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
  const [isStandalone, setIsStandalone] = useState(false);
  const [platform, setPlatform] = useState<'ios' | 'android' | 'desktop' | 'unknown'>('unknown');
  const [browserName, setBrowserName] = useState<'samsung' | 'chrome' | 'safari' | 'other'>('other');
+ const [currentUserId, setCurrentUserId] = useState<string>('');
 
  useEffect(() => {
  let mounted = true;
@@ -45,7 +46,37 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
  if (report) report('B', 'provider-auth-finished', { hasUser: Boolean(user) }, 'src/context/PWAContext.tsx');
  if (!mounted) return;
  const userId = String(user?.id || '').trim();
- if (userId) window.localStorage.setItem('lek_current_user_id', userId);
+ if (userId) {
+ window.localStorage.setItem('lek_current_user_id', userId);
+ setCurrentUserId(userId);
+
+ // Valider lek_active_owner_id: hvis den er en annen enn brukeren sin,
+ // sjekk at brukeren faktisk har tilgang til den kontoen. Hvis ikke, reset.
+ const activeOwner = window.localStorage.getItem('lek_active_owner_id') || '';
+ if (activeOwner && activeOwner !== userId) {
+ const demoActive = Boolean(
+ window.localStorage.getItem('lek_demo_owner_id') &&
+ window.localStorage.getItem('lek_demo_session_id')
+ );
+ if (!demoActive) {
+ try {
+ const res = await fetch('/api/access/list', { method: 'GET', cache: 'no-store' });
+ const json = await res.json().catch(() => ({}));
+ const incoming = Array.isArray(json?.incoming) ? json.incoming : [];
+ const validOwners = new Set<string>([userId]);
+ for (const row of incoming) {
+ const ownerId = String(row?.owner_id || '').trim();
+ if (ownerId) validOwners.add(ownerId);
+ }
+ if (!validOwners.has(activeOwner)) {
+ window.localStorage.setItem('lek_active_owner_id', userId);
+ }
+ } catch {
+ // Ved feil: ikke gjør noe (AccountContextBanner håndterer validering)
+ }
+ }
+ }
+ }
  } catch {}
  })();
  return () => {
@@ -70,12 +101,15 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
  const isDemoActive = Boolean(demoOwnerId && demoSessionId);
  if (isDemoActive) return;
 
+ // Når vi navigerer vekk fra en managed path (apiaries/hives/scan),
+ // reset aktiv eier til den INNLOGGETE brukeren sin ID (fra state, ikke stale localStorage).
  if (prev && isManaged(prev) && !isManaged(pathname || '')) {
- const userId = window.localStorage.getItem('lek_current_user_id') || '';
- if (userId) window.localStorage.setItem('lek_active_owner_id', userId);
+ if (currentUserId) {
+ window.localStorage.setItem('lek_active_owner_id', currentUserId);
+ }
  }
  } catch {}
- }, [pathname]);
+ }, [pathname, currentUserId]);
 
  useEffect(() => {
  if (typeof window === 'undefined') return;
