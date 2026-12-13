@@ -1,6 +1,7 @@
 'use client';
 
 import { createClient } from '@/utils/supabase/client';
+import { getUserRole } from '@/lib/access';
 import { useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Eye, X } from 'lucide-react';
@@ -57,6 +58,39 @@ export default function AccountContextBanner() {
             setActiveOwnerName(null);
           }
           return;
+        }
+
+        // Valider at den lagrede eier-ID-en faktisk er en konto brukeren har tilgang til.
+        // Admin kan se alle kontoer. Vanlige brukere kan bare se egne + delte kontoer.
+        // Hvis ID-en er ugyldig/gammel, ryddes den opp og banneret vises ikke.
+        const role = await getUserRole(supabase, user.id);
+        const isAdmin = role === 'admin';
+
+        if (!isAdmin) {
+          let validOwnerIds = new Set<string>([user.id]);
+          try {
+            const res = await fetch('/api/access/list', { method: 'GET', cache: 'no-store' });
+            const json = await res.json().catch(() => ({}));
+            const incoming = Array.isArray(json?.incoming) ? json.incoming : [];
+            for (const row of incoming) {
+              const ownerId = String(row?.owner_id || '').trim();
+              if (ownerId) validOwnerIds.add(ownerId);
+            }
+          } catch {
+            // Ved feil: ikke vis banner for ukjent eier (trygg fallback)
+          }
+
+          if (!validOwnerIds.has(stored)) {
+            // Gammel/ugyldig verdi — rydd opp og ikke vis banner
+            try {
+              window.localStorage.setItem(ACTIVE_OWNER_KEY, user.id);
+            } catch {}
+            if (!cancelled) {
+              setActiveOwnerId(null);
+              setActiveOwnerName(null);
+            }
+            return;
+          }
         }
 
         if (!cancelled) setActiveOwnerId(stored);
