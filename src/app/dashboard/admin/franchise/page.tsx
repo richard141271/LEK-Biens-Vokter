@@ -243,7 +243,7 @@ export default function FranchiseAdminDashboard() {
                   <ShieldCheck className="w-5 h-5 text-yellow-600" />
                   Franchise-portal
                 </h1>
-                <p className="text-xs text-gray-500">Super Admin Oversikt</p>
+                <p className="text-xs text-gray-500">Admin Oversikt</p>
               </div>
             </div>
             <button 

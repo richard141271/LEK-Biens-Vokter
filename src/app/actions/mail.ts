@@ -88,7 +88,7 @@ async function getRequesterRole(userId: string) {
 }
 
 function isAuthorizedAdmin(email: string | undefined, role: string | null | undefined) {
-    return role === 'admin' || role === 'superadmin';
+    return role === 'admin';
 }
 
 export async function getAdminUserProfile(userId: string) {
