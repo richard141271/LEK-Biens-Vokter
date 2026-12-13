@@ -7,6 +7,7 @@ import { ArrowLeft, Archive, Truck, Trash2, X, Check, ClipboardList, Edit, QrCod
 import Link from 'next/link';
 import { Warehouse, Store, MapPin } from 'lucide-react';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
+import { resolveAccess } from '@/lib/access';
 import {
   dueLabel,
   dueKindLabel,
@@ -523,25 +524,10 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
 
     const ownerId = String(apiaryData?.user_id || '').trim();
     if (ownerId && ownerId !== user.id) {
-      // Sjekk om brukeren er admin (admin har tilgang til alle bigårder)
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .maybeSingle();
-
-      if (profile?.role !== 'admin') {
-        const { data: access } = await supabase
-          .from('account_access')
-          .select('owner_id, member_id')
-          .eq('owner_id', ownerId)
-          .eq('member_id', user.id)
-          .maybeSingle();
-
-        if (!access) {
-          router.push('/apiaries');
-          return;
-        }
+      const level = await resolveAccess(supabase, user.id, ownerId);
+      if (level === 'none') {
+        router.push('/apiaries');
+        return;
       }
     }
 

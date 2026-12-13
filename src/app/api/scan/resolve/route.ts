@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { isAdminUser, resolveAccess, getAccessibleOwnerIds } from '@/lib/access';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -40,9 +41,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Ikke logget inn' }, { status: 401 });
   }
 
-  // Sjekk om brukeren er admin (admin har tilgang til alle kuber/bigårder)
-  let isAdmin = false;
-
   let admin: Awaited<ReturnType<typeof createAdminClient>> | null = null;
   try {
     admin = await createAdminClient();
@@ -51,15 +49,7 @@ export async function POST(request: Request) {
   }
 
   const db = admin ?? supabase;
-
-  try {
-    const { data: profile } = await db
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .maybeSingle();
-    isAdmin = String(profile?.role || '').trim().toLowerCase() === 'admin';
-  } catch {}
+  const isAdmin = await isAdminUser(db, user.id);
 
   if (hiveIdsRaw) {
     const hiveIds = Array.from(
@@ -94,22 +84,7 @@ export async function POST(request: Request) {
       )
     );
 
-    let allowedOwners = new Set<string>([user.id]);
-    if (isAdmin) {
-      // Admin har tilgang til alle kuber
-      allowedOwners = new Set(list.map((h) => String(h?.user_id || '').trim()).filter(Boolean));
-    } else if (owners.length > 0) {
-      const { data: accessRows } = await db
-        .from('account_access')
-        .select('owner_id')
-        .in('owner_id', owners)
-        .eq('member_id', user.id);
-
-      const allowed = Array.isArray(accessRows)
-        ? accessRows.map((r: any) => String(r?.owner_id || '').trim()).filter(Boolean)
-        : [];
-      allowedOwners = new Set<string>([user.id, ...allowed]);
-    }
+    const allowedOwners = await getAccessibleOwnerIds(db, user.id, owners, isAdmin);
 
     const allowedHives = list.filter((h) => allowedOwners.has(String(h?.user_id || '').trim()));
     return NextResponse.json({ success: true, kind: 'hives', hives: allowedHives });
@@ -137,17 +112,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: 'Kube mangler eier' }, { status: 500 });
     }
 
-    if (ownerId !== user.id && !isAdmin) {
-      const { data: access } = await db
-        .from('account_access')
-        .select('owner_id, member_id')
-        .eq('owner_id', ownerId)
-        .eq('member_id', user.id)
-        .maybeSingle();
-
-      if (!access) {
-        return NextResponse.json({ success: false, error: 'Ingen tilgang til denne kuben' }, { status: 403 });
-      }
+    const hiveAccess = await resolveAccess(db, user.id, ownerId);
+    if (hiveAccess === 'none') {
+      return NextResponse.json({ success: false, error: 'Ingen tilgang til denne kuben' }, { status: 403 });
     }
 
     return NextResponse.json({ success: true, kind: 'hive', id: hive.id, ownerId, redirectTo: `/hives/${hive.id}` });
@@ -168,17 +135,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Bigård mangler eier' }, { status: 500 });
   }
 
-  if (ownerId !== user.id && !isAdmin) {
-    const { data: access } = await db
-      .from('account_access')
-      .select('owner_id, member_id')
-      .eq('owner_id', ownerId)
-      .eq('member_id', user.id)
-      .maybeSingle();
-
-    if (!access) {
-      return NextResponse.json({ success: false, error: 'Ingen tilgang til denne bigården' }, { status: 403 });
-    }
+  const apiaryAccess = await resolveAccess(db, user.id, ownerId);
+  if (apiaryAccess === 'none') {
+    return NextResponse.json({ success: false, error: 'Ingen tilgang til denne bigården' }, { status: 403 });
   }
 
   return NextResponse.json({ success: true, kind: 'apiary', id: apiary.id, ownerId, redirectTo: `/apiaries/${apiary.id}` });

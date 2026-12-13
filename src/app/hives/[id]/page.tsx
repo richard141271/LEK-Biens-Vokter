@@ -7,6 +7,7 @@ import { ArrowLeft, MapPin, Truck, Calendar, Activity, X, Check, Printer, Chevro
 import Link from 'next/link';
 import { Warehouse, Store } from 'lucide-react';
 import { useOffline } from '@/context/OfflineContext';
+import { resolveAccess } from '@/lib/access';
 
 export default function HiveDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const [hive, setHive] = useState<any>(null);
@@ -249,26 +250,11 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
 
       const ownerId = String(hiveData?.user_id || '').trim();
       if (ownerId && ownerId !== user.id) {
-        // Sjekk om brukeren er admin (admin har tilgang til alle kuber)
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', user.id)
-          .maybeSingle();
-
-        if (profile?.role !== 'admin') {
-          const { data: access } = await supabase
-            .from('account_access')
-            .select('owner_id, member_id')
-            .eq('owner_id', ownerId)
-            .eq('member_id', user.id)
-            .maybeSingle();
-
-          if (!access) {
-            setAccessDenied('Ingen tilgang til denne kuben');
-            setLoading(false);
-            return;
-          }
+        const level = await resolveAccess(supabase, user.id, ownerId);
+        if (level === 'none') {
+          setAccessDenied('Ingen tilgang til denne kuben');
+          setLoading(false);
+          return;
         }
       }
       setAccessDenied(null);
