@@ -1,0 +1,124 @@
+'use client';
+
+import { createClient } from '@/utils/supabase/client';
+import { useEffect, useMemo, useState } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
+import { Eye, X } from 'lucide-react';
+
+const ACTIVE_OWNER_KEY = 'lek_active_owner_id';
+
+/**
+ * Viser en tydelig banner når den innloggede brukeren ser data for en ANNEN bruker
+ * (f.eks. admin som inspiserer en birøktes bigårder, eller et medlem som ser en delt konto).
+ * Banneret viser hvem du ser data for, og har en knapp for å gå tilbake til egen konto.
+ */
+export default function AccountContextBanner() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const supabase = useMemo(() => createClient(), []);
+
+  const [activeOwnerName, setActiveOwnerName] = useState<string | null>(null);
+  const [activeOwnerId, setActiveOwnerId] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+
+  const isProtectedPath = useMemo(() => {
+    const protectedPrefixes = [
+      '/dashboard',
+      '/apiaries',
+      '/hives',
+      '/settings',
+      '/scan',
+      '/offline',
+    ];
+    return protectedPrefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+  }, [pathname]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const check = async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+          if (!cancelled) setCurrentUserId(null);
+          return;
+        }
+        if (!cancelled) setCurrentUserId(user.id);
+
+        let stored: string | null = null;
+        try {
+          stored = window.localStorage.getItem(ACTIVE_OWNER_KEY);
+        } catch {}
+
+        // Bare vis banner hvis aktiv eier er en annen enn den innloggede brukeren
+        if (!stored || stored === user.id) {
+          if (!cancelled) {
+            setActiveOwnerId(null);
+            setActiveOwnerName(null);
+          }
+          return;
+        }
+
+        if (!cancelled) setActiveOwnerId(stored);
+
+        // Hent navn på eieren
+        const { data: ownerProfile } = await supabase
+          .from('profiles')
+          .select('full_name')
+          .eq('id', stored)
+          .maybeSingle();
+
+        if (!cancelled) {
+          const name = ownerProfile?.full_name || stored.slice(0, 8);
+          setActiveOwnerName(name);
+        }
+      } catch {
+        if (!cancelled) {
+          setActiveOwnerId(null);
+          setActiveOwnerName(null);
+        }
+      }
+    };
+
+    check();
+    return () => { cancelled = true; };
+  }, [supabase, pathname]);
+
+  const handleBackToOwn = () => {
+    try {
+      if (currentUserId) {
+        window.localStorage.setItem(ACTIVE_OWNER_KEY, currentUserId);
+      } else {
+        window.localStorage.removeItem(ACTIVE_OWNER_KEY);
+      }
+    } catch {}
+    setActiveOwnerId(null);
+    setActiveOwnerName(null);
+    router.push('/dashboard');
+  };
+
+  if (!isProtectedPath) return null;
+  if (!activeOwnerId || !activeOwnerName) return null;
+
+  return (
+    <div className="print:hidden bg-amber-500 text-black text-sm font-semibold z-50 relative">
+      <div className="md:pl-64 px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <Eye className="w-4 h-4 flex-shrink-0" />
+          <span>
+            Du ser nå data for:{' '}
+            <span className="font-bold">{activeOwnerName}</span>
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={handleBackToOwn}
+          className="flex items-center gap-1 bg-black text-amber-500 px-3 py-1 rounded text-xs font-bold hover:bg-gray-800 transition-colors"
+        >
+          <X className="w-3 h-3" />
+          Tilbake til min konto
+        </button>
+      </div>
+    </div>
+  );
+}

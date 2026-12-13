@@ -25,6 +25,7 @@ import DesktopNav from "@/components/DesktopNav";
 import Header from "@/components/Header";
 import MainLayout from "@/components/MainLayout";
 import DemoModeBanner from "@/components/DemoModeBanner";
+import AccountContextBanner from "@/components/AccountContextBanner";
 import { CartProvider } from "@/context/CartContext";
 import CartSidebar from "@/components/shop/CartSidebar";
 import { PWAProvider } from "@/context/PWAContext";
@@ -108,6 +109,7 @@ export default async function RootLayout({
                 <MainLayout>
                   <Header isStagingHost={isStagingHost} />
                   <DemoModeBanner isDemoAllowed={isStagingHost || isDemoEnabled} isStagingHost={isStagingHost} />
+                  <AccountContextBanner />
                   {children}
                 </MainLayout>
 
