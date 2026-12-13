@@ -25,13 +25,9 @@ export async function getMattilsynetDashboardData() {
 
     // Verify access
     const adminVerifier = await createAdminClient();
-    const { data: adminProfile } = await adminVerifier
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single();
+    const role = await getUserRole(adminVerifier, user.id);
 
-    const isInspector = adminProfile?.role === 'mattilsynet' || adminProfile?.role === 'admin';
+    const isInspector = role === 'mattilsynet' || role === 'admin';
 
     if (!isInspector) {
       return { error: 'Ingen tilgang', debug };

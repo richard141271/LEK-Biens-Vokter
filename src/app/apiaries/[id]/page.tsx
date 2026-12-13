@@ -7,7 +7,7 @@ import { ArrowLeft, Archive, Truck, Trash2, X, Check, ClipboardList, Edit, QrCod
 import Link from 'next/link';
 import { Warehouse, Store, MapPin } from 'lucide-react';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
-import { resolveAccess } from '@/lib/access';
+import { resolveAccess, getUserRole } from '@/lib/access';
 import {
   dueLabel,
   dueKindLabel,
@@ -1652,8 +1652,8 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
               let isPrivileged = false;
               let performerName = '';
               try {
-                const { data: me } = await supabase.from('profiles').select('full_name, role').eq('id', user.id).maybeSingle();
-                const role = String((me as any)?.role || '').trim().toLowerCase();
+                const role = await getUserRole(supabase, user.id);
+                const { data: me } = await supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle();
                 isPrivileged = role === 'admin' || role === 'mattilsynet';
                 performerName = String((me as any)?.full_name || user.email || '').trim();
               } catch {}

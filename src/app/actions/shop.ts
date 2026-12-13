@@ -2,6 +2,7 @@
 
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { getUserRole } from '@/lib/access';
 import { PRODUCT_IMAGES } from '@/utils/shop-constants';
 import { revalidatePath } from 'next/cache';
 
@@ -56,13 +57,9 @@ export async function addStandardProducts() {
   }
 
   // Verify admin access using admin client to check role
-  const { data: profile } = await adminClient
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single();
+  const role = await getUserRole(adminClient, user.id);
 
-  const isAdmin = profile?.role === 'admin';
+  const isAdmin = role === 'admin';
 
   if (!isAdmin) {
     return { error: 'Du har ikke tilgang til å utføre denne handlingen.' };

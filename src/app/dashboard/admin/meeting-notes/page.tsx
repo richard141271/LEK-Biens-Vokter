@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, FileText, Trash2, Edit2, Save, X } from 'lucide-react';
+import { getUserRole } from '@/lib/access';
 
 type AdminMeetingNote = {
   id: string;
@@ -40,13 +41,9 @@ export default function AdminMeetingNotesPage() {
       return;
     }
 
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single();
+    const role = await getUserRole(supabase, user.id);
 
-    if (profile?.role !== 'admin') {
+    if (role !== 'admin') {
       router.push('/admin');
       return;
     }

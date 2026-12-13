@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { getUserRole } from '@/lib/access';
 
 export const runtime = 'nodejs';
 export const maxDuration = 300;
@@ -244,13 +245,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Referat ikke funnet' }, { status: 404 });
     }
 
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single();
+    const role = await getUserRole(supabase, user.id);
 
-    const isAdmin = profile?.role === 'admin';
+    const isAdmin = role === 'admin';
     if (note.user_id !== user.id && !isAdmin) {
       return NextResponse.json({ error: 'Ingen tilgang til dette referatet' }, { status: 403 });
     }

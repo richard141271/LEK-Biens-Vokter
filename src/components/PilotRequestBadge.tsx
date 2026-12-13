@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createClient, getUserWithSessionFallback } from '@/utils/supabase/client';
+import { getUserRole } from '@/lib/access';
 import { Bell } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
@@ -46,13 +47,9 @@ export function PilotRequestBadge({
         const user = await getUserWithSessionFallback(supabase);
         if (!user) return;
 
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', user.id)
-          .maybeSingle();
+        const role = await getUserRole(supabase, user.id);
 
-        if (profile?.role !== 'admin') {
+        if (role !== 'admin') {
           if (isMounted) setIsAdmin(false);
           return;
         }

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { getUserRole } from '@/lib/access';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,22 +18,10 @@ export async function GET() {
     }
 
     const adminVerifier = await createAdminClient();
-    const { data: adminProfile, error: profileError } = await adminVerifier
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single();
-
-    if (profileError) {
-      console.error('Feil ved henting av admin-profil:', profileError);
-      return NextResponse.json(
-        { error: 'Kunne ikke verifisere tilgang' },
-        { status: 500 }
-      );
-    }
+    const role = await getUserRole(adminVerifier, user.id);
 
     const isInspector =
-      adminProfile?.role === 'mattilsynet' || adminProfile?.role === 'admin';
+      role === 'mattilsynet' || role === 'admin';
 
     if (!isInspector) {
       return NextResponse.json(

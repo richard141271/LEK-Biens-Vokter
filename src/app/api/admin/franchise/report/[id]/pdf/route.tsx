@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { generateFranchiseReportHtml } from '@/utils/franchise-report-pdf-template';
+import { getUserRole } from '@/lib/access';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,13 +15,9 @@ async function requireAdmin() {
   if (!user) return { user: null, isAdmin: false };
 
   const adminVerifier = await createAdminClient();
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single();
+  const role = await getUserRole(adminVerifier, user.id);
 
-  const isAdmin = adminProfile?.role === 'admin';
+  const isAdmin = role === 'admin';
 
   return { user, isAdmin };
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { getUserRole } from '@/lib/access';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,13 +17,9 @@ export async function GET() {
     }
 
     const adminVerifier = await createAdminClient();
-    const { data: adminProfile } = await adminVerifier
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single();
+    const role = await getUserRole(adminVerifier, user.id);
 
-    if (adminProfile?.role !== 'admin') {
+    if (role !== 'admin') {
       return NextResponse.json({ error: 'Ingen tilgang' }, { status: 403 });
     }
 

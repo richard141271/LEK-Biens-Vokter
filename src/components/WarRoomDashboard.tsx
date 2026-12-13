@@ -36,6 +36,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { createClient } from '@/utils/supabase/client';
+import { getUserRole } from '@/lib/access';
 
 interface WarRoomDashboardProps {
  title?: string;
@@ -108,13 +109,9 @@ export default function WarRoomDashboard({
  setCurrentUserId(user.id || null);
  setCurrentUserEmail(user.email || null);
 
- const { data: profile } = await supabase
- .from('profiles')
- .select('role')
- .eq('id', user.id)
- .single();
+ const role = await getUserRole(supabase, user.id);
 
- const adminFlag = profile?.role === 'admin';
+ const adminFlag = role === 'admin';
 
  setIsAdmin(!!adminFlag);
  }

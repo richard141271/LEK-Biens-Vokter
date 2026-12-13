@@ -2,6 +2,7 @@
 
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { getUserRole } from '@/lib/access';
 import { revalidatePath } from 'next/cache';
 
 type CaseType = 'IDEA' | 'PLAN' | 'CASE';
@@ -292,12 +293,7 @@ export async function updateCaseStatus(
 
     let profileRole: string | null = null;
     if (effectiveUserId) {
-        const { data: profile } = await adminClient
-            .from('profiles')
-            .select('role')
-            .eq('id', effectiveUserId)
-            .single();
-        profileRole = profile?.role || null;
+        profileRole = await getUserRole(adminClient, effectiveUserId);
     }
 
     const isAdmin = profileRole === 'admin';

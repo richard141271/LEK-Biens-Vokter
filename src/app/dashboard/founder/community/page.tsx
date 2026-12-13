@@ -2,6 +2,7 @@ import WarRoomDashboard from '@/components/WarRoomDashboard';
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { redirect } from 'next/navigation';
+import { getUserRole } from '@/lib/access';
 
 export default async function WarRoomPage() {
     const supabase = await createClient();
@@ -21,13 +22,9 @@ export default async function WarRoomPage() {
     const isFounderMeta = authUser?.user_metadata?.is_founder;
 
     // Note: is_founder and is_course_friend columns might be missing in profiles table in some envs
-    const { data: profile } = await adminVerifier
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single();
+    const role = await getUserRole(adminVerifier, user.id);
     
-    const isAdmin = profile?.role === 'admin';
+    const isAdmin = role === 'admin';
     const isFounder = isFounderMeta; // Fallback to metadata only if column missing
     const isCourseFriend = isCourseFriendMeta; // Fallback to metadata only if column missing
 

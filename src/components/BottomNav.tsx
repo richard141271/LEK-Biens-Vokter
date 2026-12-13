@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getFounderMeeting } from '@/app/actions/founder';
 import { useSigningAttention } from '@/hooks/useSigningAttention';
 import { createClient, getUserWithSessionFallback } from '@/utils/supabase/client';
+import { getUserRole } from '@/lib/access';
 
 export default function BottomNav() {
  const pathname = usePathname();
@@ -80,12 +81,8 @@ export default function BottomNav() {
  const supabase = createClient();
  const user = await getUserWithSessionFallback(supabase);
  if (!user) return;
- const { data: profile } = await supabase
- .from('profiles')
- .select('role')
- .eq('id', user.id)
- .maybeSingle();
- if (profile?.role !== 'admin') return;
+ const role = await getUserRole(supabase, user.id);
+ if (role !== 'admin') return;
  const { count } = await supabase
  .from('admin_notifications')
  .select('*', { count: 'exact', head: true })

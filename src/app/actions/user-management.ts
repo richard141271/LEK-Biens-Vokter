@@ -2,6 +2,7 @@
 
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
+import { getUserRole } from '@/lib/access'
 import { revalidatePath } from 'next/cache'
 import { PILOT_FEATURES } from '@/lib/pilot'
 
@@ -39,20 +40,10 @@ export async function deleteUser(userId: string) {
     return { error: 'Ikke logget inn' }
   }
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
-
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminVerifier, user.id);
 
-  const isAdmin = adminProfile?.role === 'admin';
+  const isAdmin = role === 'admin';
 
   if (!isAdmin) {
     return { error: 'Ingen tilgang: Krever admin-rettigheter' }
@@ -100,13 +91,9 @@ export async function hardDeleteUser(userId: string) {
   }
 
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminVerifier, user.id);
 
-  const isAdmin = adminProfile?.role === 'admin';
+  const isAdmin = role === 'admin';
 
   if (!isAdmin) {
     return { error: 'Ingen tilgang: Krever admin-rettigheter' }
@@ -449,13 +436,9 @@ export async function removeEmail(userId: string) {
   if (!user) return { error: 'Ikke logget inn' }
 
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminVerifier, user.id);
 
-  const isAdmin = adminProfile?.role === 'admin';
+  const isAdmin = role === 'admin';
 
   if (!isAdmin) {
     return { error: 'Ingen tilgang' }
@@ -483,13 +466,9 @@ export async function toggleFounderStatus(userId: string, isFounder: boolean) {
   if (!user) return { error: 'Ikke logget inn' }
 
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminVerifier, user.id);
 
-  const isAdmin = adminProfile?.role === 'admin';
+  const isAdmin = role === 'admin';
 
   if (!isAdmin) {
     return { error: 'Ingen tilgang' }
@@ -536,13 +515,9 @@ export async function toggleCourseFriendStatus(userId: string, isCourseFriend: b
   if (!user) return { error: 'Ikke logget inn' }
 
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminVerifier, user.id);
 
-  const isAdmin = adminProfile?.role === 'admin';
+  const isAdmin = role === 'admin';
 
   if (!isAdmin) {
     return { error: 'Ingen tilgang' }
@@ -586,13 +561,9 @@ export async function togglePilotStatus(userId: string, enabled: boolean, featur
   if (!user) return { error: 'Ikke logget inn' }
 
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminVerifier, user.id);
 
-  if (adminProfile?.role !== 'admin') {
+  if (role !== 'admin') {
     return { error: 'Ingen tilgang' }
   }
 
@@ -667,13 +638,9 @@ export async function setAllFounders(isFounder: boolean) {
   if (!user) return { error: 'Ikke logget inn' }
 
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminVerifier, user.id);
 
-  if (adminProfile?.role !== 'admin') return { error: 'Ingen tilgang' }
+  if (role !== 'admin') return { error: 'Ingen tilgang' }
 
   const adminClient = await createAdminClient()
   const { error } = await adminClient
@@ -696,13 +663,9 @@ export async function setAllCourseFriends(isCourseFriend: boolean) {
   if (!user) return { error: 'Ikke logget inn' }
 
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminVerifier, user.id);
 
-  if (adminProfile?.role !== 'admin') return { error: 'Ingen tilgang' }
+  if (role !== 'admin') return { error: 'Ingen tilgang' }
 
   const adminClient = await createAdminClient()
 
@@ -747,13 +710,9 @@ export async function setAllPilots(enabled: boolean) {
   if (!user) return { error: 'Ikke logget inn' }
 
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminVerifier, user.id);
 
-  if (adminProfile?.role !== 'admin') return { error: 'Ingen tilgang' }
+  if (role !== 'admin') return { error: 'Ingen tilgang' }
 
   const adminClient = await createAdminClient()
 
@@ -805,13 +764,9 @@ export async function getPilotRequests() {
   if (!user) return { error: 'Ikke logget inn' }
 
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminVerifier, user.id);
 
-  if (adminProfile?.role !== 'admin') {
+  if (role !== 'admin') {
     return { error: 'Ingen tilgang' }
   }
 
@@ -844,13 +799,9 @@ export async function reactivateUser(userId: string) {
   if (!user) return { error: 'Ikke logget inn' }
 
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminVerifier, user.id);
 
-  const isAdmin = adminProfile?.role === 'admin';
+  const isAdmin = role === 'admin';
 
   if (!isAdmin) {
     return { error: 'Ingen tilgang' }
@@ -893,13 +844,9 @@ export async function updateUserPassword(userId: string, newPassword: string) {
   if (!user) return { error: 'Ikke logget inn' }
 
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminVerifier, user.id);
 
-  const isAdmin = adminProfile?.role === 'admin';
+  const isAdmin = role === 'admin';
 
   if (!isAdmin) {
     return { error: 'Ingen tilgang' }
@@ -927,13 +874,9 @@ export async function getUsers() {
   if (!user) return { error: 'Ikke logget inn' }
 
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminVerifier, user.id);
 
-  const isAdmin = adminProfile?.role === 'admin';
+  const isAdmin = role === 'admin';
 
   if (!isAdmin) {
     return { error: 'Ingen tilgang' }
@@ -981,13 +924,9 @@ export async function updateUserRole(userId: string, role: string) {
   if (!user) return { error: 'Ikke logget inn' }
 
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const userRole = await getUserRole(adminVerifier, user.id);
 
-  const isAdmin = adminProfile?.role === 'admin';
+  const isAdmin = userRole === 'admin';
 
   if (!isAdmin) {
     return { error: 'Ingen tilgang' }
@@ -1011,13 +950,9 @@ export async function assignEmail(userId: string, alias: string, enableAccess: b
   if (!user) return { error: 'Ikke logget inn' }
 
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminVerifier, user.id);
 
-  const isAdmin = adminProfile?.role === 'admin';
+  const isAdmin = role === 'admin';
 
   if (!isAdmin) {
     return { error: 'Ingen tilgang' }
@@ -1056,13 +991,9 @@ export async function toggleEmailAccess(userId: string, hasAccess: boolean) {
   if (!user) return { error: 'Ikke logget inn' }
 
   const adminVerifier = await createAdminClient()
-  const { data: adminProfile } = await adminVerifier
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminVerifier, user.id);
 
-  const isAdmin = adminProfile?.role === 'admin';
+  const isAdmin = role === 'admin';
 
   if (!isAdmin) {
     return { error: 'Ingen tilgang' }

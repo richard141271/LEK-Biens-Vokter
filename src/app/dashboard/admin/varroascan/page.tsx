@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/utils/supabase/client';
 import { buildVarroaScanUrl, getVarroaScanBaseUrl } from '@/utils/varroascan';
+import { getUserRole } from '@/lib/access';
 import { Archive, ArrowRight, Bug, FolderOpen } from 'lucide-react';
 
 type AdminProfile = {
@@ -35,21 +36,23 @@ export default function VarroaScanAdminPage() {
           return;
         }
 
-        const { data: profileData } = await supabase
-          .from('profiles')
-          .select('full_name, role')
-          .eq('id', user.id)
-          .single();
+        const role = await getUserRole(supabase, user.id);
 
-        if (profileData?.role !== 'admin') {
+        if (role !== 'admin') {
           await supabase.auth.signOut();
           router.push('/admin');
           return;
         }
 
+        const { data: profileData } = await supabase
+          .from('profiles')
+          .select('full_name')
+          .eq('id', user.id)
+          .single();
+
         if (!active) return;
 
-        setProfile(profileData);
+        setProfile({ ...profileData, role });
 
         if (typeof window !== 'undefined') {
           const host = window.location.host || window.location.hostname || '';

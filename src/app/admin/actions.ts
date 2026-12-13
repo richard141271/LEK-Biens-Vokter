@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/utils/supabase/server'
 import { createAdminClient } from '@/utils/supabase/admin'
+import { getUserRole } from '@/lib/access'
 
 function normalizeEmail(value: FormDataEntryValue | null) {
   return String(value || '').trim().toLowerCase()
@@ -52,13 +53,9 @@ export async function adminSignIn(formData: FormData) {
   }
 
   const adminClient = await createAdminClient()
-  const { data: profile } = await adminClient
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single()
+  const role = await getUserRole(adminClient, user.id)
 
-  if (profile?.role !== 'admin') {
+  if (role !== 'admin') {
     // Ikke admin - logg ut og returner feil
     await supabase.auth.signOut()
     redirect(loginPath('not-admin'))

@@ -7,7 +7,7 @@ import { ArrowLeft, MapPin, Truck, Calendar, Activity, X, Check, Printer, Chevro
 import Link from 'next/link';
 import { Warehouse, Store } from 'lucide-react';
 import { useOffline } from '@/context/OfflineContext';
-import { resolveAccess } from '@/lib/access';
+import { resolveAccess, getUserRole } from '@/lib/access';
 
 export default function HiveDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const [hive, setHive] = useState<any>(null);
@@ -368,8 +368,8 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
           alert('Tilgang/Familie/Avløser må ta minst ett bilde per inspeksjon.');
           return;
         }
-        const { data: me } = await supabase.from('profiles').select('full_name, role').eq('id', user.id).maybeSingle();
-        const role = String((me as any)?.role || '').trim().toLowerCase();
+        const role = await getUserRole(supabase, user.id);
+        const { data: me } = await supabase.from('profiles').select('full_name').eq('id', user.id).maybeSingle();
         const isPrivileged = role === 'admin' || role === 'mattilsynet';
         if (!isPrivileged) {
           const performerName = String((me as any)?.full_name || user.email || '').trim();

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Eye, EyeOff, ShieldCheck, Search, Map } from "lucide-react";
 import { useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
+import { getUserRole } from '@/lib/access';
 
 export default function MattilsynetPage() {
   const [email, setEmail] = useState('');
@@ -34,13 +35,9 @@ export default function MattilsynetPage() {
       if (signInError) throw signInError;
       if (!user) throw new Error('Ingen bruker funnet');
 
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single();
+      const role = await getUserRole(supabase, user.id);
 
-      if (profile?.role !== 'mattilsynet' && profile?.role !== 'admin') {
+      if (role !== 'mattilsynet' && role !== 'admin') {
         await supabase.auth.signOut();
         throw new Error('Denne brukeren har ikke tilgang til Mattilsynet-portalen.');
       }

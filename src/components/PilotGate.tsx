@@ -3,6 +3,7 @@
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 import { createClient, getUserWithSessionFallback } from '@/utils/supabase/client';
 import { isPilotFeatureEnabled, type PilotFeatureKey } from '@/lib/pilot';
+import { getUserRole } from '@/lib/access';
 import { Lock, Sparkles } from 'lucide-react';
 
 type PilotGateProps = {
@@ -35,16 +36,17 @@ export function PilotGate({ feature, children, fallback, allowRoles }: PilotGate
  return;
  }
 
+ const role = await getUserRole(supabase, user.id);
  const { data } = await supabase
  .from('profiles')
- .select('is_pilot_user, feature_overrides, role')
+ .select('is_pilot_user, feature_overrides')
  .eq('id', user.id)
  .maybeSingle();
 
  if (isMounted) {
- const profile: any = data || {};
+ const profile: any = { ...(data || {}), role };
  // Sjekk om brukeren har en tillatt rolle
- const roleOk = allowRoles?.includes(profile.role) || false;
+ const roleOk = allowRoles?.includes(role ?? '') || false;
  // Sjekk om brukeren har pilot-tilgang
  const pilotOk = isPilotFeatureEnabled(profile, feature);
  setHasAccess(roleOk || pilotOk);

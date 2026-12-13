@@ -2,6 +2,7 @@
 
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { getUserRole } from '@/lib/access';
 import { revalidatePath } from 'next/cache';
 import { getMailService } from '@/services/mail';
 import { enrichProfilesWithAuth } from '@/app/actions/user-management';
@@ -298,14 +299,10 @@ export async function repairFounderProfiles() {
     const adminClient = await createAdminClient();
 
     // Verify admin role using admin client (safer against RLS)
-    const { data: profile } = await adminClient
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single();
+    const role = await getUserRole(adminClient, user.id);
 
-    if (profile?.role !== 'admin') {
-        return { error: `Unauthorized: Role is '${profile?.role}'` };
+    if (role !== 'admin') {
+        return { error: `Unauthorized: Role is '${role}'` };
     }
 
     let fixedCount = 0;
@@ -373,13 +370,9 @@ export async function updateFounderFollowup(
     const adminClient = await createAdminClient();
     
     // Verify admin role
-    const { data: profile } = await adminClient
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single();
+    const role = await getUserRole(adminClient, user.id);
 
-    if (profile?.role !== 'admin') {
+    if (role !== 'admin') {
         return { success: false, error: 'Unauthorized' };
     }
     
@@ -466,13 +459,9 @@ export async function getFounderFollowupStats() {
     const adminClient = await createAdminClient();
     
     // Verify admin role
-    const { data: profile } = await adminClient
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single();
+    const role = await getUserRole(adminClient, user.id);
 
-    if (profile?.role !== 'admin') {
+    if (role !== 'admin') {
         return { actionNeeded: 0, upcomingMeetings: 0 };
     }
     
@@ -524,13 +513,9 @@ export async function getAllFoundersData() {
   const adminClient = await createAdminClient();
 
   // Verify admin role
-  const { data: profile } = await adminClient
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single();
+  const role = await getUserRole(adminClient, user.id);
 
-    if (profile?.role !== 'admin') {
+    if (role !== 'admin') {
       return { error: `Unauthorized` };
   }
 

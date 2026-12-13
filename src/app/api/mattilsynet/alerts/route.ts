@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { getUserRole } from '@/lib/access';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,13 +18,9 @@ export async function GET() {
     }
 
     const adminVerifier = await createAdminClient();
-    const { data: adminProfile } = await adminVerifier
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single();
+    const role = await getUserRole(adminVerifier, user.id);
 
-    const isInspector = adminProfile?.role === 'mattilsynet' || adminProfile?.role === 'admin';
+    const isInspector = role === 'mattilsynet' || role === 'admin';
 
     if (!isInspector) {
       return NextResponse.json(

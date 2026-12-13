@@ -12,6 +12,7 @@ import {
   RefreshCw
 } from 'lucide-react';
 import Link from 'next/link';
+import { getUserRole } from '@/lib/access';
 
 export default function DebugUserCheckPage() {
   const [loading, setLoading] = useState(true);
@@ -31,13 +32,9 @@ export default function DebugUserCheckPage() {
       return;
     }
 
-    const { data: profile } = await supabase
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .single();
+    const role = await getUserRole(supabase, user.id);
     
-    if (profile?.role !== 'admin') {
+    if (role !== 'admin') {
       router.push('/dashboard');
       return;
     }

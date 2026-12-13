@@ -5,6 +5,7 @@ import { createClient } from '@/utils/supabase/client';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, Ban, FileText, RefreshCw, Search } from 'lucide-react';
+import { getUserRole } from '@/lib/access';
 
 type AgreementRow = {
   id: string;
@@ -41,13 +42,9 @@ export default function AdminGrunneierAgreementsPage() {
         return;
       }
 
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single();
+      const role = await getUserRole(supabase, user.id);
 
-      if (profileData?.role !== 'admin') {
+      if (role !== 'admin') {
         await supabase.auth.signOut();
         router.push('/admin');
         return;

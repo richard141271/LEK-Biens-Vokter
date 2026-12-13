@@ -2,6 +2,7 @@
 
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { getUserRole } from '@/lib/access';
 import { revalidatePath } from 'next/cache';
 
 export async function resolveWarRoomPost(postId: string) {
@@ -12,13 +13,9 @@ export async function resolveWarRoomPost(postId: string) {
     const adminClient = await createAdminClient();
     
     // Check admin role
-    const { data: profile } = await adminClient
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single();
+    const role = await getUserRole(adminClient, user.id);
 
-    const isAdmin = profile?.role === 'admin';
+    const isAdmin = role === 'admin';
 
     // Also allow author to resolve their own post?
     // "huke av for 'avklart/løst' så 'slukkes' det røde varselet" -> user context implies admin doing it,

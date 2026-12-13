@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { createClient } from '@/utils/supabase/server';
+import { getUserRole } from '@/lib/access';
 
 export const dynamic = 'force-dynamic';
 
@@ -186,13 +187,8 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Fant ikke avtale' }, { status: 404 });
       }
 
-      const { data: profile } = await admin
-        .from('profiles')
-        .select('role')
-        .eq('id', accountUserId)
-        .maybeSingle();
-
-      const isAdmin = String((profile as any)?.role || '') === 'admin';
+      const role = await getUserRole(admin, accountUserId);
+      const isAdmin = role === 'admin';
       const createdBy = String((agreement as any)?.created_by || '').trim();
       if (!isAdmin && createdBy !== accountUserId) {
         return NextResponse.json({ error: 'Ingen tilgang' }, { status: 403 });
@@ -251,13 +247,8 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Fant ikke avtale' }, { status: 404 });
       }
 
-      const { data: profile } = await admin
-        .from('profiles')
-        .select('role')
-        .eq('id', accountUserId)
-        .maybeSingle();
-
-      const isAdmin = String((profile as any)?.role || '') === 'admin';
+      const role = await getUserRole(admin, accountUserId);
+      const isAdmin = role === 'admin';
       const createdBy = String((agreement as any)?.created_by || '').trim();
       if (!isAdmin && createdBy !== accountUserId) {
         return NextResponse.json({ error: 'Ingen tilgang' }, { status: 403 });

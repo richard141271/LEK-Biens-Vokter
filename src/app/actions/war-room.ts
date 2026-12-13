@@ -14,13 +14,15 @@ async function checkWarRoomAccess(userId: string) {
     if (!authUser) return false;
 
     // Check profile roles
+    const role = await getUserRole(adminVerifier, userId);
+    if (role === 'admin') return true;
+
     const { data: profile } = await adminVerifier
         .from('profiles')
-        .select('role, is_founder, is_course_friend')
+        .select('is_founder, is_course_friend')
         .eq('id', userId)
         .single();
-    
-    if (profile?.role === 'admin') return true;
+
     if (profile?.is_founder) return true;
     if (profile?.is_course_friend) return true;
 
@@ -68,13 +70,9 @@ export async function getWarRoomFeed() {
     const adminClient = await createAdminClient();
 
     // Check admin role properly for UI flags
-    const { data: profile } = await adminClient
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single();
+    const role = await getUserRole(adminClient, user.id);
 
-    const isAdmin = profile?.role === 'admin';
+    const isAdmin = role === 'admin';
 
     // Fetch posts with user details
     // Filter deleted posts unless admin? Or maybe allow admin to see them but marked?
@@ -160,13 +158,9 @@ export async function deleteWarRoomPost(postId: string) {
     
     // Check admin role (Only admin can delete others' posts, but users can delete their own?)
     // Assuming delete is admin only based on original code
-    const { data: profile } = await adminClient
-        .from('profiles')
-        .select('role')
-        .eq('id', user.id)
-        .single();
+    const role = await getUserRole(adminClient, user.id);
 
-    if (profile?.role !== 'admin') {
+    if (role !== 'admin') {
         // Allow deleting own post?
         const { data: post } = await adminClient.from('warroom_posts').select('user_id').eq('id', postId).single();
         if (post?.user_id !== user.id) {
@@ -396,11 +390,12 @@ export async function getDailyFocus() {
         if (authUser) {
             const { data: profile } = await adminClient
                 .from('profiles')
-                .select('full_name, role')
+                .select('full_name')
                 .eq('id', focusRow.created_by)
                 .single();
 
-            if (profile?.role === 'admin') {
+            const authorRole = await getUserRole(adminClient, focusRow.created_by);
+            if (authorRole === 'admin') {
                 authorName = 'Admin';
             } else {
                 authorName =

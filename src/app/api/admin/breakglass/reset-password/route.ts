@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { getUserRole } from '@/lib/access';
 import crypto from 'crypto';
 
 export const runtime = 'nodejs';
@@ -76,16 +77,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Fant ikke bruker' }, { status: 404 });
     }
 
-    const { data: profile, error: profileError } = await admin
-      .from('profiles')
-      .select('id, role')
-      .eq('id', String(user.id))
-      .maybeSingle();
-
-    if (profileError) {
-      return NextResponse.json({ error: profileError.message || 'Kunne ikke verifisere rolle' }, { status: 500 });
-    }
-    if (String(profile?.role || '') !== 'admin') {
+    const role = await getUserRole(admin, String(user.id));
+    if (role !== 'admin') {
       return NextResponse.json({ error: 'Brukeren er ikke admin' }, { status: 403 });
     }
 
