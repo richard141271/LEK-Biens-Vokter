@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
+import { getUserRole } from '@/lib/access';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 type PosterDef = {
@@ -178,8 +179,8 @@ export default function AdminTemadagPage() {
         return;
       }
 
-      const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-      const isAdmin = profile?.role === 'admin';
+      const role = await getUserRole(supabase, user.id);
+      const isAdmin = role === 'admin';
       setIsInstructor(isAdmin);
 
       let hasDemoSession = false;

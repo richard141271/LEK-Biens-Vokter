@@ -8,6 +8,25 @@ type DbClient = {
 };
 
 /**
+ * Hent brukerens rolle fra profiles. Returnerer null hvis ikke funnet.
+ * Én sannhet for rolle-henting i stedet for spredte profiles.select('role')-kall.
+ */
+export async function getUserRole(supabase: DbClient, userId: string): Promise<string | null> {
+  if (!userId) return null;
+  try {
+    const { data } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', userId)
+      .maybeSingle();
+    const role = String(data?.role || '').trim();
+    return role || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Sjekk om brukeren er admin via profiles.role.
  */
 export async function isAdminUser(supabase: DbClient, userId: string): Promise<boolean> {

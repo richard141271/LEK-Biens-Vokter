@@ -4,6 +4,7 @@ import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { revalidatePath } from 'next/cache';
 import { enrichProfilesWithAuth } from '@/app/actions/user-management';
+import { getUserRole } from '@/lib/access';
 
 async function checkWarRoomAccess(userId: string) {
     const adminVerifier = await createAdminClient();
@@ -197,9 +198,9 @@ export async function editWarRoomPost(postId: string, content: string) {
     
     // Check ownership or admin
     const { data: post } = await adminClient.from('warroom_posts').select('user_id').eq('id', postId).single();
-    const { data: profile } = await adminClient.from('profiles').select('role').eq('id', user.id).single();
-    
-    const isAdmin = profile?.role === 'admin';
+    const role = await getUserRole(adminClient, user.id);
+
+    const isAdmin = role === 'admin';
     
     if (!isAdmin && post?.user_id !== user.id) {
         return { error: 'Unauthorized' };

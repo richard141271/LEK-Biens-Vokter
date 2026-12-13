@@ -3,6 +3,7 @@ import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { redirect } from 'next/navigation';
 import { signOut } from '@/app/aksjer/actions';
+import { getUserRole } from '@/lib/access';
 
 function isMissingDbObjectError(message: string | null | undefined) {
   const m = (message || '').toLowerCase();
@@ -16,8 +17,8 @@ export default async function StockDashboard() {
   if (!user) redirect('/aksjer/signin');
 
   const admin = await createAdminClient();
-  const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
-  const isAdmin = profile?.role === 'admin';
+  const role = await getUserRole(admin, user.id);
+  const isAdmin = role === 'admin';
 
   await admin.rpc('stock_ensure_shareholder_for_user', { target_user_id: user.id });
 

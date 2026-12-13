@@ -5,6 +5,7 @@ import { createAdminClient } from '@/utils/supabase/admin';
 import { revalidatePath } from 'next/cache';
 import { getMailService } from '@/services/mail';
 import { MailAttachment } from '@/services/mail/types';
+import { getUserRole } from '@/lib/access';
 
 export async function getMyMessages(folder: string = 'inbox') {
   const supabase = await createClient();
@@ -83,11 +84,10 @@ export async function deleteMessage(messageId: string) {
 // Helper to check admin role securely bypassing RLS
 async function getRequesterRole(userId: string) {
     const adminClient = await createAdminClient();
-    const { data } = await adminClient.from('profiles').select('role').eq('id', userId).single();
-    return data?.role;
+    return getUserRole(adminClient, userId);
 }
 
-function isAuthorizedAdmin(email: string | undefined, role: string | undefined) {
+function isAuthorizedAdmin(email: string | undefined, role: string | null | undefined) {
     return role === 'admin' || role === 'superadmin';
 }
 

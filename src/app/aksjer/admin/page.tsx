@@ -4,6 +4,7 @@ import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { adminApproveOrder, adminRebuildShareLots, adminRejectOrder, adminSetOffering, adminUpdateCompanyInfo } from '@/app/aksjer/actions';
 import DangerInitResetForm from '@/app/aksjer/admin/DangerInitResetForm';
+import { getUserRole } from '@/lib/access';
 
 function isMissingDbObjectError(message: string | null | undefined) {
   const m = (message || '').toLowerCase();
@@ -38,8 +39,8 @@ export default async function StockAdminPage({
   if (!user) redirect('/aksjer/signin');
 
   const admin = await createAdminClient();
-  const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
-  if (profile?.role !== 'admin') redirect('/aksjer/dashboard');
+  const role = await getUserRole(admin, user.id);
+  if (role !== 'admin') redirect('/aksjer/dashboard');
 
   const settingsRes = await admin.from('stock_settings').select('fee_rate, holding_shareholder_id, total_shares').eq('id', 1).maybeSingle();
   const settings = settingsRes.data;

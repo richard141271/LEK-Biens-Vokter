@@ -4,6 +4,7 @@ import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { getMailService } from '@/services/mail';
 import { enrichProfilesWithAuth } from '@/app/actions/user-management';
+import { getUserRole } from '@/lib/access';
 
 export async function getMattilsynetDashboardData() {
   const debug: any = {
@@ -280,8 +281,8 @@ export async function claimAlert(alertId: string) {
   if (!user) throw new Error('Ikke logget inn');
   
   // Check if admin
-  const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-  if (profile?.role !== 'admin') throw new Error('Kun administratorer kan overta varsler');
+  const role = await getUserRole(supabase, user.id);
+  if (role !== 'admin') throw new Error('Kun administratorer kan overta varsler');
 
   const adminClient = await createAdminClient();
   

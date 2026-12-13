@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/utils/supabase/admin';
 import { createClient } from '@/utils/supabase/server';
 import { redirect } from 'next/navigation';
+import { getUserRole } from '@/lib/access';
 
 export const dynamic = 'force-dynamic';
 
@@ -9,8 +10,8 @@ async function requireAdmin() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect('/sign-in');
   const admin = await createAdminClient();
-  const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).single();
-  if (profile?.role !== 'admin') redirect('/');
+  const role = await getUserRole(admin, user.id);
+  if (role !== 'admin') redirect('/');
   return user;
 }
 

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { hardDeleteUser } from '@/app/actions/user-management';
+import { getUserRole } from '@/lib/access';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -44,11 +45,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Ikke logget inn' }, { status: 401 });
   }
 
-  const { data: profile, error: profileError } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-  if (profileError) {
-    return NextResponse.json({ success: false, error: profileError.message || 'Kunne ikke verifisere tilgang' }, { status: 500 });
-  }
-  if (profile?.role !== 'admin') {
+  const role = await getUserRole(supabase, user.id);
+  if (role !== 'admin') {
     return NextResponse.json({ success: false, error: 'Ingen tilgang' }, { status: 403 });
   }
 

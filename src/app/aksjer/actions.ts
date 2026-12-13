@@ -6,6 +6,7 @@ import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import crypto from 'node:crypto';
+import { getUserRole } from '@/lib/access';
 
 function timingSafeEqualStrings(a: string, b: string): boolean {
   const ab = Buffer.from(a);
@@ -31,8 +32,8 @@ async function requireUser() {
 async function requireStockAdmin() {
   const user = await requireUser();
   const admin = await createAdminClient();
-  const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).single();
-  if (profile?.role !== 'admin') redirect('/aksjer/dashboard');
+  const role = await getUserRole(admin, user.id);
+  if (role !== 'admin') redirect('/aksjer/dashboard');
   return user;
 }
 

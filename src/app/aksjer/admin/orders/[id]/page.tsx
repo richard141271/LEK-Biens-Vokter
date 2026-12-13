@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { getUserRole } from '@/lib/access';
 
 export default async function StockAdminOrderPage({ params }: { params: Promise<{ id: string }> }) {
   const supabase = await createClient();
@@ -11,8 +12,8 @@ export default async function StockAdminOrderPage({ params }: { params: Promise<
   if (!user) redirect('/aksjer/signin');
 
   const admin = await createAdminClient();
-  const { data: profile } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
-  if (profile?.role !== 'admin') redirect('/aksjer/dashboard');
+  const role = await getUserRole(admin, user.id);
+  if (role !== 'admin') redirect('/aksjer/dashboard');
 
   const orderId = (await params).id;
   const { data: order, error } = await admin

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
+import { getUserRole } from '@/lib/access';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { 
@@ -76,8 +77,8 @@ export default function FranchiseAdminDashboard() {
   const checkUser = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
-        const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
-        setCurrentUser({ ...user, role: profile?.role });
+        const role = await getUserRole(supabase, user.id);
+        setCurrentUser({ ...user, role });
     }
   };
 
