@@ -290,11 +290,12 @@ function Workplane({
   );
 
   const imgRef = useRef<HTMLImageElement | null>(null);
+  const [imgReady, setImgReady] = useState(false);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     const img = imgRef.current;
-    if (!canvas || !img) return;
+    if (!canvas || !img || !img.complete || img.naturalWidth === 0) return;
     canvas.width = img.naturalWidth;
     canvas.height = img.naturalHeight;
     const ctx = canvas.getContext('2d');
@@ -319,15 +320,41 @@ function Workplane({
     }
   }, [manual, showAi, submission.ai_annotations]);
 
+  // Hold en ref til siste draw slik at bildelastningseffekten ikke trenger
+  // å avhenge av draw (som endrer identitet hver gang manual/showAi endres).
+  const drawRef = useRef(draw);
+  useEffect(() => { drawRef.current = draw; }, [draw]);
+
+  // Last bildet NÅR submission.image_url endres (IKKE når draw endres).
   useEffect(() => {
+    let cancelled = false;
+    setImgReady(false);
     const img = new Image();
-    // Ingen crossOrigin — vi eksporterer aldri canvas (toDataURL/getImageData),
-    // så CORS er unødvendig. crossOrigin='anonymous' førte til at bilder cachet
-    // av service worker uten CORS-headere ikke ble lastet, og canvas ble svart.
-    img.onload = () => { imgRef.current = img; draw(); };
-    img.onerror = () => console.warn('VarroaScan: kunne ikke laste bilde', submission.image_url);
+    // Ingen crossOrigin — vi eksporterer aldri canvas.
+    img.onload = () => {
+      if (cancelled) return;
+      imgRef.current = img;
+      setImgReady(true);
+      drawRef.current();
+    };
+    img.onerror = () => {
+      if (cancelled) return;
+      console.warn('VarroaScan: kunne ikke laste bilde', submission.image_url);
+    };
     img.src = submission.image_url;
-  }, [submission.image_url, draw]);
+    // Håndter tilfellet der bildet allerede er cachet (onload kan ha fyrt før
+    // vi registrerte handleren).
+    if (img.complete && img.naturalWidth > 0) {
+      imgRef.current = img;
+      setImgReady(true);
+    }
+    return () => { cancelled = true; };
+  }, [submission.image_url]);
+
+  // Tegn på nytt når bildet, merkinger eller visningsinnstillinger endres.
+  useEffect(() => {
+    if (imgReady) draw();
+  }, [imgReady, draw]);
 
   const pushHistory = () => {
     setHistory((h) => [...h, manual.map((b) => ({ ...b }))]);
@@ -392,9 +419,6 @@ function Workplane({
     }
     setDrawing(null);
   };
-
-  // Rediger når endret
-  useEffect(() => { draw(); }, [draw]);
 
   const save = async (updates: Partial<Submission>) => {
     setSaving(true);
