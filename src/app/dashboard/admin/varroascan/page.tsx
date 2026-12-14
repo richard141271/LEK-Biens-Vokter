@@ -538,7 +538,7 @@ function Workplane({
           </div>
 
           {/* Canvas */}
-          <div ref={containerRef} className="flex-1 flex items-center justify-center overflow-auto bg-black/50 rounded-lg p-2">
+          <div ref={containerRef} className="flex-1 flex items-center justify-center overflow-auto bg-black/50 rounded-lg p-2 relative">
             <canvas
               ref={canvasRef}
               onClick={handleCanvasClick}
@@ -551,6 +551,14 @@ function Workplane({
                 cursor: tool === 'pan' ? 'grab' : tool === 'draw' ? 'crosshair' : 'pointer',
               }}
             />
+            {/* Fallback: hvis canvas ikke laster bildet, vis en vanlig <img> bak */}
+            {!imgReady && (
+              <img
+                src={submission.image_url}
+                alt="Laster..."
+                className="absolute inset-0 m-auto max-w-full max-h-full object-contain opacity-50"
+              />
+            )}
           </div>
 
           {/* Digital kontroll result */}

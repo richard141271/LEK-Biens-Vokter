@@ -27,6 +27,7 @@ export default function VarroaScanPage() {
   const [result, setResult] = useState<ScanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [canvasReady, setCanvasReady] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -55,9 +56,11 @@ export default function VarroaScanPage() {
         ctx.lineWidth = Math.max(2, img.naturalWidth / 600);
         ctx.strokeRect(b.x, b.y, b.width, b.height);
       }
+      setCanvasReady(true);
     };
     img.onerror = () => {
       console.warn('Kunne ikke tegne bilde på canvas');
+      setCanvasReady(false);
     };
     img.src = preview;
   };
@@ -65,6 +68,7 @@ export default function VarroaScanPage() {
   // Tegn bokser på canvas når resultat er klart (unngår stale closure).
   useEffect(() => {
     if (result && preview) {
+      setCanvasReady(false);
       drawBoxes();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -193,7 +197,11 @@ export default function VarroaScanPage() {
             <div className="text-xs font-bold text-gray-500 uppercase mb-2">Bilde</div>
             <div className="aspect-video bg-gray-50 border border-dashed border-gray-300 rounded-lg flex items-center justify-center overflow-hidden">
               {result ? (
-                <canvas ref={canvasRef} className="max-w-full max-h-full object-contain" />
+                canvasReady ? (
+                  <canvas ref={canvasRef} className="max-w-full max-h-full object-contain" />
+                ) : (
+                  <img src={preview ?? ''} alt="Varroa resultat" className="w-full h-full object-contain" />
+                )
               ) : preview ? (
                 <img src={preview} alt="Varroa preview" className="w-full h-full object-contain" />
               ) : (
