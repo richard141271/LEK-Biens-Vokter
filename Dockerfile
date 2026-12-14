@@ -55,6 +55,9 @@ COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
 COPY --from=builder /app/next.config.js ./next.config.js
 
+# App-brukeren må skrive til .next/cache (bildeoptimalisering osv.)
+RUN chown -R app:app /app/.next
+
 USER app
 EXPOSE 3000
 

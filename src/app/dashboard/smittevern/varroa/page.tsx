@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Camera, UploadCloud, AlertTriangle, CheckCircle, Bug, Loader2 } from 'lucide-react';
 import { normalizeImage } from '@/utils/image';
@@ -56,8 +56,19 @@ export default function VarroaScanPage() {
         ctx.strokeRect(b.x, b.y, b.width, b.height);
       }
     };
+    img.onerror = () => {
+      console.warn('Kunne ikke tegne bilde på canvas');
+    };
     img.src = preview;
   };
+
+  // Tegn bokser på canvas når resultat er klart (unngår stale closure).
+  useEffect(() => {
+    if (result && preview) {
+      drawBoxes();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [result]);
 
   const run = async () => {
     if (!image) {
@@ -104,8 +115,6 @@ export default function VarroaScanPage() {
       const data: ScanResult = await res.json();
       setResult(data);
       setSaved(true);
-      // Tegn bokser etter at state er oppdatert.
-      setTimeout(drawBoxes, 50);
     } catch (e: any) {
       setError(e?.message || 'Ukjent feil under analyse.');
     } finally {
