@@ -77,19 +77,21 @@ export default async function RootLayout({
                 (function () {
                   try {
                     if (!('serviceWorker' in navigator)) return;
-                    let refreshing = false;
-                    // Når en ny service worker tar over, last siden på nytt
-                    // slik at gammel JS (med utdaterte server-action-hasher)
-                    // blir byttet ut med ny.
+                    // Last kun reload én gang når en ny SW tar over.
+                    // sessionStorage sørger for at vi ikke havner i en reload-loop.
+                    var swReloaded = sessionStorage.getItem('sw_reloaded');
+                    var refreshing = false;
                     navigator.serviceWorker.addEventListener('controllerchange', function () {
-                      if (refreshing) return;
+                      if (refreshing || swReloaded) return;
                       refreshing = true;
+                      sessionStorage.setItem('sw_reloaded', '1');
                       window.location.reload();
                     });
                     navigator.serviceWorker.register('/sw.js?v=${process.env.NEXT_PUBLIC_BUILD_REVISION || Date.now()}', { scope: '/' }).then(function (reg) {
-                      try { reg.update(); } catch (e) {}
-                      // Hvis en ny SW venter på å aktiveres, si ifra slik at
-                      // skipWaiting kan trigges og siden laster på nytt.
+                      // IKKE kall reg.update() her — nettleseren sjekker
+                      // automatisk for nye SW ved navigasjon, og manuell update()
+                      // kan føre til reload-looper når det kombineres med
+                      // controllerchange-reload.
                       if (reg.waiting) {
                         reg.waiting.postMessage({ type: 'SKIP_WAITING' });
                       }
