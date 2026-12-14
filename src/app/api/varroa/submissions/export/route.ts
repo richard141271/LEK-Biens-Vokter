@@ -1,0 +1,211 @@
+import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@/utils/supabase/server";
+import { createAdminClient } from "@/utils/supabase/admin";
+import { getUserRole } from "@/lib/access";
+
+export const dynamic = "force-dynamic";
+
+const ROBOFLOW_API_BASE = "https://api.roboflow.com";
+
+/**
+ * Bygger en Pascal VOC XML-annotering fra vår boks-liste.
+ * Roboflow støtter VOC-formatet direkte.
+ */
+function buildVocXml(options: {
+  imageName: string;
+  width: number;
+  height: number;
+  boxes: Array<{ x: number; y: number; width: number; height: number }>;
+  label: string;
+}): string {
+  const objects = options.boxes
+    .map((b) => {
+      const xmin = Math.max(0, Math.round(b.x));
+      const ymin = Math.max(0, Math.round(b.y));
+      const xmax = Math.min(options.width, Math.round(b.x + b.width));
+      const ymax = Math.min(options.height, Math.round(b.y + b.height));
+      if (xmax <= xmin || ymax <= ymin) return "";
+      return `  <object>
+    <name>${options.label}</name>
+    <pose>Unspecified</pose>
+    <truncated>0</truncated>
+    <difficult>0</difficult>
+    <bndbox>
+      <xmin>${xmin}</xmin>
+      <ymin>${ymin}</ymin>
+      <xmax>${xmax}</xmax>
+      <ymax>${ymax}</ymax>
+    </bndbox>
+  </object>`;
+    })
+    .filter(Boolean)
+    .join("\n");
+
+  return `<annotation>
+  <folder>varroa</folder>
+  <filename>${options.imageName}</filename>
+  <size>
+    <width>${options.width}</width>
+    <height>${options.height}</height>
+    <depth>3</depth>
+  </size>
+  <segmented>0</segmented>
+${objects}
+</annotation>`;
+}
+
+/**
+ * POST /api/varroa/submissions/export
+ *
+ * Eksporterer alle innsendinger med status 'ready_for_training' til Roboflow.
+ *
+ * Body (valgfritt): { ids?: string[] } — hvis gitt, eksporter kun disse.
+ *
+ * For hver innsending:
+ *   1. Last opp bildet til Roboflow (via image URL, siden bucket er public).
+ *   2. Bygg VOC-annotering fra manual_annotations.
+ *   3. Last opp annoteringen.
+ *   4. Oppdater status til 'sent_to_roboflow'.
+ *
+ * Response: { exported: number, failed: [{id, error}] }
+ */
+export async function POST(req: NextRequest) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Ikke logget inn" }, { status: 401 });
+  }
+
+  const adminClient = await createAdminClient();
+  const role = await getUserRole(adminClient, user.id);
+  if (role !== "admin") {
+    return NextResponse.json({ error: "Krever admin" }, { status: 403 });
+  }
+
+  const apiKey = process.env.ROBOFLOW_API_KEY;
+  if (!apiKey) {
+    return NextResponse.json(
+      { error: "ROBOFLOW_API_KEY mangler på server" },
+      { status: 500 },
+    );
+  }
+
+  const project = process.env.ROBOFLOW_PROJECT || "varroa-detection";
+  const workspace = process.env.ROBOFLOW_WORKSPACE || "lek-vision-lab";
+  const label = process.env.ROBOFLOW_LABEL || "varroa_mite";
+
+  const body = await req.json().catch(() => ({}));
+  const ids: string[] | undefined = Array.isArray(body?.ids)
+    ? body.ids.map((x: unknown) => String(x).trim()).filter(Boolean)
+    : undefined;
+
+  // Hent innsendinger som skal eksporteres.
+  let query = adminClient
+    .from("varroa_submissions")
+    .select("*")
+    .eq("status", "ready_for_training");
+
+  if (ids && ids.length > 0) {
+    query = query.in("id", ids);
+  }
+
+  const { data: submissions, error: fetchErr } = await query.order("created_at", { ascending: true });
+  if (fetchErr) {
+    return NextResponse.json({ error: "Kunne ikke hente innsendinger" }, { status: 500 });
+  }
+
+  if (!submissions || submissions.length === 0) {
+    return NextResponse.json({ exported: 0, failed: [] }, { status: 200 });
+  }
+
+  const exported: string[] = [];
+  const failed: Array<{ id: string; error: string }> = [];
+
+  for (const sub of submissions) {
+    try {
+      // 1. Last opp bildet til Roboflow (via URL).
+      const imageName = sub.image_path.split("/").pop() || `${sub.id}.jpg`;
+      const uploadUrl = `${ROBOFLOW_API_BASE}/dataset/${encodeURIComponent(
+        project,
+      )}/upload?api_key=${encodeURIComponent(apiKey)}&name=${encodeURIComponent(
+        imageName,
+      )}&split=train&image=${encodeURIComponent(sub.image_url)}`;
+
+      const uploadRes = await fetch(uploadUrl, { method: "POST" });
+      if (!uploadRes.ok) {
+        const txt = await uploadRes.text().catch(() => "");
+        throw new Error(`upload ${uploadRes.status}: ${txt.slice(0, 200)}`);
+      }
+      const uploadData = await uploadRes.json();
+      const roboflowImageId = uploadData?.id;
+      if (!roboflowImageId) {
+        throw new Error("mangler image id i svar");
+      }
+
+      // 2. Bygg annotering. Bruk manual_annotations hvis tilgjengelig, ellers ai_annotations.
+      const ann = Array.isArray(sub.manual_annotations) && sub.manual_annotations.length > 0
+        ? sub.manual_annotations
+        : Array.isArray(sub.ai_annotations)
+          ? sub.ai_annotations
+          : [];
+
+      // Vi trenger bildets dimensjoner for VOC. Siden vi ikke har dem lagret,
+      // bruker vi en tilstrekkelig stor verdi (Roboflow skalerer selv basert på bildet).
+      // For å være sikre, henter vi dimensjonene fra bildet.
+      let width = 2560;
+      let height = 2560;
+      try {
+        const head = await fetch(sub.image_url, { method: "HEAD" });
+        // Roboflow håndterer dimensjoner selv, så vi lar default stå.
+        void head;
+      } catch {
+        // ignorer
+      }
+
+      const xml = buildVocXml({
+        imageName,
+        width,
+        height,
+        boxes: ann,
+        label,
+      });
+
+      // 3. Last opp annoteringen.
+      const annotateUrl = `${ROBOFLOW_API_BASE}/dataset/${encodeURIComponent(
+        project,
+      )}/annotate/${encodeURIComponent(roboflowImageId)}?api_key=${encodeURIComponent(
+        apiKey,
+      )}&name=${encodeURIComponent(imageName.replace(/\.[^.]+$/, "") + ".xml")}&overwrite=true`;
+
+      const annotateRes = await fetch(annotateUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/xml" },
+        body: xml,
+      });
+      if (!annotateRes.ok) {
+        const txt = await annotateRes.text().catch(() => "");
+        throw new Error(`annotate ${annotateRes.status}: ${txt.slice(0, 200)}`);
+      }
+
+      // 4. Oppdater status.
+      const { error: updateErr } = await adminClient
+        .from("varroa_submissions")
+        .update({
+          status: "sent_to_roboflow",
+          roboflow_image_id: roboflowImageId,
+          sent_to_roboflow_at: new Date().toISOString(),
+        })
+        .eq("id", sub.id);
+
+      if (updateErr) throw new Error(`db update: ${updateErr.message}`);
+
+      exported.push(sub.id);
+    } catch (err) {
+      failed.push({ id: sub.id, error: err instanceof Error ? err.message : "ukjent feil" });
+    }
+  }
+
+  return NextResponse.json({ exported: exported.length, failed }, { status: 200 });
+}

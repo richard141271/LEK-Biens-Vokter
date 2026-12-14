@@ -1,0 +1,61 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/utils/supabase/server";
+import { createAdminClient } from "@/utils/supabase/admin";
+import { getUserRole } from "@/lib/access";
+
+export const dynamic = "force-dynamic";
+
+/**
+ * GET /api/varroa/submissions/next
+ *
+ * Henter neste ledige innsending (status 'new') og tildeler den
+ * til den innloggede adminen. Returnerer innsendingen eller null
+ * hvis det ikke finnes flere ledige.
+ */
+export async function GET() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json({ error: "Ikke logget inn" }, { status: 401 });
+  }
+
+  const adminClient = await createAdminClient();
+  const role = await getUserRole(adminClient, user.id);
+  if (role !== "admin") {
+    return NextResponse.json({ error: "Krever admin" }, { status: 403 });
+  }
+
+  // Hent eldste 'new' som ikke er tildelt noen.
+  const { data: next, error: fetchErr } = await adminClient
+    .from("varroa_submissions")
+    .select("*")
+    .eq("status", "new")
+    .is("assigned_to", null)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (fetchErr) {
+    return NextResponse.json({ error: "Kunne ikke hente neste sak" }, { status: 500 });
+  }
+
+  if (!next) {
+    return NextResponse.json({ submission: null }, { status: 200 });
+  }
+
+  // Tildel til brukeren og sett status til in_progress.
+  const { data: updated, error: updateErr } = await adminClient
+    .from("varroa_submissions")
+    .update({ assigned_to: user.id, status: "in_progress" })
+    .eq("id", next.id)
+    .select("*")
+    .single();
+
+  if (updateErr) {
+    return NextResponse.json({ error: "Kunne ikke tildele saken" }, { status: 500 });
+  }
+
+  return NextResponse.json({ submission: updated }, { status: 200 });
+}

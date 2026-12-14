@@ -1,58 +1,62 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Camera, UploadCloud, Activity, AlertTriangle, CheckCircle, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Camera, UploadCloud, AlertTriangle, CheckCircle, Bug, Loader2 } from 'lucide-react';
 import { normalizeImage } from '@/utils/image';
+import { createClient } from '@/utils/supabase/client';
+import { computeRisk } from '@/lib/varroa/scanClient';
 
-type InferenceResult = {
+type ScanBox = { x: number; y: number; width: number; height: number; confidence: number };
+
+type ScanResult = {
+  submissionId: string;
   count: number;
-  boxes?: Array<{ x: number; y: number; w: number; h: number; conf?: number }>;
+  countLow: number;
+  countHigh: number;
+  boxes: ScanBox[];
+  modelVersion: string;
+  qualityScore: number;
+  status: string;
 };
 
-// Roboflow-modell for varroa-deteksjon. Bytt ut med din egen modell-ID/versjon.
-const VARROA_MODEL = 'varroa-detection-sqgvi';
-const VARROA_VERSION = '2';
-
-export default function VarroaDemoPage() {
+export default function VarroaScanPage() {
   const [image, setImage] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<InferenceResult | null>(null);
+  const [result, setResult] = useState<ScanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [usingMock, setUsingMock] = useState(false);
+  const [saved, setSaved] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const risk = useMemo(() => {
-    const c = result?.count ?? 0;
-    // Tersler per 24t bunnbrett
-    if (c <= 10) return { label: 'Lav', color: 'green', advice: 'Normalt nivå. Fortsett å følge med.' };
-    if (c <= 30) return { label: 'Moderat', color: 'amber', advice: 'Følg med. Ny telling om 5 dager.' };
-    return { label: 'Høy', color: 'red', advice: 'Tiltak anbefales innen 48 timer.' };
-  }, [result]);
-
-  const trend = useMemo(() => {
-    const base = [6, 8, 12, 9, 14, 18, 22];
-    const today = result?.count ?? 18;
-    return [...base.slice(0, -1), today];
-  }, [result]);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const handleFile = async (f: File) => {
-    // Bruk felles normalizeImage (HEIC→JPEG, skalerer til max 2560px, kvalitet 0.92).
     const normalized = await normalizeImage(f);
     setImage(normalized);
     setPreview(URL.createObjectURL(normalized));
     setResult(null);
     setError(null);
-    setUsingMock(false);
+    setSaved(false);
   };
 
-  // Fallback mock hvis Roboflow API-nøkkel ikke er konfigurert på server.
-  const inferMock = async () => {
-    const bytes = await image?.arrayBuffer();
-    const size = bytes ? (bytes.byteLength % 35) + 5 : Math.floor(Math.random() * 35) + 5;
-    setUsingMock(true);
-    setResult({ count: size });
+  const drawBoxes = () => {
+    if (!canvasRef.current || !preview || !result) return;
+    const canvas = canvasRef.current;
+    const img = new Image();
+    img.onload = () => {
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0);
+      // Tegn bokser
+      for (const b of result.boxes) {
+        ctx.strokeStyle = b.confidence >= 0.7 ? '#ef4444' : b.confidence >= 0.5 ? '#f59e0b' : '#94a3b8';
+        ctx.lineWidth = Math.max(2, img.naturalWidth / 600);
+        ctx.strokeRect(b.x, b.y, b.width, b.height);
+      }
+    };
+    img.src = preview;
   };
 
   const run = async () => {
@@ -62,42 +66,64 @@ export default function VarroaDemoPage() {
     }
     setLoading(true);
     setError(null);
-    setUsingMock(false);
     try {
-      const form = new FormData();
-      form.append('image', image);
-      form.append('model', VARROA_MODEL);
-      form.append('version', VARROA_VERSION);
-
-      const res = await fetch('/api/varroa/infer', { method: 'POST', body: form });
-
-      // Hvis API-nøkkelen mangler (400), fall tilbake til mock slik at
-      // funksjonaliteten er testbar også uten Roboflow-konto.
-      if (res.status === 400) {
-        await inferMock();
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        setError('Du må være logget inn.');
         return;
       }
+
+      // Last opp bildet til Storage (under {user_id}/).
+      const ext = (image.name.split('.').pop() || 'jpg').toLowerCase();
+      const imagePath = `${user.id}/${crypto.randomUUID()}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from('varroa-training-images')
+        .upload(imagePath, image, { contentType: image.type || 'image/jpeg', upsert: false });
+
+      if (upErr) throw upErr;
+
+      const { data: pub } = supabase.storage
+        .from('varroa-training-images')
+        .getPublicUrl(imagePath);
+
+      // Send til analyse + lagring.
+      const res = await fetch('/api/varroa/submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageUrl: pub.publicUrl, imagePath }),
+      });
+
       if (!res.ok) {
-        const txt = await res.text().catch(() => '');
-        throw new Error(txt || 'Kunne ikke analysere bildet.');
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.error || `Kunne ikke analysere bildet (${res.status}).`);
       }
 
-      const data = await res.json();
-      const predictions = Array.isArray(data?.predictions) ? data.predictions : [];
-      const boxes = predictions.map((p: any) => ({
-        x: p.x,
-        y: p.y,
-        w: p.width,
-        h: p.height,
-        conf: p.confidence,
-      }));
-      setResult({ count: predictions.length, boxes });
+      const data: ScanResult = await res.json();
+      setResult(data);
+      setSaved(true);
+      // Tegn bokser etter at state er oppdatert.
+      setTimeout(drawBoxes, 50);
     } catch (e: any) {
       setError(e?.message || 'Ukjent feil under analyse.');
     } finally {
       setLoading(false);
     }
   };
+
+  const reset = () => {
+    setImage(null);
+    setPreview(null);
+    setResult(null);
+    setError(null);
+    setSaved(false);
+    fileInputRef.current?.click();
+  };
+
+  const risk = result ? computeRisk(result.count) : null;
+  const lowQuality = result ? result.qualityScore < 0.4 : false;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -106,28 +132,23 @@ export default function VarroaDemoPage() {
           <ArrowLeft className="w-6 h-6 text-gray-600" />
         </Link>
         <div className="flex items-center gap-2">
-          <Activity className="w-6 h-6 text-amber-600" />
-          <h1 className="text-lg font-bold text-gray-900">Varroamidd Teller</h1>
+          <Bug className="w-6 h-6 text-amber-600" />
+          <h1 className="text-lg font-bold text-gray-900">LEK-VarroaScan™</h1>
         </div>
         <div />
       </header>
 
       <main className="p-4 max-w-3xl mx-auto space-y-6">
+        {/* Informasjonsboks */}
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+          <p className="text-sm text-amber-900">
+            <strong>LEK-VarroaScan™</strong> analyserer bunnbrett-bildet ditt med kunstig intelligens.
+            Bildet ditt brukes også til å forbedre modellen — takk for at du bidrar! 🐝
+          </p>
+        </div>
+
+        {/* Opplaster */}
         <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
-          <div className="flex flex-wrap items-center gap-3 mb-3">
-            <span className={`px-3 py-1.5 rounded-lg text-xs font-bold border ${usingMock ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-green-100 text-green-800 border-green-200'}`}>
-              {usingMock ? 'Mock-modus (Roboflow-nøkkel mangler)' : 'Live – Roboflow AI-deteksjon'}
-            </span>
-            <a
-              href="https://demo.roboflow.com/varroa-detection-sqgvi/2?publishable_key=rf_iw8Xkt6B2oWxpbnTivdUBFwvxY82"
-              target="_blank"
-              rel="noreferrer"
-              className="ml-auto inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold border bg-indigo-50 text-indigo-700 border-indigo-200"
-            >
-              Åpne live-demo
-              <ExternalLink className="w-3 h-3" />
-            </a>
-          </div>
           <div className="flex items-center gap-3">
             <input
               ref={fileInputRef}
@@ -143,25 +164,28 @@ export default function VarroaDemoPage() {
               className="flex items-center gap-2 px-4 py-2 bg-gray-900 text-white rounded-lg font-bold hover:bg-black transition-colors"
             >
               <UploadCloud className="w-5 h-5" />
-              Last opp bilde
+              Velg bilde
             </button>
             <button
               onClick={run}
               disabled={!image || loading}
               className="flex items-center gap-2 px-4 py-2 bg-amber-600 text-white rounded-lg font-bold hover:bg-amber-700 transition-colors disabled:opacity-50"
             >
-              <Camera className="w-5 h-5" />
+              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Camera className="w-5 h-5" />}
               {loading ? 'Analyserer...' : 'Analyser'}
             </button>
             {error && <span className="text-sm text-red-600">{error}</span>}
           </div>
         </div>
 
+        {/* Bilde + resultat */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
             <div className="text-xs font-bold text-gray-500 uppercase mb-2">Bilde</div>
             <div className="aspect-video bg-gray-50 border border-dashed border-gray-300 rounded-lg flex items-center justify-center overflow-hidden">
-              {preview ? (
+              {result ? (
+                <canvas ref={canvasRef} className="max-w-full max-h-full object-contain" />
+              ) : preview ? (
                 <img src={preview} alt="Varroa preview" className="w-full h-full object-contain" />
               ) : (
                 <div className="text-gray-400 text-sm flex items-center gap-2">
@@ -176,114 +200,85 @@ export default function VarroaDemoPage() {
             {result ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <div className="text-sm text-gray-600">Antall midd (24h)</div>
+                  <div className="text-sm text-gray-600">Antall midd (estimat)</div>
                   <div className="text-2xl font-extrabold text-gray-900">{result.count}</div>
                 </div>
-                <div className={`p-3 rounded-lg border flex items-center gap-2 ${risk.color === 'green' ? 'bg-green-50 border-green-200 text-green-800' : risk.color === 'amber' ? 'bg-amber-50 border-amber-200 text-amber-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
-                  {risk.color === 'green' ? <CheckCircle className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
-                  <div className="text-sm font-bold">Risiko: {risk.label}</div>
-                  <div className="ml-auto text-xs">{risk.advice}</div>
+                <div className="text-xs text-gray-400">
+                  Sikkerhetsintervall: {result.countLow}–{result.countHigh}
                 </div>
 
-                <div>
-                  <div className="text-xs font-bold text-gray-500 uppercase mb-1">Trend (7 dager)</div>
-                  <div className="w-full h-24 bg-gray-50 border border-gray-200 rounded-lg p-2 flex items-end gap-2">
-                    {trend.map((v, i) => (
-                      <div key={i} className="flex-1 flex flex-col items-center">
-                        <div className="w-full bg-amber-500 rounded-t" style={{ height: `${Math.min(100, v * 3)}%` }} />
-                        <div className="text-[10px] text-gray-500 mt-1">{v}</div>
-                      </div>
-                    ))}
+                {risk && (
+                  <div
+                    className={`p-3 rounded-lg border flex items-start gap-2 ${
+                      risk.level === 'low'
+                        ? 'bg-green-50 border-green-200 text-green-800'
+                        : risk.level === 'moderate'
+                          ? 'bg-amber-50 border-amber-200 text-amber-800'
+                          : 'bg-red-50 border-red-200 text-red-800'
+                    }`}
+                  >
+                    {risk.level === 'low' ? (
+                      <CheckCircle className="w-5 h-5 shrink-0" />
+                    ) : (
+                      <AlertTriangle className="w-5 h-5 shrink-0" />
+                    )}
+                    <div>
+                      <div className="text-sm font-bold">Risiko: {risk.label}</div>
+                      <div className="text-xs mt-0.5">{risk.advice}</div>
+                    </div>
                   </div>
+                )}
+
+                {lowQuality && (
+                  <div className="p-3 rounded-lg border bg-orange-50 border-orange-200 text-orange-800 flex items-start gap-2">
+                    <AlertTriangle className="w-5 h-5 shrink-0" />
+                    <div className="text-xs">
+                      Bildet kan være lite skarpt eller ha få deteksjoner. Vurder å ta et nytt bilde
+                      hvis resultatet virker feil. Bildet er likevel lagret for kvalitetsoppfølging.
+                    </div>
+                  </div>
+                )}
+
+                <div className="text-xs text-gray-400">
+                  Modell: {result.modelVersion}
                 </div>
               </div>
             ) : (
-              <div className="text-gray-500 text-sm">Ingen analyse ennå. Last opp et bilde og trykk Analyser.</div>
+              <div className="text-gray-500 text-sm">
+                Ingen analyse ennå. Last opp et bilde og trykk Analyser.
+              </div>
             )}
           </div>
         </div>
 
-        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm space-y-3">
-          <div>
-            <div className="text-xs font-bold text-gray-500 uppercase mb-2">Om</div>
-            <p className="text-sm text-gray-600">
-              Bildet analyseres av LEK-VarroaScan™️ (Roboflow AI). Hvis API-nøkkelen
-              ikke er konfigurert på serveren, vises en estimert mock-verdi i stedet.
-            </p>
-          </div>
-
-          <div className="border-t border-dashed border-gray-200 pt-3">
-            <div className="text-xs font-bold text-gray-500 uppercase mb-2">Eksempelbilder til live-demo</div>
-            <p className="text-sm text-gray-600 mb-3">
-              Last ned noen ferdige bunnbrett‑bilder som kan vises på skjerm eller skrives ut. Bruk dem sammen
-              med live‑demoen for å teste modellen uten å måtte lage egne brett først.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <div className="bg-gray-50 aspect-video flex items-center justify-center overflow-hidden">
-                  <img
-                    src="/varroa-samples/varroa-demo-1.jpg"
-                    alt="Varroa demo 1"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="block text-center text-xs font-semibold text-amber-700 py-2 border-t border-gray-200">
-                  Bilde 1 – hold inne for å lagre eller dele
-                </div>
+        {/* Takk-melding */}
+        {saved && (
+          <div className="bg-green-50 border border-green-200 rounded-xl p-4 flex items-start gap-3">
+            <CheckCircle className="w-6 h-6 text-green-600 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold text-green-900">Takk for bidraget ditt!</div>
+              <div className="text-sm text-green-800 mt-1">
+                Bildet ditt er lagret og vil bli brukt til å forbedre LEK-VarroaScan™.
+                Du kan nå lukke denne siden eller analysere et nytt bilde.
               </div>
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <div className="bg-gray-50 aspect-video flex items-center justify-center overflow-hidden">
-                  <img
-                    src="/varroa-samples/varroa-demo-2.jpg"
-                    alt="Varroa demo 2"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="block text-center text-xs font-semibold text-amber-700 py-2 border-t border-gray-200">
-                  Bilde 2 – hold inne for å lagre eller dele
-                </div>
-              </div>
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <div className="bg-gray-50 aspect-video flex items-center justify-center overflow-hidden">
-                  <img
-                    src="/varroa-samples/varroa-demo-3.jpg"
-                    alt="Varroa demo 3"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="block text-center text-xs font-semibold text-amber-700 py-2 border-t border-gray-200">
-                  Bilde 3 – hold inne for å lagre eller dele
-                </div>
-              </div>
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <div className="bg-gray-50 aspect-video flex items-center justify-center overflow-hidden">
-                  <img
-                    src="/varroa-samples/varroa-demo-4.jpg"
-                    alt="Varroa demo 4"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="block text-center text-xs font-semibold text-amber-700 py-2 border-t border-gray-200">
-                  Bilde 4 – hold inne for å lagre eller dele
-                </div>
-              </div>
-              <div className="border border-gray-200 rounded-lg overflow-hidden">
-                <div className="bg-gray-50 aspect-video flex items-center justify-center overflow-hidden">
-                  <img
-                    src="/varroa-samples/varroa-demo-5.jpg"
-                    alt="Varroa demo 5"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-                <div className="block text-center text-xs font-semibold text-amber-700 py-2 border-t border-gray-200">
-                  Bilde 5 – hold inne for å lagre eller dele
-                </div>
-              </div>
+              <button
+                onClick={reset}
+                className="mt-3 px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-bold hover:bg-green-700"
+              >
+                Analyser nytt bilde
+              </button>
             </div>
-            <p className="mt-2 text-[11px] text-gray-400">
-              Legg inn filer med disse navnene i mappen <span className="font-mono text-gray-500">/public/varroa-samples</span> for at nedlasting skal fungere.
-            </p>
           </div>
+        )}
+
+        {/* Info */}
+        <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+          <div className="text-xs font-bold text-gray-500 uppercase mb-2">Om LEK-VarroaScan™</div>
+          <p className="text-sm text-gray-600">
+            LEK-VarroaScan™ bruker kunstig intelligens for å telle varroamidd på bunnbrett.
+            Resultatet er et AI-estimat og ikke et medisinsk råd. Rådfør deg med kursvenn
+            eller birøkterlaget ved tvil.
+          </p>
         </div>
       </main>
     </div>

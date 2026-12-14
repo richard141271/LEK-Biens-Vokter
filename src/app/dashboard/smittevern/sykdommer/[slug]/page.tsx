@@ -189,7 +189,7 @@ export default function DiseaseShortPage({ params }: { params: Promise<{ slug: D
       </section>
 
       <div className="text-sm text-gray-500">
-        <Link href="/dashboard/smittevern/ai-diagnose" className="text-blue-600 hover:underline">Bruk AI-diagnose</Link> eller <Link href="/dashboard/smittevern/veileder" className="text-blue-600 hover:underline">tilbake til Sykdomsveileder</Link>.
+        <Link href="/dashboard/smittevern/veileder" className="text-blue-600 hover:underline">Tilbake til Sykdomsveileder</Link>.
       </div>
 
       {/* Image Modal */}

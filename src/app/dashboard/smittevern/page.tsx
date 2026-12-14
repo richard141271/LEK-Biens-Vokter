@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Activity, AlertTriangle, Scan, Map, ChevronRight, Info, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, Map, ChevronRight, Info, ShieldAlert, Bug } from 'lucide-react';
 import Link from 'next/link';
 import SicknessRegistrationModal from '@/components/SicknessRegistrationModal';
 import { createClient } from '@/utils/supabase/client';
@@ -47,49 +47,26 @@ export default function SmittevernPage() {
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        
-        {/* AI Diagnose Card */}
-        <Link href="/dashboard/smittevern/ai-diagnose" className="group">
-          <div className="bg-gradient-to-br from-indigo-50 to-purple-50 p-6 rounded-xl border border-indigo-100 hover:border-indigo-500 hover:shadow-md transition-all h-full">
-            <div className="flex items-center justify-between mb-4">
-              <div className="p-3 bg-indigo-600 text-white rounded-lg shadow-lg shadow-indigo-200">
-                <Scan className="w-8 h-8" />
-              </div>
-              <span className="bg-indigo-100 text-indigo-700 text-xs font-bold px-2 py-1 rounded-full border border-indigo-200">
-                BETA
-              </span>
-            </div>
-            <h3 className="text-xl font-bold text-gray-900 mb-2 group-hover:text-indigo-700 transition-colors">
-              AI-Bildediagnose
-            </h3>
-            <p className="text-gray-600 mb-4">
-              Ta bilde av en tavle, og la vår AI analysere den for sykdomstegn som lukket yngelråte og varroa.
-            </p>
-            <div className="flex items-center text-indigo-600 font-medium">
-              Start analyse <ChevronRight className="w-4 h-4 ml-1" />
-            </div>
-          </div>
-        </Link>
 
-        {/* Varroamidd Teller – Konsept / Demo */}
+        {/* LEK-VarroaScan™ – bunnbrett analyse */}
         <Link href="/dashboard/smittevern/varroa" className="group">
           <div className="bg-gradient-to-br from-amber-50 to-rose-50 p-6 rounded-xl border border-amber-100 hover:border-amber-500 hover:shadow-md transition-all h-full">
             <div className="flex items-center justify-between mb-4">
               <div className="p-3 bg-amber-500 text-white rounded-lg shadow-lg shadow-amber-200">
-                <Activity className="w-8 h-8" />
+                <Bug className="w-8 h-8" />
               </div>
               <span className="bg-amber-100 text-amber-800 text-xs font-bold px-2 py-1 rounded-full border border-amber-200">
-                Demo
+                Gratis
               </span>
             </div>
             <h3 className="text-xl font-bold text-gray-900 mb-2 group-hover:text-amber-800 transition-colors">
-              Varroamidd Teller
+              LEK-VarroaScan™
             </h3>
             <p className="text-gray-700 mb-3 text-sm">
-              Ta bilde av bunnbrett og få antall midd, risikoindikator og enkel trend (demo).
+              Ta bilde av bunnbrett og få antall midd, risikoindikator og AI-analyse. Bildet bidrar til forbedringen av modellen.
             </p>
             <div className="text-amber-800 text-xs font-semibold flex items-center gap-2">
-              Åpne demo <ChevronRight className="w-4 h-4" />
+              Åpne LEK-VarroaScan™ <ChevronRight className="w-4 h-4" />
             </div>
           </div>
         </Link>

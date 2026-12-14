@@ -28,7 +28,7 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     category: 'active',
     showOnDashboard: true,
     defaultEnabled: true,
-    directHref: '/dashboard',
+    directHref: '/dashboard/smittevern/varroa',
   },
   {
     id: 'health_ai',

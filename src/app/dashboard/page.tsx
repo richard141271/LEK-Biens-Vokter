@@ -10,7 +10,6 @@ import WeatherWidget from '@/components/WeatherWidget';
 import BeekeeperAlertsPoller from './components/BeekeeperAlertsPoller';
 import { TOOLBOX_TOOLS, getDefaultToolEnabled } from '@/lib/toolbox';
 import { isPilotFeatureEnabled } from '@/lib/pilot';
-import { getVarroaScanBaseUrl } from '@/utils/varroascan';
 
 const SicknessRegistrationModal = dynamic(() => import('@/components/SicknessRegistrationModal'), { ssr: false });
 const InspectionModal = dynamic(() => import('@/components/InspectionModal'), { ssr: false });
@@ -29,8 +28,6 @@ export default function DashboardPage() {
   const [offlineReady, setOfflineReady] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState(0);
-  const [isVarroaScanLinkReady, setIsVarroaScanLinkReady] = useState(false);
-  const [varroaScanHref, setVarroaScanHref] = useState('#');
   const [toolStateById, setToolStateById] = useState<Record<string, boolean>>({});
   const [stats, setStats] = useState({
     apiaries: 0,
@@ -167,15 +164,6 @@ export default function DashboardPage() {
       const parsed = JSON.parse(raw);
       if ((parsed?.hives?.length || 0) > 0 || (parsed?.apiaries?.length || 0) > 0) setOfflineReady(true);
     } catch {}
-  }, []);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const host = window.location.host || '';
-    const baseUrl = getVarroaScanBaseUrl(host);
-    const returnTo = encodeURIComponent(`${window.location.origin}/dashboard`);
-    setVarroaScanHref(`${baseUrl}/?source=biens-vokter&type=bunnbrett&returnTo=${returnTo}`);
-    setIsVarroaScanLinkReady(true);
   }, []);
 
   const handleOfflineDownload = async () => {
@@ -1483,14 +1471,7 @@ export default function DashboardPage() {
           </Link>
 
           {isToolEnabled('varroascan') && (
-            <a
-              href={varroaScanHref}
-              className="block"
-              rel="noreferrer"
-              onClick={(e) => {
-                if (!isVarroaScanLinkReady) e.preventDefault();
-              }}
-            >
+            <Link href="/dashboard/smittevern/varroa" className="block">
               <div className="rounded-2xl p-4 shadow-sm border border-emerald-100 bg-gradient-to-r from-emerald-50 via-cyan-50 to-sky-50 hover:from-emerald-100 hover:via-cyan-100 hover:to-sky-100 transition-colors">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
@@ -1501,7 +1482,7 @@ export default function DashboardPage() {
                       <div className="min-w-0">
                         <div className="font-black text-gray-900 leading-tight">LEK-VarroaScan ™️</div>
                         <div className="text-xs font-bold text-emerald-800">
-                          Send inn bilder av midd på bunnbrett til trening av KI
+                          Tell midd på bunnbrett med KI
                         </div>
                       </div>
                     </div>
@@ -1513,7 +1494,7 @@ export default function DashboardPage() {
                   </div>
                 </div>
               </div>
-            </a>
+            </Link>
           )}
 
           {/* Quick Actions - Compact Grid */}
