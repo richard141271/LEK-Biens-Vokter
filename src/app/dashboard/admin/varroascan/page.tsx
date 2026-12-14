@@ -321,8 +321,11 @@ function Workplane({
 
   useEffect(() => {
     const img = new Image();
-    img.crossOrigin = 'anonymous';
+    // Ingen crossOrigin — vi eksporterer aldri canvas (toDataURL/getImageData),
+    // så CORS er unødvendig. crossOrigin='anonymous' førte til at bilder cachet
+    // av service worker uten CORS-headere ikke ble lastet, og canvas ble svart.
     img.onload = () => { imgRef.current = img; draw(); };
+    img.onerror = () => console.warn('VarroaScan: kunne ikke laste bilde', submission.image_url);
     img.src = submission.image_url;
   }, [submission.image_url, draw]);
 
