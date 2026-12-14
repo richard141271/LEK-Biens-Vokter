@@ -23,12 +23,17 @@ export default function GlobalError({
             <p className="text-xs text-red-500 font-mono break-all">{error.message || 'Ukjent feil'}</p>
           </div>
           <button
-            onClick={() => {
+            onClick={async () => {
                 // Clear local storage and caches which might cause issues
                 try {
                     localStorage.clear();
                     sessionStorage.clear();
-                    
+
+                    if ('caches' in window) {
+                        const keys = await caches.keys();
+                        await Promise.all(keys.map((k) => caches.delete(k)));
+                    }
+
                     if ('serviceWorker' in navigator) {
                         navigator.serviceWorker.getRegistrations().then(function(registrations) {
                             for(let registration of registrations) {

@@ -60,6 +60,24 @@ const serwist = new Serwist({
         cacheName: "static-style-assets",
       }),
     },
+    // JS-chunks (/_next/static/*.js) inneholder server-action-hasjer som
+    // endres ved hver deploy. CacheFirst ville gitt gamle chunks med ugyldige
+    // hasher → "Server Action not found". Bruk NetworkFirst slik at nye
+    // chunks alltid hentes etter deploy, med cache-fallback når offline.
+    {
+      matcher: /\/_next\/static.+\.js$/i,
+      handler: new NetworkFirst({
+        cacheName: "next-static-js-assets",
+        networkTimeoutSeconds: 10,
+      }),
+    },
+    {
+      matcher: /\.(?:js)$/i,
+      handler: new NetworkFirst({
+        cacheName: "static-js-assets",
+        networkTimeoutSeconds: 10,
+      }),
+    },
     {
       matcher: /\.(?:json|xml|csv)$/i,
       handler: new NetworkFirst({
