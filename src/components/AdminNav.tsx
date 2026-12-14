@@ -20,7 +20,6 @@ import {
 } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useRef, useState } from 'react';
-import { getFounderFollowupStats } from '@/app/actions/founder';
 import { PilotRequestBadge } from './PilotRequestBadge';
 
 export default function AdminNav() {
@@ -33,11 +32,13 @@ export default function AdminNav() {
  const lastNotifiedRef = useRef(0);
 
  useEffect(() => {
- getFounderFollowupStats().then(stats => {
- // Sum of actions needed and upcoming meetings
- setAlertCount((stats.actionNeeded || 0) + (stats.upcomingMeetings || 0));
- });
- }, []);
+    fetch('/api/founder/nav-data', { cache: 'no-store' })
+      .then((r) => r.json().catch(() => ({})))
+      .then((stats) => {
+        setAlertCount((stats.actionNeeded || 0) + (stats.upcomingMeetings || 0));
+      })
+      .catch(() => {});
+  }, []);
 
  useEffect(() => {
  let mounted = true;

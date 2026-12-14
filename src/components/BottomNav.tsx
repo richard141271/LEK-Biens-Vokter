@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Home, Map, Box, Settings, Package, ChevronRight } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { getFounderMeeting } from '@/app/actions/founder';
 import { useSigningAttention } from '@/hooks/useSigningAttention';
 import { createClient, getUserWithSessionFallback } from '@/utils/supabase/client';
 import { getUserRole } from '@/lib/access';
@@ -64,14 +63,15 @@ export default function BottomNav() {
  }, [showSettingsMenu]);
 
  useEffect(() => {
- if (typeof window === 'undefined') return;
- if (!navigator.onLine) return;
- getFounderMeeting()
- .then((date) => {
- if (date) setHasMeeting(true);
- })
- .catch(() => {});
- }, []);
+    if (typeof window === 'undefined') return;
+    if (!navigator.onLine) return;
+    fetch('/api/founder/nav-data', { cache: 'no-store' })
+      .then((r) => r.json().catch(() => ({})))
+      .then((data) => {
+        if (data.nextMeeting) setHasMeeting(true);
+      })
+      .catch(() => {});
+  }, []);
 
  // Sjekk etter ubehandlede admin-varsler (pilot-forespørsler osv.)
  useEffect(() => {

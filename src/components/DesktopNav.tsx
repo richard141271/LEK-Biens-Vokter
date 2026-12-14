@@ -5,7 +5,6 @@ import { usePathname, useRouter } from 'next/navigation';
 import { Home, Map, Box, Settings, LogOut } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState } from 'react';
-import { getFounderMeeting } from '@/app/actions/founder';
 import Image from 'next/image';
 import { useSigningAttention } from '@/hooks/useSigningAttention';
 import { PilotRequestBadge } from './PilotRequestBadge';
@@ -18,10 +17,13 @@ export default function DesktopNav() {
  const { hasAttention: hasSigningAttention, count: signingAttentionCount } = useSigningAttention();
 
  useEffect(() => {
- getFounderMeeting().then(date => {
- if (date) setHasMeeting(true);
- });
- }, []);
+    fetch('/api/founder/nav-data', { cache: 'no-store' })
+      .then((r) => r.json().catch(() => ({})))
+      .then((data) => {
+        if (data.nextMeeting) setHasMeeting(true);
+      })
+      .catch(() => {});
+  }, []);
 
  // Hide on login/register/about pages, and dedicated portals (admin/mattilsynet)
  if (pathname === '/login' || 
