@@ -86,7 +86,7 @@ export default async function RootLayout({
                       refreshing = true;
                       window.location.reload();
                     });
-                    navigator.serviceWorker.register('/sw.js', { scope: '/' }).then(function (reg) {
+                    navigator.serviceWorker.register('/sw.js?v=${process.env.NEXT_PUBLIC_BUILD_REVISION || Date.now()}', { scope: '/' }).then(function (reg) {
                       try { reg.update(); } catch (e) {}
                       // Hvis en ny SW venter på å aktiveres, si ifra slik at
                       // skipWaiting kan trigges og siden laster på nytt.
