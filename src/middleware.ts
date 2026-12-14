@@ -137,26 +137,12 @@ export async function middleware(request: NextRequest) {
     return redirectResponse
   }
 
-  if (pathname === '/' || pathname === '/signin') {
+  if (pathname === '/signin') {
     const {
       data: { user },
     } = await supabase.auth.getUser()
 
-    if (pathname === '/') {
-      const userRole = (user?.user_metadata as any)?.role
-      const target = user ? (userRole === 'market_visitor' ? '/honey-exchange' : '/dashboard') : '/signin'
-      const redirectUrl = request.nextUrl.clone()
-      redirectUrl.pathname = target
-      redirectUrl.search = ''
-
-      const redirectResponse = NextResponse.redirect(redirectUrl)
-      for (const cookie of response.cookies.getAll()) {
-        redirectResponse.cookies.set(cookie)
-      }
-      return redirectResponse
-    }
-
-    if (pathname === '/signin' && user) {
+    if (user) {
       const nextParam = request.nextUrl.searchParams.get('next')
       const safeNext = nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : null
       const userRole = (user.user_metadata as any)?.role

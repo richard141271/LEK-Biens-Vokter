@@ -45,7 +45,7 @@ export default function AdminLoginPage() {
             <input
               type="email"
               name="email"
-              placeholder="admin@biensvokter.no"
+              placeholder="din@epost.no"
               required
               className="w-full px-4 py-3 bg-gray-700 border border-gray-600 text-white rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent outline-none transition-all placeholder-gray-500"
             />
