@@ -50,31 +50,18 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
  window.localStorage.setItem('lek_current_user_id', userId);
  setCurrentUserId(userId);
 
- // Valider lek_active_owner_id: hvis den er en annen enn brukeren sin,
- // sjekk at brukeren faktisk har tilgang til den kontoen. Hvis ikke, reset.
- const activeOwner = window.localStorage.getItem('lek_active_owner_id') || '';
- if (activeOwner && activeOwner !== userId) {
+ // På autentisering: alltid start på brukerens EGEN konto.
+ // lek_active_owner_id må ikke persistere på tvers av økter — en stale
+ // verdi (f.eks. fra et tidligere admin-utsyn) ville ført til at banneret
+ // viser "Du ser nå data for: <noen andre>" mens dataene faktisk er den
+ // innloggede brukerens egne. Kontobytte skjer eksplisitt fra apiaries-
+ // siden (dropdown) og gjelder kun nåværende økt. Demo-modus er unntatt.
  const demoActive = Boolean(
  window.localStorage.getItem('lek_demo_owner_id') &&
  window.localStorage.getItem('lek_demo_session_id')
  );
  if (!demoActive) {
- try {
- const res = await fetch('/api/access/list', { method: 'GET', cache: 'no-store' });
- const json = await res.json().catch(() => ({}));
- const incoming = Array.isArray(json?.incoming) ? json.incoming : [];
- const validOwners = new Set<string>([userId]);
- for (const row of incoming) {
- const ownerId = String(row?.owner_id || '').trim();
- if (ownerId) validOwners.add(ownerId);
- }
- if (!validOwners.has(activeOwner)) {
  window.localStorage.setItem('lek_active_owner_id', userId);
- }
- } catch {
- // Ved feil: ikke gjør noe (AccountContextBanner håndterer validering)
- }
- }
  }
  }
  } catch {}

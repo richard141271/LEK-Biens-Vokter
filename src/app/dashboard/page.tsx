@@ -537,12 +537,9 @@ export default function DashboardPage() {
 
         setProfile(mergedProfile);
 
-        let storedOwnerId: string | null = null;
-        try {
-          storedOwnerId = localStorage.getItem(ACTIVE_OWNER_KEY);
-        } catch {}
-
-        let ownerIdForCreate = storedOwnerId || user.id;
+        // Alltid start på brukerens EGEN konto. Kontobytte skjer eksplisitt
+        // via dropdownen under — ikke fra en stale localStorage-verdi.
+        let ownerIdForCreate = user.id;
         let ownerIdForStats = user.id;
         let demoSessionId: string | null = null;
 

@@ -23,13 +23,12 @@ export default function AccountContextBanner() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   const isProtectedPath = useMemo(() => {
+    // Banneret skal kun vises på sider som faktisk laster data for
+    // lek_active_owner_id (apiaries, hives). Sider som dashboard,
+    // settings, scan bruker alltid den innloggede brukerens egen data.
     const protectedPrefixes = [
-      '/dashboard',
       '/apiaries',
       '/hives',
-      '/settings',
-      '/scan',
-      '/offline',
     ];
     return protectedPrefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   }, [pathname]);
