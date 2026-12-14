@@ -3,21 +3,18 @@ const withSerwist = require("@serwist/next").default({
   swDest: "public/sw.js",
   reloadOnOnline: true,
   disable: process.env.NODE_ENV !== "production",
-  // Ekskluder brukerinnhold fra precache (mellomrom/spesialtegn i
-  // filnavn forårsaker 404 under SW-installasjon -> SW installeres aldri,
-  // og klienten sitter fast med gammel JS som bruker CacheFirst på statiske chunks).
-  exclude: [
-    /\.DS_Store$/,
-    /^BARNA\//,
-    /^BILDER\//,
-    /^KL.*R\//,
-    /^Temadag plakater\//,
-    /^varroa-samples\//,
-    /^images\//,
-    /^IMG_\d+\.(JPG|PNG)$/,
-    /^logo\.png$/,
-    /^icon-192\.png$/,
-    /^icon-512\.png$/,
+  // Kun precache essensielle PWA-filer. IKKE inkluder brukerinnhold
+  // (BARNA, BILDER, KLÆR, Temadag plakater, osv.) — filene har mellomrom
+  // og spesialtegn i navnene som forårsaker 404 under SW-installasjon.
+  // Når SW-installasjonen feiler, fortsetter den gamle SW-en å kjøre med
+  // stale JS (CacheFirst på /_next/static/*.js) som igjen fører til
+  // "Server Action not found".
+  globPublicPatterns: [
+    "fallback-*.js",
+    "workbox-*.js",
+    "manifest.json",
+    "offline.html",
+    "icon.png",
   ],
 });
 
