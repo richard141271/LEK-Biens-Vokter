@@ -2,23 +2,74 @@
 
 - Når en leveranse er ferdig (lint + build grønt), skal endringene alltid committes og pushes til GitHub (origin/staging) før svaret avsluttes.
 - Det skal aldri merges/pushes til origin/main uten at brukeren ber spesifikt om det.
-- Når brukeren ber om å «merge til main», skal resultatet være at origin/main og origin/staging peker på nøyaktig samme commit (100% like).
+- Når brukeren ber om å legge en testet leveranse på produksjon, skal origin/main og origin/staging peke på nøyaktig samme commit (100 % like). Det som går til produksjon skal være nøyaktig det som er testet i staging.
   - Standard: fast-forward av main til staging (ingen merge-commit).
   - Hvis main har diverget: bruk force-with-lease for å sette main lik staging, men bare når brukeren eksplisitt ber om det.
-
-## Prosjektisolasjon (KAN IKKE BRYTES)
-
-- **Dette er LEK-Biens Vokter™️ (BV)-repoet.** Rwanda er et helt eget, uavhengig prosjekt i eget repo.
-- Aldri endre, peke på, eller påvirke Rwanda-prosjektet på noen måte.
-- Trenger du noe fra Rwanda (funksjon, komponent, endring): **send en forespørsel til brukeren** — gjør det aldri selv.
-- Ingen Rwanda-kode kopieres inn i BV uten eksplisitt samtykke.
-- Denne regelen gjelder i begge retninger (Rwanda-agenten har samme regel mot BV).
-- Er du usikker på om noe hører til BV eller Rwanda: spør brukeren, ikke gjør noe.
+- Main endres aldri uten brukerens uttrykkelige ordre.
+- Staging og main trenger ikke være identiske til enhver tid — kun når en leveranse skal ut i produksjon.
 
 ## Endringshåndtering (KAN IKKE BRYTES)
 
 - **Én oppgave om gangen.** Forklar planen *før* du gjør noe.
 - Aldri bundle urelaterte endringer i samme commit/deploy.
-- Vent på bekreftelse fra brukeren før du går videre til neste steg.
+- Vent på godkjenning av planen før du starter en oppgave. Når planen er godkjent, gjennomfør hele oppgaven uten å be om GO underveis.
 - Alt testes i staging først. Prod røres kun etter eksplisitt godkjenning.
 - Self-hosted for ALT. Ingen Vercel eller andre eksterne tjenester for BV.
+- Ikke bygg om appen, endre kode eller infrastruktur utenfor oppgavens avgrensede omfang.
+
+## Autonomi og grenser
+
+Målet er maksimal teknisk selvstendighet innenfor trygge, godkjente rammer. Brukeren er produkteier — ikke teknisk operatør. Arbeidet skal flyte uten unødvendige avbrytelser.
+
+**Før oppgave-start:**
+- Forklar planen og få godkjenning før du starter en oppgave.
+
+**Når planen er godkjent:**
+- Gjennomfør **hele oppgaven** uten å be om GO for hvert steg.
+- Ikke stopp for å spørre om tekniske valg du selv har kompetanse til å avgjøre.
+
+**STOPP og spør (kun ved kritiske forhold):**
+- Før produksjonsendringer.
+- Før irreversible handlinger.
+- Ved risiko for datatap.
+- Før endringer i sikkerhet eller tilgangskontroll.
+- Main endres aldri uten uttrykkelig ordre.
+
+**Produktvalg og prioriteringer:**
+- Beslutninger som krever brukerens vurdering (produktvalg, prioriteringer, omfang) legges frem for brukeren.
+
+**Ikke gjør på eget initiativ:**
+- Ikke start nye eller uvedkommende oppgaver, forbedringer, refaktorering eller funksjoner.
+
+## Sikkerhetskopiering (TRAEs ansvar)
+
+Før store refaktoreringer og risikofylte endringer skal en **3-2-1-backup** utføres. Dette er TRAEs ansvar — ikke brukerens.
+
+Backup skal omfatte:
+1. Én kopi på serveren.
+2. Én lokal kopi på Mac.
+3. Én kopi i vår eksterne backupløsning i Tyskland.
+
+TRAE skal selv gjennomføre backupen og kontrollere at kopiene faktisk kan brukes til gjenoppretting.
+
+## Ferdig-sjekkliste (må være grønn før svaret avsluttes)
+
+1. `npm run build` er grønt.
+2. `public/sw.js` er IKKE med i commit.
+3. Pushet til `origin/staging`.
+4. Deployet — container kjører på staging.
+5. Alle DB-migrasjoner i koden er faktisk kjørt på riktig miljø.
+6. Prod-serveren har ingen untracked filer som blokkerer `git pull`.
+7. Prod og staging peker på samme commit (kun når brukeren ber om merge til main).
+
+## Sannhets-register (hvor sannheten bor)
+
+| Sannhet | Én kilde |
+|---|---|
+| Rolle | `getUserRole()` i `src/lib/access.ts` |
+| E-post | `auth.users` — aldri i `profiles` |
+| Hvilken konto man ser | `lek_active_owner_id` + validering i `AccountContextBanner` |
+| Dato/oppgave-logikk | `src/lib/task-dates.ts` |
+| Bildebehandling | `normalizeImage` i `src/utils/image.ts` |
+| Pilot-funksjoner | `PILOT_FEATURES` i `src/lib/pilot.ts` |
+| DB-migrasjoner | `src/db/migrations/` + `scripts/apply-migration.sh` |

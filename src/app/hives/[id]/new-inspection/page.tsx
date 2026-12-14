@@ -50,6 +50,26 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const [queenSide, setQueenSide] = useState<1 | 2>(1);
   const [queenSideDbSupported, setQueenSideDbSupported] = useState<boolean | null>(null);
   useEffect(() => { import('@/utils/voice-alias').then(m => m.loadAliases()); }, []);
+  // Prøv å synkronisere ventende varroa-observasjoner når siden lastes.
+  useEffect(() => {
+    import('@/lib/varroa').then(async ({ replayPendingObservations, getPendingObservations }) => {
+      const pending = getPendingObservations();
+      if (pending.length === 0) return;
+      try {
+        const { createClient } = await import('@/utils/supabase/client');
+        const supabaseClient = createClient();
+        const { replayed, failed } = await replayPendingObservations(supabaseClient);
+        if (replayed > 0) {
+          setLastCommand(`Synkroniserte ${replayed} ventende varroa-observasjon(er)`);
+        }
+        if (failed > 0) {
+          console.warn(`[varroa] ${failed} observasjoner kunne ikke synkroniseres`);
+        }
+      } catch (e) {
+        console.error('[varroa] replay failed on mount:', e);
+      }
+    });
+  }, []);
   useEffect(() => {
     historyRef.current = history;
   }, [history]);
@@ -2296,47 +2316,66 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
       // 1b. LEK-VarroaScan™ — skriv observasjon til hoveddatabasen (med full kube-kontekst)
       if (varroaScan) {
+        const observedAt = date && time ? `${date}T${time}:00` : undefined;
+        const broodFramesNum = broodFrames ? parseInt(String(broodFrames), 10) : null;
+        const observationInput = {
+          hiveId: id,
+          apiaryId: String((hive as any)?.apiary_id || ''),
+          ownerId: String((hive as any)?.user_id || user.id),
+          observedBy: user.id,
+          method: 'bunnbrett' as const,
+          miteCount: varroaScan.count,
+          confidence: varroaScan.confidence,
+          beesEstimate: null,
+          broodFrames: Number.isFinite(broodFramesNum as number) ? (broodFramesNum as number) : null,
+          hiveStateSnapshot: {
+            status,
+            queen_seen: queenSeenValue,
+            eggs_seen: eggsSeenValue,
+            brood_condition: broodConditionToSave,
+            honey_stores: honeyStores,
+            temperament,
+            temperature: temperature ? parseFloat(temperature) : null,
+            weather,
+            brood_egg: broodEgg,
+            brood_larvae: broodLarvae,
+            brood_yngel: broodYngel,
+            brood_drones: broodDrones,
+            brood_frames: broodFrames || null,
+          },
+          treatmentContext: {
+            performed_actions: performedActions,
+          },
+          observedAt: observedAt || varroaScan.scannedAt,
+          images: [
+            ...(varroaImageUrl ? [varroaImageUrl] : []),
+            ...(varroaAnnotatedUrl ? [varroaAnnotatedUrl] : []),
+            ...(allPhotos.length > 0 ? allPhotos : []),
+          ],
+        };
         try {
           const { recordVarroaObservation } = await import('@/lib/varroa');
-          const observedAt = date && time ? `${date}T${time}:00` : undefined;
-          const broodFramesNum = broodFrames ? parseInt(String(broodFrames), 10) : null;
-          await recordVarroaObservation(supabase, {
-            hiveId: id,
-            apiaryId: String((hive as any)?.apiary_id || ''),
-            ownerId: String((hive as any)?.user_id || user.id),
-            observedBy: user.id,
-            method: 'bunnbrett',
-            miteCount: varroaScan.count,
-            confidence: varroaScan.confidence,
-            beesEstimate: null,
-            broodFrames: Number.isFinite(broodFramesNum as number) ? (broodFramesNum as number) : null,
-            hiveStateSnapshot: {
-              status,
-              queen_seen: queenSeenValue,
-              eggs_seen: eggsSeenValue,
-              brood_condition: broodConditionToSave,
-              honey_stores: honeyStores,
-              temperament,
-              temperature: temperature ? parseFloat(temperature) : null,
-              weather,
-              brood_egg: broodEgg,
-              brood_larvae: broodLarvae,
-              brood_yngel: broodYngel,
-              brood_drones: broodDrones,
-              brood_frames: broodFrames || null,
-            },
-            treatmentContext: {
-              performed_actions: performedActions,
-            },
-            observedAt: observedAt || varroaScan.scannedAt,
-            images: [
-              ...(varroaImageUrl ? [varroaImageUrl] : []),
-              ...(varroaAnnotatedUrl ? [varroaAnnotatedUrl] : []),
-              ...(allPhotos.length > 0 ? allPhotos : []),
-            ],
-          });
+          await recordVarroaObservation(supabase, observationInput);
         } catch (e) {
           console.error('[varroa] record observation failed:', e);
+          const {
+            VarroaRpcNotFoundError,
+            VarroaNetworkError,
+            queuePendingObservation,
+          } = await import('@/lib/varroa');
+          if (e instanceof VarroaRpcNotFoundError) {
+            queuePendingObservation(observationInput, 'rpc_not_found');
+            setLastCommand('Varroa-observasjon ikke lagret – venter på oppdatering');
+            announce('Varroa-observasjonen vil bli synkronisert automatisk senere.');
+          } else if (e instanceof VarroaNetworkError) {
+            queuePendingObservation(observationInput, 'network');
+            setLastCommand('Ingen nettverk – varroa-observasjon lagret lokalt');
+            announce('Ingen nettverk. Observasjonen synkroniseres automatisk.');
+          } else {
+            queuePendingObservation(observationInput, 'error');
+            setLastCommand('Varroa-observasjon kunne ikke lagres – prøv igjen senere');
+            announce('Varroa-observasjonen ble ikke lagret, men er sikkerhetstyrt lokalt.');
+          }
         }
       }
 

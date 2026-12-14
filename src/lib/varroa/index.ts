@@ -21,7 +21,19 @@ export { scanVarroaImage, computeRisk, averageConfidence } from "./scanClient";
 export {
   recordVarroaObservation,
   type ObservationRecordResult,
+  VarroaRpcNotFoundError,
+  VarroaNetworkError,
+  VarroaObservationError,
 } from "./observationRecorder";
+export {
+  queuePendingObservation,
+  getPendingObservations,
+  removePendingObservation,
+  clearPendingObservations,
+  replayPendingObservations,
+  type PendingObservation,
+  type PendingObservationErrorType,
+} from "./observationQueue";
 export {
   compressVarroaImage,
   validateVarroaImage,
