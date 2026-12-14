@@ -8,11 +8,13 @@ import Link from 'next/link';
 import { Warehouse, Store } from 'lucide-react';
 import { useOffline } from '@/context/OfflineContext';
 import { resolveAccess, getUserRole } from '@/lib/access';
+import { computeRisk } from '@/lib/varroa';
 
 export default function HiveDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const [hive, setHive] = useState<any>(null);
   const [logs, setLogs] = useState<any[]>([]);
   const [inspections, setInspections] = useState<any[]>([]);
+  const [varroaObservations, setVarroaObservations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [accessDenied, setAccessDenied] = useState<string | null>(null);
   const [expandedInspectionId, setExpandedInspectionId] = useState<string | null>(null);
@@ -346,6 +348,19 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
       } catch {}
     } else if (inspectionsData) {
       setInspections(inspectionsData);
+    }
+
+    // Fetch Varroa observations
+    try {
+      const { data: varroaData } = await supabase
+        .from('varroa_observations')
+        .select('*')
+        .eq('hive_id', id)
+        .order('observed_at', { ascending: false });
+      if (varroaData) setVarroaObservations(varroaData);
+    } catch (varroaErr) {
+      // Varroa-tabellen kan mangle i eldre miljøer; ikke blokker siden.
+      console.warn('[hive detail] varroa observations not available:', varroaErr);
     }
     } catch (e) {
       console.error('[hive detail] fetchHiveDetails error:', e);
@@ -1909,6 +1924,86 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
             </table>
             {inspections.length === 0 && <p className="text-gray-500 italic mt-2">Ingen inspeksjoner.</p>}
         </div>
+
+        {/* Varroa Observations History */}
+        {varroaObservations.length > 0 && (
+          <div className="print:hidden">
+            <h3 className="text-lg font-bold text-gray-900 mb-3 flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-amber-500" /> Varroa-historikk
+            </h3>
+            <div className="space-y-3">
+              {varroaObservations.map((obs: any) => {
+                const miteCount = Number(obs?.mite_count ?? 0);
+                const risk = computeRisk(miteCount);
+                const obsDate = obs?.observed_at || obs?.created_at;
+                const images: string[] = Array.isArray(obs?.images)
+                  ? (obs.images as any[]).map((x: any) => String(x?.url || x || '')).filter(Boolean)
+                  : [];
+                return (
+                  <div
+                    key={obs.id}
+                    className="bg-white rounded-xl border border-gray-200 shadow-sm p-4"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="bg-amber-50 p-2 rounded-lg text-center min-w-[3rem]">
+                          <div className="text-xs text-amber-600 uppercase font-bold">
+                            {obsDate ? new Date(obsDate).toLocaleString('default', { month: 'short' }) : ''}
+                          </div>
+                          <div className="text-lg font-bold text-amber-900">
+                            {obsDate ? new Date(obsDate).getDate() : ''}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-2xl font-extrabold text-amber-900">{miteCount}</span>
+                            <span className="text-xs text-amber-700">midd</span>
+                            <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${risk.color}`}>
+                              Risiko: {risk.label}
+                            </span>
+                          </div>
+                          <p className="text-xs text-gray-500 mt-1">
+                            {obsDate
+                              ? new Date(obsDate).toLocaleString('no-NO', {
+                                  day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+                                })
+                              : ''}
+                            {obs?.method ? ` · Metode: ${obs.method}` : ''}
+                            {obs?.confidence != null ? ` · Konfidens: ${Math.round(Number(obs.confidence) * 100)}%` : ''}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                    {(obs?.bees_estimate != null || obs?.brood_frames != null) && (
+                      <div className="mt-3 flex flex-wrap gap-4 text-xs text-gray-600">
+                        {obs?.bees_estimate != null && (
+                          <span>Biestimat: {Number(obs.bees_estimate).toLocaleString('no-NO')}</span>
+                        )}
+                        {obs?.brood_frames != null && (
+                          <span>Yngelrammer: {obs.brood_frames}</span>
+                        )}
+                      </div>
+                    )}
+                    {images.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {images.map((src, i) => (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => openImagePopup(src)}
+                            className="w-16 h-16 rounded-lg overflow-hidden border border-gray-200 hover:ring-2 hover:ring-honey-400 transition"
+                          >
+                            <img src={src} alt={`Varroa ${i + 1}`} className="w-full h-full object-cover" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Logs Section (Restored & Filtered for Movements/Important Events) */}
         {logs.length > 0 && (
