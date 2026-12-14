@@ -195,13 +195,19 @@ export default function VarroaScanPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
             <div className="text-xs font-bold text-gray-500 uppercase mb-2">Bilde</div>
-            <div className="aspect-video bg-gray-50 border border-dashed border-gray-300 rounded-lg flex items-center justify-center overflow-hidden">
+            <div className="aspect-video bg-gray-50 border border-dashed border-gray-300 rounded-lg flex items-center justify-center overflow-hidden relative">
               {result ? (
-                canvasReady ? (
-                  <canvas ref={canvasRef} className="max-w-full max-h-full object-contain" />
-                ) : (
-                  <img src={preview ?? ''} alt="Varroa resultat" className="w-full h-full object-contain" />
-                )
+                <>
+                  {/* Canvas rendres alltid slik at drawBoxes kan tegne på det */}
+                  <canvas
+                    ref={canvasRef}
+                    className={`max-w-full max-h-full object-contain transition-opacity ${canvasReady ? 'opacity-100' : 'opacity-0'}`}
+                  />
+                  {/* Fallback: vis vanlig <img> inntil canvas er klar */}
+                  {!canvasReady && (
+                    <img src={preview ?? ''} alt="Varroa resultat" className="w-full h-full object-contain absolute inset-0" />
+                  )}
+                </>
               ) : preview ? (
                 <img src={preview} alt="Varroa preview" className="w-full h-full object-contain" />
               ) : (

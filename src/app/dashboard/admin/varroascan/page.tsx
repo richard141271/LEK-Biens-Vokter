@@ -493,7 +493,7 @@ function Workplane({
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-0 h-[calc(100vh-65px)]">
         {/* Bilde-område */}
-        <div className="lg:col-span-2 bg-gray-950 p-4 overflow-auto flex flex-col">
+        <div className="lg:col-span-2 bg-gray-950 p-4 flex flex-col overflow-hidden min-h-[50vh] lg:min-h-0">
           {/* Verktøylinje */}
           <div className="flex flex-wrap items-center gap-2 mb-3">
             <div className="flex items-center gap-1 bg-gray-800 rounded-lg p-1">
@@ -538,7 +538,7 @@ function Workplane({
           </div>
 
           {/* Canvas */}
-          <div ref={containerRef} className="flex-1 flex items-center justify-center overflow-auto bg-black/50 rounded-lg p-2 relative">
+          <div ref={containerRef} className="flex-1 min-h-0 flex items-center justify-center overflow-auto bg-black/50 rounded-lg p-2 relative">
             <canvas
               ref={canvasRef}
               onClick={handleCanvasClick}
