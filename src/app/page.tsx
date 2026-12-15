@@ -203,6 +203,26 @@ export default function Home() {
  </div>
  </div>
 
+ {/* LEK-VarroaScan™ gratis-kort */}
+ <div className="mt-8 bg-gradient-to-br from-amber-500 to-orange-600 rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 overflow-hidden border border-amber-400 group relative">
+   <div className="h-40 flex items-center justify-center relative overflow-hidden p-4">
+     <Image src="/icon.png" alt="LEK-VarroaScan™" fill sizes="600px" className="object-contain drop-shadow-lg group-hover:scale-110 transition-transform duration-500" />
+   </div>
+   <div className="p-8">
+     <h2 className="text-2xl font-bold text-white mb-3">LEK-VarroaScan™</h2>
+     <p className="text-amber-50 mb-6">
+       Ta bilde av et bunnbrett, få tellet midd — helt gratis. Ingen innlogging kreves.
+       Kunstig intelligens gjør jobben for deg.
+     </p>
+     <Link
+       href="/varroa-gratis"
+       className="block w-full text-center bg-white hover:bg-amber-50 text-orange-600 font-bold py-3 px-4 rounded-xl transition-colors shadow-md"
+     >
+       Ta bilde av et bunnbrett — få tellet midd gratis her
+     </Link>
+   </div>
+ </div>
+
  {/* Grunneier-kort */}
  <div className="mt-8 bg-white rounded-2xl shadow-xl hover:shadow-2xl transition-all duration-300 overflow-hidden border border-gray-100 group relative">
  <div className="h-48 bg-slate-50 flex items-center justify-center relative overflow-hidden p-4">
