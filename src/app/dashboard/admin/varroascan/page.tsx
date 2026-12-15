@@ -57,6 +57,23 @@ const STATUS_META: Record<string, { label: string; color: string }> = {
   ignored: { label: 'Ignorert', color: 'bg-gray-200 text-gray-500' },
 };
 
+// Bestemmer kilden til en innsending basert på image_path.
+//   - public/...   → Offentlig skanning (uregistrert bruker, /varroa-gratis)
+//   - vision/...   → Kube-inspeksjon (/hives/[id]/new-inspection)
+//   - {uuid}/...   → Frittstående skanning (dashboard/smittevern/varroa)
+type SourceKey = 'public' | 'hive' | 'standalone';
+const SOURCE_META: Record<SourceKey, { label: string; color: string }> = {
+  public: { label: 'Offentlig', color: 'bg-orange-100 text-orange-800' },
+  hive: { label: 'Kube-inspeksjon', color: 'bg-blue-100 text-blue-800' },
+  standalone: { label: 'Frittstående', color: 'bg-green-100 text-green-800' },
+};
+
+function getSource(imagePath: string): SourceKey {
+  if (imagePath.startsWith('public/')) return 'public';
+  if (imagePath.startsWith('vision/')) return 'hive';
+  return 'standalone';
+}
+
 type Tool = 'auto' | 'draw' | 'pan';
 
 export default function VarroaScanAdminPage() {
@@ -228,6 +245,7 @@ export default function VarroaScanAdminPage() {
             <thead className="bg-gray-50 text-gray-500 text-xs uppercase">
               <tr>
                 <th className="text-left px-4 py-3">Bilde</th>
+                <th className="text-left px-4 py-3">Kilde</th>
                 <th className="text-left px-4 py-3">Status</th>
                 <th className="text-left px-4 py-3">Midd (AI)</th>
                 <th className="text-left px-4 py-3">Kvalitet</th>
@@ -238,7 +256,7 @@ export default function VarroaScanAdminPage() {
             <tbody>
               {submissions.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-8 text-center text-gray-400">
+                  <td colSpan={7} className="px-4 py-8 text-center text-gray-400">
                     Ingen innsendinger med dette filteret.
                   </td>
                 </tr>
@@ -247,6 +265,17 @@ export default function VarroaScanAdminPage() {
                   <tr key={s.id} className="border-t border-gray-100 hover:bg-gray-50">
                     <td className="px-4 py-3">
                       <img src={s.image_url} alt="" className="w-16 h-16 object-cover rounded" />
+                    </td>
+                    <td className="px-4 py-3">
+                      {(() => {
+                        const src = getSource(s.image_path);
+                        const meta = SOURCE_META[src];
+                        return (
+                          <span className={`text-xs font-bold px-2 py-1 rounded-full ${meta.color}`}>
+                            {meta.label}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="px-4 py-3">
                       <span className={`text-xs font-bold px-2 py-1 rounded-full ${STATUS_META[s.status]?.color}`}>
@@ -691,9 +720,36 @@ function Workplane({
             </button>
           </div>
 
-          <div className="pt-2 border-t border-gray-800 text-xs text-gray-500">
+          <div className="pt-2 border-t border-gray-800 text-xs text-gray-500 space-y-1">
+            {(() => {
+              const src = getSource(submission.image_path);
+              const meta = SOURCE_META[src];
+              return (
+                <div className="flex items-center gap-2">
+                  <span className="text-gray-400">Kilde:</span>
+                  <span className={`font-bold px-1.5 py-0.5 rounded ${meta.color}`}>
+                    {meta.label}
+                  </span>
+                </div>
+              );
+            })()}
+            <div>
+              Eier:{' '}
+              {submission.owner_id ? (
+                <span className="text-gray-300 font-mono">{submission.owner_id.slice(0, 8)}…</span>
+              ) : (
+                <span className="text-orange-400 font-bold">Uregistrert (offentlig)</span>
+              )}
+            </div>
+            <div>AI midd: <span className="text-gray-300 font-bold">{submission.ai_mite_count}</span></div>
+            <div>
+              Kvalitet: <span className="text-gray-300">{Math.round((submission.quality_score || 0) * 100)}%</span>
+            </div>
             <div>Opprettet: {new Date(submission.created_at).toLocaleString('nb-NO')}</div>
             <div>Modell: {submission.model_version}</div>
+            <div className="break-all font-mono text-[10px] text-gray-600 pt-1">
+              {submission.image_path}
+            </div>
           </div>
         </div>
       </div>

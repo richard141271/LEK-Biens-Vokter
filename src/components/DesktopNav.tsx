@@ -40,7 +40,8 @@ export default function DesktopNav() {
  pathname.startsWith('/admin') ||
  pathname.startsWith('/mattilsynet') ||
  pathname.startsWith('/dashboard/admin') ||
- pathname.startsWith('/dashboard/mattilsynet')) return null;
+ pathname.startsWith('/dashboard/mattilsynet') ||
+ pathname === '/varroa-gratis') return null;
 
  const isActive = (path: string) => pathname === path || pathname.startsWith(path + '/');
 

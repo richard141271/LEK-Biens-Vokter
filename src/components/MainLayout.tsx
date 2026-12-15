@@ -18,7 +18,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
                       pathname.startsWith('/admin') ||
                       pathname.startsWith('/mattilsynet') ||
                       pathname.startsWith('/dashboard/admin') ||
-                      pathname.startsWith('/dashboard/mattilsynet');
+                      pathname.startsWith('/dashboard/mattilsynet') ||
+                      pathname === '/varroa-gratis';
 
   return (
     <div className={`${isFullWidth ? 'md:pl-0' : 'md:pl-64'} min-h-screen`}>

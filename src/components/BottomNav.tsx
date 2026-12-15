@@ -111,7 +111,8 @@ export default function BottomNav() {
  pathname.startsWith('/feedback') ||
  pathname === '/lei-en-kube' ||
  pathname.startsWith('/info/') ||
- pathname.startsWith('/survey')
+ pathname.startsWith('/survey') ||
+ pathname === '/varroa-gratis'
  ) return null;
 
  const isActive = (path: string) => pathname === path || pathname.startsWith(path + '/');

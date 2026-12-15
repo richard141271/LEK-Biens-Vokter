@@ -76,7 +76,8 @@ export default function Header({ isStagingHost }: HeaderProps) {
  pathname.startsWith('/admin') ||
  pathname.startsWith('/mattilsynet') ||
  pathname.startsWith('/dashboard/admin') ||
- pathname.startsWith('/dashboard/mattilsynet')) return null;
+ pathname.startsWith('/dashboard/mattilsynet') ||
+ pathname === '/varroa-gratis') return null;
 
  if (!mounted) return null;
 
