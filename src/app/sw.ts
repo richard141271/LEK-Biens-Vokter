@@ -89,6 +89,15 @@ const serwist = new Serwist({
       matcher: ({ sameOrigin }) => !sameOrigin,
       handler: new NetworkOnly(),
     },
+    // API-forespørsler returnerer alltid dynamiske data (f.eks.
+    // varroa-innsendinger, admin-lister). IKKE cache dem — ellers
+    // viser admin-siden gamle data etter nye innsendinger er laget.
+    // Alltid gå direkte til nettverket.
+    {
+      matcher: ({ sameOrigin, url: { pathname } }) =>
+        sameOrigin && pathname.startsWith("/api/"),
+      handler: new NetworkOnly(),
+    },
     ...defaultCache,
   ],
 });

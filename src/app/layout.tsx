@@ -85,7 +85,16 @@ export default async function RootLayout({
                       if (refreshing || swReloaded) return;
                       refreshing = true;
                       sessionStorage.setItem('sw_reloaded', '1');
-                      window.location.reload();
+                      // Tøm alle cacher før reload slik at gammel API-data
+                      // (f.eks. varroa-innsendinger) ikke vises etter at en
+                      // ny SW tar over.
+                      if (caches && caches.keys) {
+                        caches.keys().then(function (keys) {
+                          return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                        }).then(function () { window.location.reload(); });
+                      } else {
+                        window.location.reload();
+                      }
                     });
                     navigator.serviceWorker.register('/sw.js?v=${process.env.NEXT_PUBLIC_BUILD_REVISION || Date.now()}', { scope: '/' }).then(function (reg) {
                       // IKKE kall reg.update() her — nettleseren sjekker
