@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDetector, DetectorError } from "@/lib/vision";
+import { createClient } from "@/utils/supabase/server";
+import { createAdminClient } from "@/utils/supabase/admin";
 
 /**
  * Vision analyze API — bruker den utbyttbare Detector-motoren.
@@ -10,6 +12,10 @@ import { getDetector, DetectorError } from "@/lib/vision";
  *      nettleseren — slik unngår vi å sende flere MB gjennom Vercel.
  *   2. Gi URL-en til motoren (Roboflow Workflow henter bildet selv).
  *   3. Returner tellingen + boksene.
+ *
+ * Hvis `imagePath` også sendes med (f.eks. fra kube-inspeksjon), lagres
+ * resultatet i `varroa_submissions` slik at det blir synlig i admin.
+ * (Frittstående varroa-skann bruker i stedet /api/varroa/submit.)
  *
  * Bakoverkompatibilitet: aksepterer også multipart/form-data med feltet
  * `image` (fil), laster den opp til storage og henter URL — i tilfelle
@@ -29,12 +35,14 @@ export async function POST(req: NextRequest) {
     const contentType = req.headers.get("content-type") || "";
 
     let imageUrl: string | null = null;
+    let imagePath: string | null = null;
 
     if (contentType.includes("application/json")) {
       // Ny flyt: nettleseren har allerede lastet opp bildet til Storage
       // og sender kun den offentlige URL-en.
       const body = await req.json().catch(() => ({}));
       imageUrl = typeof body?.imageUrl === "string" ? body.imageUrl.trim() : "";
+      imagePath = typeof body?.imagePath === "string" ? body.imagePath.trim() : "";
     } else if (contentType.includes("multipart/form-data")) {
       // Bakoverkompatibel: klienten sender filen, vi laster den opp.
       const form = await req.formData();
@@ -56,6 +64,7 @@ export async function POST(req: NextRequest) {
           .from("inspection-images")
           .getPublicUrl(path);
         imageUrl = pub.publicUrl;
+        imagePath = path;
       }
     }
 
@@ -76,6 +85,54 @@ export async function POST(req: NextRequest) {
 
     // Kjør motoren med URL-en.
     const result = await getDetector().analyze(imageUrl);
+
+    // Hvis imagePath er oppgitt, lagre innsendingen til varroa_submissions
+    // slik at admin kan kvalitetsikre den. Dette er viktig: kube-inspeksjons-
+    // flyten kaller /api/vision/analyze (ikke /api/varroa/submit), så uten
+    // dette steget ville ikke disse skanningene noen gang dukket opp i admin.
+    if (imagePath) {
+      try {
+        const supabase = await createClient();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+
+        const boxes = result.boxes || [];
+        const qualityScore =
+          boxes.length === 0
+            ? 0.1
+            : Math.round(
+                (boxes.reduce((acc, b) => acc + b.confidence, 0) / boxes.length) * 1000,
+              ) / 1000;
+
+        const admin = await createAdminClient();
+        await admin
+          .from("varroa_submissions")
+          .insert({
+            owner_id: user?.id ?? null,
+            image_url: imageUrl,
+            image_path: imagePath,
+            status: "new",
+            ai_mite_count: result.count,
+            ai_annotations: boxes.map((b) => ({
+              x: b.x,
+              y: b.y,
+              width: b.width,
+              height: b.height,
+              confidence: b.confidence,
+            })),
+            manual_annotations: [],
+            model_version: result.modelVersion,
+            quality_score: qualityScore,
+          })
+          .select("id")
+          .single();
+      } catch (saveErr) {
+        // Ikke krasj svar til klienten hvis lagringen feiler — resultatet
+        // er fortsatt gyldig. Logg det slik at det kan etterfølges.
+        console.error("vision/analyze: kunne ikke lagre varroa-innsending:", saveErr);
+      }
+    }
 
     return NextResponse.json(result);
   } catch (error) {

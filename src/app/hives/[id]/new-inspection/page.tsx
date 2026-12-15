@@ -1876,7 +1876,9 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       setVarroaImageUrl(imageUrl);
 
       // 4) Kall AI-motoren — vi sender kun URL-en (lite JSON-forespørsel).
-      const result = await scanVarroaImage(imageUrl);
+      //    Sender også imagePath slik at analysen blir lagret i
+      //    varroa_submissions og dukker opp i admin.
+      const result = await scanVarroaImage(imageUrl, varroaPath);
       setVarroaScan(result);
 
       // 5) Annoter bildet (tegn bokser) og last opp det annoterte bildet.

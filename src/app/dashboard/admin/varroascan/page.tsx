@@ -69,6 +69,7 @@ export default function VarroaScanAdminPage() {
   const [filter, setFilter] = useState<string>('');
   const [current, setCurrent] = useState<Submission | null>(null);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -84,20 +85,41 @@ export default function VarroaScanAdminPage() {
     return () => { active = false; };
   }, [router, supabase]);
 
+  // Cache-busting: legg til timestamp i URL slik at Service Worker (og
+  // eventuelle mellomliggende cacher) IKKE returnerer gamle svar. Dette
+  // sikrer at admin alltid viser nyeste innsendinger, selv hvis en gammel
+  // SW-versjon fortsatt er aktiv i brukerens nettleser.
   const loadList = useCallback(async () => {
-    const params = new URLSearchParams();
-    if (filter) params.set('status', filter);
-    const res = await fetch(`/api/varroa/submissions?${params}`);
-    if (!res.ok) return;
-    const data = await res.json();
-    setSubmissions(data.submissions || []);
-    setCounts(data.counts || {});
+    setRefreshing(true);
+    try {
+      const params = new URLSearchParams();
+      if (filter) params.set('status', filter);
+      params.set('_t', String(Date.now()));
+      const res = await fetch(`/api/varroa/submissions?${params}`, {
+        cache: 'no-store',
+        headers: { 'Cache-Control': 'no-cache' },
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      setSubmissions(data.submissions || []);
+      setCounts(data.counts || {});
+    } finally {
+      setRefreshing(false);
+    }
   }, [filter]);
 
   useEffect(() => { loadList(); }, [loadList]);
 
+  // Auto-refresh: hent listen hvert 15. sekund slik at nye innsendinger
+  // dukker opp automatisk uten at admin må trykke F5.
+  useEffect(() => {
+    if (!isAdmin) return;
+    const id = setInterval(() => { loadList(); }, 15000);
+    return () => clearInterval(id);
+  }, [isAdmin, loadList]);
+
   const openNext = async () => {
-    const res = await fetch('/api/varroa/submissions/next');
+    const res = await fetch(`/api/varroa/submissions/next?_t=${Date.now()}`, { cache: 'no-store' });
     const data = await res.json();
     if (data.submission) {
       setCurrent(data.submission);
@@ -105,7 +127,7 @@ export default function VarroaScanAdminPage() {
   };
 
   const openSubmission = async (id: string) => {
-    const res = await fetch(`/api/varroa/submissions/${id}`);
+    const res = await fetch(`/api/varroa/submissions/${id}?_t=${Date.now()}`, { cache: 'no-store' });
     const data = await res.json();
     if (data.submission) setCurrent(data.submission);
   };
@@ -151,6 +173,15 @@ export default function VarroaScanAdminPage() {
               <p className="text-gray-400 text-sm">Gjennomgå og kvalitetsikre innsendinger</p>
             </div>
           </div>
+          <button
+            onClick={loadList}
+            disabled={refreshing}
+            className="flex items-center gap-2 px-4 py-2 bg-gray-700 hover:bg-gray-600 disabled:opacity-50 rounded-lg text-sm font-bold transition-colors"
+            title="Oppdater listen manuelt"
+          >
+            <RotateCcw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
+            Oppdater
+          </button>
         </div>
       </header>
 

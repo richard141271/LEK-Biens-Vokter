@@ -58,14 +58,24 @@ export function averageConfidence(
  * sparer tid.
  *
  * @param imageUrl - offentlig https-URL til bunnbrett-bildet
+ * @param imagePath - (valgfritt) stien i Storage-bucketen. Hvis oppgitt,
+ *                    lagres skanningsresultatet i `varroa_submissions`
+ *                    slik at det blir synlig i admin. Brukes av kube-
+ *                    inspeksjonsflyten.
  * @returns `VarroaScanResult` med risiko og konfidens
  * @throws Error hvis API-et svarer med feil
  */
-export async function scanVarroaImage(imageUrl: string): Promise<VarroaScanResult> {
+export async function scanVarroaImage(
+  imageUrl: string,
+  imagePath?: string,
+): Promise<VarroaScanResult> {
+  const body: Record<string, string> = { imageUrl };
+  if (imagePath) body.imagePath = imagePath;
+
   const res = await fetch("/api/vision/analyze", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ imageUrl }),
+    body: JSON.stringify(body),
   });
 
   if (!res.ok) {
