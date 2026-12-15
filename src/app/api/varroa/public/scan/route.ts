@@ -74,6 +74,14 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const contentType = req.headers.get("content-type") ?? "";
+    if (!contentType.startsWith("multipart/form-data")) {
+      return NextResponse.json(
+        { error: "Forventet multipart/form-data med et bilde." },
+        { status: 400 },
+      );
+    }
+
     const formData = await req.formData();
     const file = formData.get("file");
     if (!file || !(file instanceof File)) {
