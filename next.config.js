@@ -59,6 +59,12 @@ const nextConfig = {
     "tailwind-merge",
   ],
   serverExternalPackages: ["puppeteer", "@sparticuz/chromium"],
+  webpack: (config) => {
+    // onnxruntime-node krever glibc og fungerer ikke på Alpine.
+    // Bytter til onnxruntime-web (WASM) som fungerer på Alpine.
+    config.resolve.alias["onnxruntime-node"] = "onnxruntime-web";
+    return config;
+  },
   async headers() {
     const noCacheHeaders = [
       { key: "Cache-Control", value: "public, max-age=0, must-revalidate" },
