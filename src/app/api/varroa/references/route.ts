@@ -27,6 +27,33 @@ async function requireAdmin() {
 }
 
 /**
+ * Bygger en korrekt, miljø-spesifikk URL for en referanse.
+ *
+ * image_path forteller hvor bildet ligger:
+ *   - public/...        → varroa-public-images bucket
+ *   - vision/{uuid}/... → varroa-images bucket
+ *   - {uuid}/...        → varroa-images bucket (frittstående)
+ *   - varroa-demo-*.jpg → statisk fil i /varroa-samples/
+ *
+ * Vi bruker gjeldende miljøs SUPABASE_URL slik at URL-en alltid er korrekt,
+ * selv om referansen ble opprettet i et annet miljø (f.eks. kopiert fra
+ * staging til prod).
+ */
+function buildReferenceUrl(imagePath: string): string {
+  // Demo-bilder er statiske filer som følger med appen.
+  if (/^varroa-demo-\d+\.jpg$/.test(imagePath)) {
+    return `/varroa-samples/${imagePath}`;
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!supabaseUrl) return imagePath;
+
+  const isPublic = imagePath.startsWith("public/");
+  const bucket = isPublic ? "varroa-public-images" : "varroa-images";
+  return `${supabaseUrl}/storage/v1/object/public/${bucket}/${imagePath}`;
+}
+
+/**
  * GET /api/varroa/references
  *
  * Lister alle bunnbrett-referanser (admin-only).
@@ -45,7 +72,13 @@ export async function GET() {
     return NextResponse.json({ error: "Kunne ikke hente referanser" }, { status: 500 });
   }
 
-  return NextResponse.json({ references: data || [] }, { status: 200 });
+  // Rekonstruer image_url for gjeldende miljø (unngår hardkodede staging-URL-er).
+  const references = (data || []).map((r) => ({
+    ...r,
+    image_url: buildReferenceUrl(r.image_path),
+  }));
+
+  return NextResponse.json({ references }, { status: 200 });
 }
 
 /**

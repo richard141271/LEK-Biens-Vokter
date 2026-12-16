@@ -98,7 +98,7 @@ export default function VarroaScanAdminPage() {
       const role = await getUserRole(supabase, user.id);
       if (role !== 'admin') { await supabase.auth.signOut(); router.push('/admin'); return; }
       if (active) setIsAdmin(true);
-      await loadList();
+      await Promise.all([loadList(), loadReferences()]);
       if (active) setLoading(false);
     })();
     return () => { active = false; };
