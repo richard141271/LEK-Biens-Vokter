@@ -87,6 +87,8 @@ export default function VarroaScanAdminPage() {
   const [current, setCurrent] = useState<Submission | null>(null);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [references, setReferences] = useState<Array<{ id: string; image_url: string; image_path: string; created_at: string }>>([]);
+  const [showReferences, setShowReferences] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -159,6 +161,26 @@ export default function VarroaScanAdminPage() {
       setExportMsg(`Eksporterte ${data.exported} bilder til Roboflow.`);
     }
     await loadList();
+  };
+
+  const loadReferences = useCallback(async () => {
+    const res = await fetch('/api/varroa/references', { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      setReferences(data.references || []);
+    }
+  }, []);
+
+  const deleteReference = async (id: string) => {
+    const res = await fetch(`/api/varroa/references/${id}`, { method: 'DELETE' });
+    if (res.ok) {
+      setReferences((r) => r.filter((ref) => ref.id !== id));
+    }
+  };
+
+  const toggleReferences = async () => {
+    if (!showReferences) await loadReferences();
+    setShowReferences((s) => !s);
   };
 
   if (loading) {
@@ -311,6 +333,50 @@ export default function VarroaScanAdminPage() {
             </tbody>
           </table>
         </div>
+
+        {/* Bunnbrett-referanser */}
+        <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+          <button
+            onClick={toggleReferences}
+            className="w-full px-4 py-3 flex items-center justify-between hover:bg-gray-50"
+          >
+            <span className="font-bold text-gray-800">
+              ⭐ Bunnbrett-referanser ({references.length})
+            </span>
+            <ChevronRight className={`w-5 h-5 text-gray-400 transition-transform ${showReferences ? 'rotate-90' : ''}`} />
+          </button>
+          {showReferences && (
+            <div className="p-4 border-t border-gray-100">
+              <p className="text-xs text-gray-500 mb-3">
+                Disse bildene brukes til å avgjøre om et nytt bilde er et bunnbrett.
+                Jo flere referanser, desto mer nøyaktig. Legg til referanser fra
+                arbeidsflaten (åpne en innsending → "Lagre som bunnbrett-referanse").
+              </p>
+              {references.length === 0 ? (
+                <p className="text-sm text-gray-400 italic">Ingen referanser ennå.</p>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-3">
+                  {references.map((ref) => (
+                    <div key={ref.id} className="relative group">
+                      <img
+                        src={ref.image_url}
+                        alt=""
+                        className="w-full h-24 object-cover rounded-lg border border-gray-200"
+                      />
+                      <button
+                        onClick={() => deleteReference(ref.id)}
+                        className="absolute top-1 right-1 w-6 h-6 bg-red-500 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-xs"
+                        title="Fjern referanse"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </main>
     </div>
   );
@@ -341,6 +407,8 @@ function Workplane({
   const [reAnalyzing, setReAnalyzing] = useState(false);
   const [reAnalyzeResult, setReAnalyzeResult] = useState<any>(null);
   const [history, setHistory] = useState<Submission['manual_annotations'][]>([]);
+  const [addingReference, setAddingReference] = useState(false);
+  const [referenceMsg, setReferenceMsg] = useState<string | null>(null);
 
   // manual_annotations starter som en kopi av ai_annotations hvis tom.
   const [manual, setManual] = useState<Submission['manual_annotations']>(
@@ -518,6 +586,27 @@ function Workplane({
 
   const setStatus = async (status: string) => {
     await save({ status });
+  };
+
+  const addAsReference = async () => {
+    setAddingReference(true);
+    setReferenceMsg(null);
+    try {
+      const res = await fetch('/api/varroa/references', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ submissionId: submission.id }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setReferenceMsg('Lagt til som bunnbrett-referanse!');
+      } else {
+        setReferenceMsg(data.error || 'Kunne ikke legge til referanse');
+      }
+    } catch {
+      setReferenceMsg('Nettverksfeil');
+    }
+    setAddingReference(false);
   };
 
   const reAnalyze = async () => {
@@ -718,6 +807,22 @@ function Workplane({
             >
               Merk som dårlig bilde
             </button>
+            <button
+              onClick={addAsReference}
+              disabled={addingReference}
+              className="w-full px-4 py-2.5 bg-emerald-700 rounded font-bold text-sm hover:bg-emerald-600 disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              {addingReference ? (
+                <><RotateCcw className="w-4 h-4 animate-spin" /> Legger til...</>
+              ) : (
+                <>⭐ Lagre som bunnbrett-referanse</>
+              )}
+            </button>
+            {referenceMsg && (
+              <div className={`text-xs text-center ${referenceMsg.includes('!') ? 'text-emerald-400' : 'text-red-400'}`}>
+                {referenceMsg}
+              </div>
+            )}
           </div>
 
           <div className="pt-2 border-t border-gray-800 text-xs text-gray-500 space-y-1">
