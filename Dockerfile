@@ -15,6 +15,10 @@ COPY package*.json ./
 ENV PUPPETEER_SKIP_DOWNLOAD=true
 RUN npm ci
 
+# onnxruntime-node krever glibc og fungerer ikke på Alpine.
+# Erstatt det med onnxruntime-web (WASM) som fungerer på Alpine.
+RUN echo "module.exports = require('onnxruntime-web');" > node_modules/onnxruntime-node/dist/index.js
+
 COPY . .
 
 # Build-revision (for debugging i appen)
@@ -50,6 +54,10 @@ ENV PUPPETEER_SKIP_DOWNLOAD=true \
 
 COPY --from=builder /app/package*.json ./
 RUN npm ci --omit=dev
+
+# onnxruntime-node krever glibc og fungerer ikke på Alpine.
+# Erstatt det med onnxruntime-web (WASM) som fungerer på Alpine.
+RUN echo "module.exports = require('onnxruntime-web');" > node_modules/onnxruntime-node/dist/index.js
 
 COPY --from=builder /app/.next ./.next
 COPY --from=builder /app/public ./public
