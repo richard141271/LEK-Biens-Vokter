@@ -27,13 +27,23 @@ async function requireAdmin() {
 }
 
 /**
- * Bygger en korrekt, miljø-spesifikk URL for en referanse.
+ * Bestemmer hvilken storage-bucket et bilde ligger i, basert på image_path.
  *
- * image_path forteller hvor bildet ligger:
- *   - public/...        → varroa-public-images bucket
- *   - vision/{uuid}/... → varroa-images bucket
- *   - {uuid}/...        → varroa-images bucket (frittstående)
- *   - varroa-demo-*.jpg → statisk fil i /varroa-samples/
+ * image_path-prefix → bucket:
+ *   - public/...        → varroa-public-images  (offentlig skanning)
+ *   - vision/...        → inspection-images      (kube-inspeksjon)
+ *   - {uuid}/...        → varroa-training-images (frittstående skanning)
+ *   - varroa-demo-*.jpg → (statisk fil, ingen bucket)
+ */
+function getBucketForImagePath(imagePath: string): string | null {
+  if (/^varroa-demo-\d+\.jpg$/.test(imagePath)) return null;
+  if (imagePath.startsWith("public/")) return "varroa-public-images";
+  if (imagePath.startsWith("vision/")) return "inspection-images";
+  return "varroa-training-images";
+}
+
+/**
+ * Bygger en korrekt, miljø-spesifikk URL for en referanse.
  *
  * Vi bruker gjeldende miljøs SUPABASE_URL slik at URL-en alltid er korrekt,
  * selv om referansen ble opprettet i et annet miljø (f.eks. kopiert fra
@@ -48,8 +58,8 @@ function buildReferenceUrl(imagePath: string): string {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!supabaseUrl) return imagePath;
 
-  const isPublic = imagePath.startsWith("public/");
-  const bucket = isPublic ? "varroa-public-images" : "varroa-images";
+  const bucket = getBucketForImagePath(imagePath);
+  if (!bucket) return imagePath;
   return `${supabaseUrl}/storage/v1/object/public/${bucket}/${imagePath}`;
 }
 
@@ -129,16 +139,18 @@ export async function POST(req: NextRequest) {
   }
 
   // Last ned bildet fra storage.
-  // Offentlige bilder (public/...) ligger i varroa-public-images bucket.
-  // Andre bilder ligger i varroa-images bucket.
-  const isPublic = imagePath.startsWith("public/");
-  const bucket = isPublic ? "varroa-public-images" : "varroa-images";
+  // Bucket bestemmes av image_path-prefix (se getBucketForImagePath).
+  const bucket = getBucketForImagePath(imagePath);
+  if (!bucket) {
+    return NextResponse.json({ error: "Kan ikke bruke dette bildet som referanse" }, { status: 400 });
+  }
 
   const { data: fileData, error: dlErr } = await adminClient.storage
     .from(bucket)
     .download(imagePath);
 
   if (dlErr || !fileData) {
+    console.error("[references] Download failed", { bucket, imagePath, dlErr });
     return NextResponse.json({ error: "Kunne ikke laste ned bildet" }, { status: 500 });
   }
 
