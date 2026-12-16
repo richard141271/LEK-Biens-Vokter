@@ -14,7 +14,10 @@
  * kan legge til/fjerne referanser etterhvert som flere bilder skannes.
  */
 
-import { pipeline, RawImage, type ImageFeatureExtractionPipeline } from "@xenova/transformers";
+// Merk: @xenova/transformers importeres DYNAMISKT (se getExtractor/extractEmbedding)
+// for å unngå at onnxruntime-node lastes under Next.js-bygging.
+// onnxruntime-node krever glibc og fungerer ikke på Alpine.
+import type { ImageFeatureExtractionPipeline } from "@xenova/transformers";
 import { createAdminClient } from "@/utils/supabase/admin";
 
 // ── Konfigurasjon ──────────────────────────────────────────────────────────
@@ -49,12 +52,14 @@ let extractorPromise: Promise<ExtractorPipeline> | null = null;
 
 function getExtractor(): Promise<ExtractorPipeline> {
   if (!extractorPromise) {
-    extractorPromise = (pipeline("image-feature-extraction", MODEL_NAME) as Promise<ExtractorPipeline>)
-      .catch((err) => {
-        // Nullstill ved feil slik at vi kan prøve igjen.
-        extractorPromise = null;
-        throw err;
-      });
+    extractorPromise = (async () => {
+      const { pipeline } = await import("@xenova/transformers");
+      return (await pipeline("image-feature-extraction", MODEL_NAME)) as ExtractorPipeline;
+    })().catch((err) => {
+      // Nullstill ved feil slik at vi kan prøve igjen.
+      extractorPromise = null;
+      throw err;
+    });
   }
   return extractorPromise;
 }
@@ -123,6 +128,7 @@ export async function extractEmbedding(buffer: Buffer): Promise<Float32Array> {
   const extractor = await getExtractor();
   // @xenova/transformers pipeline aksepterer enten en filbane-streng
   // eller en RawImage-instans. Vi konverterer Buffer → Uint8Array → Blob → RawImage.
+  const { RawImage } = await import("@xenova/transformers");
   const blob = new Blob([new Uint8Array(buffer)]);
   const img = await RawImage.fromBlob(blob);
   const output = await extractor(img);
