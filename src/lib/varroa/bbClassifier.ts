@@ -20,6 +20,27 @@
 import type { ImageFeatureExtractionPipeline } from "@xenova/transformers";
 import { createAdminClient } from "@/utils/supabase/admin";
 
+// ── Runtime: bytt onnxruntime-node med onnxruntime-web (WASM) ──────────────
+// På Alpine mangler glibc, så den native onnxruntime-node kan ikke lastes.
+// Vi hører inn i Node sin modul-oppløsning og omdirigerer onnxruntime-node
+// til onnxruntime-web (som bruker WASM og fungerer på Alpine).
+// Dette gjøres først (før dynamisk import av @xenova/transformers).
+import Module from "module";
+
+const _originalResolve = (Module as any)._resolveFilename;
+if (_originalResolve && !(Module as any)._bbPatched) {
+  (Module as any)._resolveFilename = function (
+    request: string,
+    ...args: any[]
+  ) {
+    if (request === "onnxruntime-node") {
+      request = "onnxruntime-web";
+    }
+    return _originalResolve.call(this, request, ...args);
+  };
+  (Module as any)._bbPatched = true;
+}
+
 // ── Konfigurasjon ──────────────────────────────────────────────────────────
 
 /** CLIP-modell som brukes til feature extraction. */

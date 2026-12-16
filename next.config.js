@@ -58,7 +58,7 @@ const nextConfig = {
     "react-leaflet",
     "tailwind-merge",
   ],
-  serverExternalPackages: ["puppeteer", "@sparticuz/chromium"],
+  serverExternalPackages: ["puppeteer", "@sparticuz/chromium", "@xenova/transformers"],
   webpack: (config) => {
     // onnxruntime-node krever glibc og fungerer ikke på Alpine.
     // Bytter til onnxruntime-web (WASM) som fungerer på Alpine.
