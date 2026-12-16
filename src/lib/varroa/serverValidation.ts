@@ -189,8 +189,11 @@ function laplacianVariance(gray: Buffer, w: number, h: number): number {
  *   3. Minst 10 % grå/hvite piksler (selve brett-overflaten)
  *   4. Farget avfall/midd er jevnt fordelt over overflaten, ikke samlet i store
  *      klumper (som f.eks. vaktelegg-egg eller et enkelt stort objekt)
+ *   5. Ingen stor sammenhengende varmfarget region (bål, flammer, lyspærer)
+ *   6. Lav farge-entropi (bunnbrett har få dominerende farger, ikke et kaotisk
+ *      bilde med mange forskjellige farger som byrom, landskap, mennesker)
  *
- * Terskler er kalibrert mot 10+ ekte bilder og holdt løse slik at ekte
+ * Terskler er kalibrert mot 15+ ekte bilder og holdt løse slik at ekte
  * bunnbrett (både rene, skitne, grå og hvite) godkjennes.
  */
 function isLikelyBottomBoard(rgb: Buffer, w: number, h: number): { pass: boolean } {
@@ -201,6 +204,7 @@ function isLikelyBottomBoard(rgb: Buffer, w: number, h: number): { pass: boolean
   let satSum = 0;
   let lowSatCount = 0;
   const satArr = new Float32Array(pixelCount);
+  const isWarm = new Uint8Array(pixelCount);
 
   for (let i = 0; i < pixelCount; i++) {
     const r = rgb[i * 3]!;
@@ -218,6 +222,12 @@ function isLikelyBottomBoard(rgb: Buffer, w: number, h: number): { pass: boolean
     satArr[i] = sat;
     satSum += sat;
     if (sat < 0.15) lowSatCount++;
+
+    // Varmfarget piksel (rød/oransje/gul, metnet, lys) — bål, flammer, osv.
+    const max8 = Math.max(r, g, b);
+    const min8 = Math.min(r, g, b);
+    const sat8 = max8 === 0 ? 0 : (max8 - min8) / max8;
+    if (r > g && r > b && sat8 > 0.45 && max8 / 255 > 0.35) isWarm[i] = 1;
   }
 
   // 1. Dominerende farge må dekke minst 15 % av bildet (brett-overflaten).
@@ -237,8 +247,6 @@ function isLikelyBottomBoard(rgb: Buffer, w: number, h: number): { pass: boolean
   if (lowSatRatio < 0.10) return { pass: false };
 
   // 4. Farget innhold må være jevnt fordelt (ikke samlet i store klumper).
-  //    Deler bildet i 5×5 ruter og måler variasjonen i andel fargede piksler.
-  //    Vaktelegg-egg og store objekter gir høy variasjon; spredt avfall gir lav.
   const GRID = 5;
   const cellW = w / GRID;
   const cellH = h / GRID;
@@ -266,6 +274,51 @@ function isLikelyBottomBoard(rgb: Buffer, w: number, h: number): { pass: boolean
   const cv = mean > 0 ? Math.sqrt(variance) / mean : 0;
 
   if (cv > 0.85) return { pass: false };
+
+  // 5. Ingen stor sammenhengende varmfarget region (bål, flammer, osv.).
+  //    Finn største sammenhengende region av varmfargede piksler (4-vekt).
+  const visited = new Uint8Array(pixelCount);
+  let largestWarm = 0;
+  for (let i = 0; i < pixelCount; i++) {
+    if (isWarm[i] && !visited[i]) {
+      const queue: number[] = [i];
+      visited[i] = 1;
+      let size = 0;
+      while (queue.length) {
+        const p = queue.pop()!;
+        size++;
+        const x = p % w;
+        const y = (p / w) | 0;
+        if (x > 0 && isWarm[p - 1] && !visited[p - 1]) {
+          visited[p - 1] = 1;
+          queue.push(p - 1);
+        }
+        if (x < w - 1 && isWarm[p + 1] && !visited[p + 1]) {
+          visited[p + 1] = 1;
+          queue.push(p + 1);
+        }
+        if (y > 0 && isWarm[p - w] && !visited[p - w]) {
+          visited[p - w] = 1;
+          queue.push(p - w);
+        }
+        if (y < h - 1 && isWarm[p + w] && !visited[p + w]) {
+          visited[p + w] = 1;
+          queue.push(p + w);
+        }
+      }
+      if (size > largestWarm) largestWarm = size;
+    }
+  }
+  if (largestWarm / pixelCount > 0.015) return { pass: false };
+
+  // 6. Lav farge-entropi (bunnbrett har få dominerende farger).
+  //    Et kaotisk bilde (byrom, landskap, mennesker) har høy entropi.
+  let entropy = 0;
+  for (let i = 0; i < bins.length; i++) {
+    const p = bins[i]! / pixelCount;
+    if (p > 0) entropy -= p * Math.log2(p);
+  }
+  if (entropy > 4.5) return { pass: false };
 
   return { pass: true };
 }
