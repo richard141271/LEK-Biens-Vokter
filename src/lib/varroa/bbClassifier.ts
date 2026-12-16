@@ -184,6 +184,7 @@ export type BottomBoardResult = {
  */
 export async function classifyBottomBoard(buffer: Buffer): Promise<BottomBoardResult> {
   const references = await getReferenceEmbeddings();
+  console.log(`[bbClassifier] references loaded: ${references.length}`);
 
   // Ingen referanser ennå — kan ikke klassifisere, godkjenn (fallback).
   if (references.length === 0) {
@@ -196,6 +197,7 @@ export async function classifyBottomBoard(buffer: Buffer): Promise<BottomBoardRe
   }
 
   const embedding = await extractEmbedding(buffer);
+  console.log(`[bbClassifier] embedding extracted, dim=${embedding.length}`);
 
   const similarities: number[] = [];
   for (const ref of references) {
@@ -209,6 +211,12 @@ export async function classifyBottomBoard(buffer: Buffer): Promise<BottomBoardRe
   for (let i = 0; i < k; i++) sum += similarities[i]!;
   const avgSimilarity = sum / k;
   const maxSimilarity = similarities[0]!;
+
+  console.log(
+    `[bbClassifier] avg=${avgSimilarity.toFixed(3)} max=${maxSimilarity.toFixed(3)} ` +
+      `top5=${similarities.slice(0, 5).map((s) => s.toFixed(2)).join(",")} ` +
+      `→ ${avgSimilarity >= SIMILARITY_THRESHOLD ? "BUNNBRETT" : "IKKE bunnbrett"}`,
+  );
 
   return {
     isBottomBoard: avgSimilarity >= SIMILARITY_THRESHOLD,
