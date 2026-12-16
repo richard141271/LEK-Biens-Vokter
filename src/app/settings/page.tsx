@@ -10,7 +10,7 @@ import { LogOut, User, ShieldCheck, ArrowRight, Users, ChevronRight, Archive, Br
 import WordTraining from '@/components/WordTraining';
 import { getAutoCorrectEnabled, setAutoCorrectEnabled, getShareEnabled, setShareEnabled } from '@/utils/voice-diagnostics';
 import { useSigningAttention } from '@/hooks/useSigningAttention';
-import { TOOLBOX_TOOLS, getDefaultToolEnabled } from '@/lib/toolbox';
+import { TOOLBOX_TOOLS, getDefaultToolEnabled, getLiveTools, getPilotAndPlannedTools } from '@/lib/toolbox';
 import {
   isDeviceFeatureEnabled,
   setDeviceFeatureEnabled,
@@ -843,6 +843,120 @@ export default function SettingsPage() {
 
   const pinnedCount = TOOLBOX_TOOLS.filter((t) => isToolEnabled(t.id)).length;
 
+  // Spesialinnhold som vises i utvidet modus for enkelte live-verktøy.
+  const renderToolExpandedContent = (toolId: string) => {
+    if (toolId === 'labels_print') {
+      return (
+        <>
+          <p className="text-sm text-gray-600 mt-3 mb-4">
+            Last ned og skriv ut profesjonelle etiketter til din honning. Designet passer til standard
+            etikettark (70x37mm, 24 per ark).
+          </p>
+
+          <a
+            href="https://www.google.com/search?q=etiketter+70x37mm+a4"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 text-xs text-blue-600 hover:underline mb-6"
+          >
+            <LinkIcon className="w-3 h-3" />
+            Finn etikettpapir (Google Søk)
+          </a>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-gray-50 p-4 rounded-lg border border-gray-200 flex flex-col justify-between">
+              <div>
+                <h5 className="font-bold text-gray-800 text-sm mb-1">Standard LEK-Etikett</h5>
+                <p className="text-xs text-gray-500 mb-3">Med ditt navn og medlemsinfo.</p>
+              </div>
+              <div className="grid grid-cols-1 gap-2">
+                <button
+                  onClick={() => generateLabelPDF('standard', 'print')}
+                  className="w-full bg-black text-white font-bold py-2 rounded-lg text-sm hover:bg-gray-800 transition-colors"
+                >
+                  Skriv ut
+                </button>
+                <button
+                  onClick={() => generateLabelPDF('standard', 'save')}
+                  className="w-full bg-white border border-gray-300 text-gray-700 font-bold py-2 rounded-lg text-sm hover:bg-gray-100 transition-colors"
+                >
+                  Lagre PDF
+                </button>
+              </div>
+            </div>
+
+            <div className="bg-honey-50 p-4 rounded-lg border border-honey-100 flex flex-col justify-between">
+              <div>
+                <h5 className="font-bold text-honey-800 text-sm mb-1">Barnas Etikett</h5>
+                <p className="text-xs text-honey-600 mb-3">&quot;Honning fra min egen hage&quot;</p>
+              </div>
+              <div className="grid grid-cols-1 gap-2">
+                <button
+                  onClick={() => {
+                    setChildLabelPendingAction('print');
+                    setShowLabelModal(true);
+                  }}
+                  className="w-full bg-honey-500 text-white font-bold py-2 rounded-lg text-sm hover:bg-honey-600 transition-colors"
+                >
+                  Skriv ut
+                </button>
+                <button
+                  onClick={() => {
+                    setChildLabelPendingAction('save');
+                    setShowLabelModal(true);
+                  }}
+                  className="w-full bg-white border border-gray-300 text-gray-700 font-bold py-2 rounded-lg text-sm hover:bg-gray-100 transition-colors"
+                >
+                  Lagre PDF
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      );
+    }
+
+    if (toolId === 'operations_material') {
+      return (
+        <div className="mt-4 space-y-3">
+          <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
+            <div className="flex items-center gap-3">
+              <div className="bg-white p-2 rounded-full border border-gray-200">
+                <Printer className="w-4 h-4 text-gray-600" />
+              </div>
+              <div>
+                <span className="font-bold text-gray-800 text-sm block">Bigårdsskilt</span>
+                <span className="text-xs text-gray-500">Skriv ut varselskilt for dine bigårder</span>
+              </div>
+            </div>
+            <button
+              onClick={() => router.push('/apiaries')}
+              className="text-xs bg-white border border-gray-300 px-3 py-2 rounded-lg font-bold text-gray-700 hover:bg-gray-100 flex items-center gap-1"
+            >
+              Gå til utskrift <ArrowRight className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (toolId === 'hive_cards_qr') {
+      return (
+        <div className="mt-3">
+          <button
+            type="button"
+            onClick={() => setIsPrintModalOpen(true)}
+            className="text-xs bg-white border border-gray-300 px-3 py-2 rounded-lg font-bold text-gray-700 hover:bg-gray-100 flex items-center gap-1"
+          >
+            Åpne meny <ArrowRight className="w-3 h-3" />
+          </button>
+        </div>
+      );
+    }
+
+    return null;
+  };
+
   if (loading) return <div className="p-8 text-center">Laster innstillinger...</div>;
 
   return (
@@ -1026,541 +1140,102 @@ export default function SettingsPage() {
                     )}
 
                     <div className="space-y-6 mt-4">
-                  <div>
-                    <h5 className="font-bold text-gray-900 text-sm mb-3">Aktive verktøy</h5>
-                    <div className="grid grid-cols-1 gap-3">
-                      {TOOLBOX_TOOLS.filter((t) => t.category === 'active').map((tool) => {
-                        const enabled = isToolEnabled(tool.id);
-                        return (
-                          <div key={tool.id} className="bg-white border border-gray-200 rounded-xl p-4 text-left shadow-sm">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <div className="font-bold text-gray-900">{tool.name}</div>
-                                <div className="text-sm text-gray-600 mt-1">{tool.description}</div>
-                              </div>
-                              <div className="shrink-0 flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setExpandedToolId((prev) => (prev === tool.id ? null : tool.id))}
-                                  className="text-[11px] font-black px-3 py-1 rounded-full border bg-white text-gray-700 border-gray-200"
-                                >
-                                  {expandedToolId === tool.id ? 'Lukk' : 'Åpne'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => void updateToolEnabled(tool.id, !enabled)}
-                                  disabled={toolUpdatingId === tool.id}
-                                  className={`text-[11px] font-black px-3 py-1 rounded-full border disabled:opacity-50 ${
-                                    enabled
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : 'bg-gray-50 text-gray-700 border-gray-200'
-                                  }`}
-                                >
-                                  {enabled ? 'På Min Side' : 'Skjult'}
-                                </button>
-                              </div>
-                            </div>
-
-                            {expandedToolId === tool.id && (
-                              <div className="mt-4 flex flex-wrap gap-2">
-                                {tool.id === 'health_ai' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => router.push('/dashboard/smittevern')}
-                                    className="text-xs bg-white border border-gray-300 px-3 py-2 rounded-lg font-bold text-gray-700 hover:bg-gray-100 flex items-center gap-1"
-                                  >
-                                    Åpne <ArrowRight className="w-3 h-3" />
-                                  </button>
-                                )}
-                                {tool.id === 'disease_guide' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => router.push('/dashboard/smittevern/veileder')}
-                                    className="text-xs bg-white border border-gray-300 px-3 py-2 rounded-lg font-bold text-gray-700 hover:bg-gray-100 flex items-center gap-1"
-                                  >
-                                    Åpne <ArrowRight className="w-3 h-3" />
-                                  </button>
-                                )}
-                                {(tool.id === 'aurora' ||
-                                  tool.id === 'varroascan' ||
-                                  tool.id === 'offline' ||
-                                  tool.id === 'apiary_tasks') && (
-                                  <button
-                                    type="button"
-                                    onClick={() => router.push('/dashboard')}
-                                    className="text-xs bg-white border border-gray-300 px-3 py-2 rounded-lg font-bold text-gray-700 hover:bg-gray-100 flex items-center gap-1"
-                                  >
-                                    Åpne på Min Side <ArrowRight className="w-3 h-3" />
-                                  </button>
-                                )}
-                                {tool.id === 'apiary_tasks' && (
-                                  <div className="w-full mt-3">
-                                    <div className="flex items-center justify-between gap-3">
-                                      <div className="text-xs font-bold text-gray-700">Åpne oppgaver</div>
+                      {/* VERKTØY — fungerende funksjoner (pinnbare) */}
+                      <div>
+                        <h5 className="font-bold text-gray-900 text-sm mb-3">Verktøy</h5>
+                        <div className="grid grid-cols-1 gap-3">
+                          {getLiveTools().map((tool) => {
+                            const enabled = isToolEnabled(tool.id);
+                            const hasExpanded = ['labels_print', 'operations_material', 'hive_cards_qr'].includes(tool.id);
+                            return (
+                              <div key={tool.id} className="bg-white border border-gray-200 rounded-xl p-4 text-left shadow-sm">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <div className="font-bold text-gray-900">{tool.name}</div>
+                                    <div className="text-sm text-gray-600 mt-1">{tool.description}</div>
+                                  </div>
+                                  <div className="shrink-0 flex items-center gap-2">
+                                    {tool.directHref && tool.id !== 'weather' && (
                                       <button
                                         type="button"
-                                        onClick={() => void fetchToolboxApiaryTasks()}
-                                        disabled={toolboxApiaryTasksLoading}
-                                        className="text-xs bg-white border border-gray-300 px-3 py-2 rounded-lg font-bold text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                                        onClick={() => router.push(tool.directHref!)}
+                                        className="text-[11px] font-black px-3 py-1 rounded-full border bg-white text-gray-700 border-gray-200"
                                       >
-                                        {toolboxApiaryTasksLoading ? 'Oppdaterer…' : 'Oppdater'}
+                                        Åpne
                                       </button>
-                                    </div>
-                                    {toolboxApiaryTaskCards.length === 0 ? (
-                                      <div className="text-xs text-gray-500 mt-2">Ingen åpne oppgaver.</div>
-                                    ) : (
-                                      <div className="mt-3 space-y-2">
-                                        {toolboxApiaryTaskCards.slice(0, 6).map((c) => (
-                                          <button
-                                            key={c.apiaryId}
-                                            type="button"
-                                            onClick={() => router.push(`/apiaries/${c.apiaryId}`)}
-                                            className="w-full text-left rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 transition-colors p-3"
-                                          >
-                                            <div className="flex items-start justify-between gap-3">
-                                              <div className="min-w-0">
-                                                <div className="font-bold text-sm text-gray-900 truncate">{c.apiaryName}</div>
-                                                <div className="text-[11px] text-gray-700 mt-0.5 truncate">
-                                                  Neste: {c.nextTaskTitle}
-                                                </div>
-                                              </div>
-                                              <div className="shrink-0 px-2 py-1 rounded-lg bg-honey-50 border border-honey-100 text-honey-800 font-black text-xs">
-                                                {c.openCount}
-                                              </div>
-                                            </div>
-                                          </button>
-                                        ))}
-                                      </div>
                                     )}
-                                  </div>
-                                )}
-                                {tool.id === 'honey_exchange' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => router.push('/honey-exchange')}
-                                    className="text-xs bg-white border border-gray-300 px-3 py-2 rounded-lg font-bold text-gray-700 hover:bg-gray-100 flex items-center gap-1"
-                                  >
-                                    Åpne Honningbørsen <ArrowRight className="w-3 h-3" />
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div>
-                    <h5 className="font-bold text-gray-900 text-sm mb-3">Ekstra verktøy</h5>
-                    <div className="grid grid-cols-1 gap-3 mb-3">
-                      {TOOLBOX_TOOLS.filter((tool) =>
-                        ['weather', 'qr_scan', 'mass_scan', 'useful_links'].includes(tool.id)
-                      ).map((tool) => {
-                        const enabled = isToolEnabled(tool.id);
-                        return (
-                          <div key={tool.id} className="bg-white border border-gray-200 rounded-xl p-4 text-left shadow-sm">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <div className="font-bold text-gray-900">{tool.name}</div>
-                                <div className="text-sm text-gray-600 mt-1">{tool.description}</div>
-                              </div>
-                              <div className="shrink-0 flex items-center gap-2">
-                                {tool.id !== 'weather' && (
-                                  <button
-                                    type="button"
-                                    onClick={() => router.push(tool.directHref || '/dashboard')}
-                                    className="text-[11px] font-black px-3 py-1 rounded-full border bg-white text-gray-700 border-gray-200"
-                                  >
-                                    Åpne
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  onClick={() => void updateToolEnabled(tool.id, !enabled)}
-                                  disabled={toolUpdatingId === tool.id}
-                                  className={`text-[11px] font-black px-3 py-1 rounded-full border disabled:opacity-50 ${
-                                    enabled
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : 'bg-gray-50 text-gray-700 border-gray-200'
-                                  }`}
-                                >
-                                  {enabled ? 'På Min Side' : 'Skjult'}
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    <div className="grid grid-cols-1 gap-3">
-                      {(() => {
-                        const tool = TOOLBOX_TOOLS.find((t) => t.id === 'labels_print');
-                        if (!tool) return null;
-                        const enabled = isToolEnabled(tool.id);
-                        return (
-                          <div className="bg-white border border-gray-200 rounded-xl p-4 text-left shadow-sm">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <div className="font-bold text-gray-900">{tool.name}</div>
-                                <div className="text-sm text-gray-600 mt-1">{tool.description}</div>
-                              </div>
-                              <div className="shrink-0 flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setExpandedToolId((prev) => (prev === tool.id ? null : tool.id))}
-                                  className="text-[11px] font-black px-3 py-1 rounded-full border bg-white text-gray-700 border-gray-200"
-                                >
-                                  {expandedToolId === tool.id ? 'Lukk' : 'Åpne'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => void updateToolEnabled(tool.id, !enabled)}
-                                  disabled={toolUpdatingId === tool.id}
-                                  className={`text-[11px] font-black px-3 py-1 rounded-full border disabled:opacity-50 ${
-                                    enabled
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : 'bg-gray-50 text-gray-700 border-gray-200'
-                                  }`}
-                                >
-                                  {enabled ? 'På Min Side' : 'Skjult'}
-                                </button>
-                              </div>
-                            </div>
-
-                            {expandedToolId === tool.id && (
-                              <>
-                                <p className="text-sm text-gray-600 mt-3 mb-4">
-                                  Last ned og skriv ut profesjonelle etiketter til din honning. Designet passer til standard
-                                  etikettark (70x37mm, 24 per ark).
-                                </p>
-
-                                <a
-                                  href="https://www.google.com/search?q=etiketter+70x37mm+a4"
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="flex items-center gap-2 text-xs text-blue-600 hover:underline mb-6"
-                                >
-                                  <LinkIcon className="w-3 h-3" />
-                                  Finn etikettpapir (Google Søk)
-                                </a>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                  <div className="bg-gray-50 p-4 rounded-lg border border-gray-200 flex flex-col justify-between">
-                                    <div>
-                                      <h5 className="font-bold text-gray-800 text-sm mb-1">Standard LEK-Etikett</h5>
-                                      <p className="text-xs text-gray-500 mb-3">Med ditt navn og medlemsinfo.</p>
-                                    </div>
-                                    <div className="grid grid-cols-1 gap-2">
+                                    {hasExpanded && (
                                       <button
-                                        onClick={() => generateLabelPDF('standard', 'print')}
-                                        className="w-full bg-black text-white font-bold py-2 rounded-lg text-sm hover:bg-gray-800 transition-colors"
+                                        type="button"
+                                        onClick={() => setExpandedToolId((prev) => (prev === tool.id ? null : tool.id))}
+                                        className="text-[11px] font-black px-3 py-1 rounded-full border bg-white text-gray-700 border-gray-200"
                                       >
-                                        Skriv ut
+                                        {expandedToolId === tool.id ? 'Lukk' : 'Detaljer'}
                                       </button>
-                                      <button
-                                        onClick={() => generateLabelPDF('standard', 'save')}
-                                        className="w-full bg-white border border-gray-300 text-gray-700 font-bold py-2 rounded-lg text-sm hover:bg-gray-100 transition-colors"
-                                      >
-                                        Lagre PDF
-                                      </button>
-                                    </div>
-                                  </div>
-
-                                  <div className="bg-honey-50 p-4 rounded-lg border border-honey-100 flex flex-col justify-between">
-                                    <div>
-                                      <h5 className="font-bold text-honey-800 text-sm mb-1">Barnas Etikett</h5>
-                                      <p className="text-xs text-honey-600 mb-3">&quot;Honning fra min egen hage&quot;</p>
-                                    </div>
-                                    <div className="grid grid-cols-1 gap-2">
-                                      <button
-                                        onClick={() => {
-                                          setChildLabelPendingAction('print');
-                                          setShowLabelModal(true);
-                                        }}
-                                        className="w-full bg-honey-500 text-white font-bold py-2 rounded-lg text-sm hover:bg-honey-600 transition-colors"
-                                      >
-                                        Skriv ut
-                                      </button>
-                                      <button
-                                        onClick={() => {
-                                          setChildLabelPendingAction('save');
-                                          setShowLabelModal(true);
-                                        }}
-                                        className="w-full bg-white border border-gray-300 text-gray-700 font-bold py-2 rounded-lg text-sm hover:bg-gray-100 transition-colors"
-                                      >
-                                        Lagre PDF
-                                      </button>
-                                    </div>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => void updateToolEnabled(tool.id, !enabled)}
+                                      disabled={toolUpdatingId === tool.id}
+                                      className={`text-[11px] font-black px-3 py-1 rounded-full border disabled:opacity-50 ${
+                                        enabled
+                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                          : 'bg-gray-50 text-gray-700 border-gray-200'
+                                      }`}
+                                    >
+                                      {enabled ? 'På Min Side' : 'Skjult'}
+                                    </button>
                                   </div>
                                 </div>
-                              </>
-                            )}
-                          </div>
-                        );
-                      })()}
 
-                      {(() => {
-                        const tool = TOOLBOX_TOOLS.find((t) => t.id === 'operations_material');
-                        if (!tool) return null;
-                        const enabled = isToolEnabled(tool.id);
-                        return (
-                          <div className="bg-white border border-gray-200 rounded-xl p-4 text-left shadow-sm">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <div className="font-bold text-gray-900">{tool.name}</div>
-                                <div className="text-sm text-gray-600 mt-1">{tool.description}</div>
+                                {expandedToolId === tool.id && hasExpanded && renderToolExpandedContent(tool.id)}
                               </div>
-                              <div className="shrink-0 flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setExpandedToolId((prev) => (prev === tool.id ? null : tool.id))}
-                                  className="text-[11px] font-black px-3 py-1 rounded-full border bg-white text-gray-700 border-gray-200"
-                                >
-                                  {expandedToolId === tool.id ? 'Lukk' : 'Åpne'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => void updateToolEnabled(tool.id, !enabled)}
-                                  disabled={toolUpdatingId === tool.id}
-                                  className={`text-[11px] font-black px-3 py-1 rounded-full border disabled:opacity-50 ${
-                                    enabled
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : 'bg-gray-50 text-gray-700 border-gray-200'
-                                  }`}
-                                >
-                                  {enabled ? 'På Min Side' : 'Skjult'}
-                                </button>
-                              </div>
-                            </div>
-
-                            {expandedToolId === tool.id && (
-                              <div className="mt-4 space-y-3">
-                                <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-200">
-                                  <div className="flex items-center gap-3">
-                                    <div className="bg-white p-2 rounded-full border border-gray-200">
-                                      <Printer className="w-4 h-4 text-gray-600" />
-                                    </div>
-                                    <div>
-                                      <span className="font-bold text-gray-800 text-sm block">Bigårdsskilt</span>
-                                      <span className="text-xs text-gray-500">Skriv ut varselskilt for dine bigårder</span>
-                                    </div>
-                                  </div>
-                                  <button
-                                    onClick={() => router.push('/apiaries')}
-                                    className="text-xs bg-white border border-gray-300 px-3 py-2 rounded-lg font-bold text-gray-700 hover:bg-gray-100 flex items-center gap-1"
-                                  >
-                                    Gå til utskrift <ArrowRight className="w-3 h-3" />
-                                  </button>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
-
-                      {(() => {
-                        const tool = TOOLBOX_TOOLS.find((t) => t.id === 'hive_cards_qr');
-                        if (!tool) return null;
-                        const enabled = isToolEnabled(tool.id);
-                        return (
-                          <div className="bg-white border border-gray-200 rounded-xl p-4 text-left shadow-sm">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <div className="font-bold text-gray-900">{tool.name}</div>
-                                <div className="text-sm text-gray-600 mt-1">{tool.description}</div>
-                              </div>
-                              <div className="shrink-0 flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setExpandedToolId((prev) => (prev === tool.id ? null : tool.id))}
-                                  className="text-[11px] font-black px-3 py-1 rounded-full border bg-white text-gray-700 border-gray-200"
-                                >
-                                  {expandedToolId === tool.id ? 'Lukk' : 'Åpne'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => void updateToolEnabled(tool.id, !enabled)}
-                                  disabled={toolUpdatingId === tool.id}
-                                  className={`text-[11px] font-black px-3 py-1 rounded-full border disabled:opacity-50 ${
-                                    enabled
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : 'bg-gray-50 text-gray-700 border-gray-200'
-                                  }`}
-                                >
-                                  {enabled ? 'På Min Side' : 'Skjult'}
-                                </button>
-                              </div>
-                            </div>
-
-                            {expandedToolId === tool.id && (
-                              <div className="mt-3">
-                                <button
-                                  type="button"
-                                  onClick={() => setIsPrintModalOpen(true)}
-                                  className="text-xs bg-white border border-gray-300 px-3 py-2 rounded-lg font-bold text-gray-700 hover:bg-gray-100 flex items-center gap-1"
-                                >
-                                  Åpne meny <ArrowRight className="w-3 h-3" />
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
-
-                      {(() => {
-                        const tool = TOOLBOX_TOOLS.find((t) => t.id === 'word_training');
-                        if (!tool) return null;
-                        const enabled = isToolEnabled(tool.id);
-                        return (
-                          <div className="bg-white border border-gray-200 rounded-xl p-4 text-left shadow-sm">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <div className="font-bold text-gray-900">{tool.name}</div>
-                                <div className="text-sm text-gray-600 mt-1">{tool.description}</div>
-                              </div>
-                              <div className="shrink-0 flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setExpandedToolId((prev) => (prev === tool.id ? null : tool.id))}
-                                  className="text-[11px] font-black px-3 py-1 rounded-full border bg-white text-gray-700 border-gray-200"
-                                >
-                                  {expandedToolId === tool.id ? 'Lukk' : 'Åpne'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => void updateToolEnabled(tool.id, !enabled)}
-                                  disabled={toolUpdatingId === tool.id}
-                                  className={`text-[11px] font-black px-3 py-1 rounded-full border disabled:opacity-50 ${
-                                    enabled
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : 'bg-gray-50 text-gray-700 border-gray-200'
-                                  }`}
-                                >
-                                  {enabled ? 'På Min Side' : 'Skjult'}
-                                </button>
-                              </div>
-                            </div>
-
-                            {expandedToolId === tool.id && (
-                              <button
-                                onClick={() => setShowWordTraining(true)}
-                                className="w-full bg-black text-white font-bold py-3 rounded-lg hover:bg-gray-800 transition-colors flex items-center justify-center gap-2 mt-4"
-                              >
-                                <Mic className="w-4 h-4" />
-                                Start ORDTRENING
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })()}
-
-                      {(() => {
-                        const tool = TOOLBOX_TOOLS.find((t) => t.id === 'voice_inspection_beta');
-                        if (!tool) return null;
-                        const enabled = isToolEnabled(tool.id);
-                        return (
-                          <div className="bg-white border border-gray-200 rounded-xl p-4 text-left shadow-sm">
-                            <div className="flex items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <div className="font-bold text-gray-900">{tool.name}</div>
-                                <div className="text-sm text-gray-600 mt-1">{tool.description}</div>
-                              </div>
-                              <div className="shrink-0 flex items-center gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setExpandedToolId((prev) => (prev === tool.id ? null : tool.id))}
-                                  className="text-[11px] font-black px-3 py-1 rounded-full border bg-white text-gray-700 border-gray-200"
-                                >
-                                  {expandedToolId === tool.id ? 'Lukk' : 'Åpne'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => void updateToolEnabled(tool.id, !enabled)}
-                                  disabled={toolUpdatingId === tool.id}
-                                  className={`text-[11px] font-black px-3 py-1 rounded-full border disabled:opacity-50 ${
-                                    enabled
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : 'bg-gray-50 text-gray-700 border-gray-200'
-                                  }`}
-                                >
-                                  {enabled ? 'På Min Side' : 'Skjult'}
-                                </button>
-                              </div>
-                            </div>
-
-                            {expandedToolId === tool.id && (
-                              <>
-                                <div className="mt-4 p-3 bg-gray-50 border border-gray-200 rounded-lg flex items-center justify-between">
-                                  <div>
-                                    <div className="text-sm font-bold text-gray-900">Forbedre tale (beta)</div>
-                                    <div className="text-xs text-gray-500">
-                                      Sammenligner i bakgrunnen og korrigerer forsiktig under ekte inspeksjoner.
-                                    </div>
-                                  </div>
-                                  <label className="inline-flex items-center cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      className="sr-only peer"
-                                      checked={autoCorrect}
-                                      onChange={(e) => {
-                                        const v = e.target.checked;
-                                        setAutoCorrect(v);
-                                        setAutoCorrectEnabled(v);
-                                      }}
-                                    />
-                                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:h-5 after:w-5 after:left-[2px] after:top-[2px] after:bg-white after:rounded-full after:transition-all peer-checked:bg-honey-500 relative"></div>
-                                  </label>
-                                </div>
-
-                                <div className="mt-2 p-3 bg-gray-50 border border-gray-200 rounded-lg flex items-center justify-between">
-                                  <div>
-                                    <div className="text-sm font-bold text-gray-900">Del anonym feil til fellesbank</div>
-                                    <div className="text-xs text-gray-500">
-                                      Lagrer misgjenkjenninger i en felles database for forbedring. Kun innloggede brukere.
-                                    </div>
-                                  </div>
-                                  <label className="inline-flex items-center cursor-pointer">
-                                    <input
-                                      type="checkbox"
-                                      className="sr-only peer"
-                                      checked={shareVoice}
-                                      onChange={(e) => {
-                                        const v = e.target.checked;
-                                        setShareVoice(v);
-                                        setShareEnabled(v);
-                                      }}
-                                    />
-                                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:h-5 after:w-5 after:left-[2px] after:top-[2px] after:bg-white after:rounded-full after:transition-all peer-checked:bg-honey-500 relative"></div>
-                                  </label>
-                                </div>
-                              </>
-                            )}
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  </div>
-
-                  <div>
-                    <h5 className="font-bold text-gray-900 text-sm mb-3">Premium</h5>
-                    <div className="grid grid-cols-1 gap-3">
-                      {TOOLBOX_TOOLS.filter((t) => t.category === 'premium').map((tool) => (
-                        <div key={tool.id} className="bg-white border border-gray-200 rounded-xl p-4 text-left shadow-sm opacity-80">
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0">
-                              <div className="font-bold text-gray-900">{tool.name}</div>
-                              <div className="text-sm text-gray-600 mt-1">{tool.description}</div>
-                            </div>
-                            <span className="shrink-0 text-[11px] font-black px-3 py-1 rounded-full border bg-amber-50 text-amber-700 border-amber-200">
-                              Premium-funksjon
-                            </span>
-                          </div>
+                            );
+                          })}
                         </div>
-                      ))}
+                      </div>
+
+                      {/* PILOT & UTVIKLING — under testing eller ikke bygget */}
+                      <div>
+                        <h5 className="font-bold text-gray-900 text-sm mb-3">Pilot &amp; utvikling</h5>
+                        <p className="text-xs text-gray-500 mb-3">
+                          Disse funksjonene er under utvikling eller testing. Krever pilottilgang for å brukes.
+                        </p>
+                        <div className="grid grid-cols-1 gap-3">
+                          {getPilotAndPlannedTools().map((tool) => {
+                            const isPlanned = tool.status === 'planned';
+                            return (
+                              <div key={tool.id} className="bg-white border border-gray-200 rounded-xl p-4 text-left shadow-sm opacity-90">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="min-w-0">
+                                    <div className="font-bold text-gray-900">{tool.name}</div>
+                                    <div className="text-sm text-gray-600 mt-1">{tool.description}</div>
+                                  </div>
+                                  <div className="shrink-0 flex items-center gap-2">
+                                    {!isPlanned && tool.directHref && (
+                                      <button
+                                        type="button"
+                                        onClick={() => router.push(tool.directHref!)}
+                                        className="text-[11px] font-black px-3 py-1 rounded-full border bg-white text-gray-700 border-gray-200"
+                                      >
+                                        Åpne
+                                      </button>
+                                    )}
+                                    <span className={`text-[11px] font-black px-3 py-1 rounded-full border ${
+                                      isPlanned
+                                        ? 'bg-gray-100 text-gray-500 border-gray-200'
+                                        : 'bg-purple-50 text-purple-700 border-purple-200'
+                                    }`}>
+                                      {isPlanned ? 'Kommer' : 'Pilot'}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                </div>
                   </>
                 )}
               </div>

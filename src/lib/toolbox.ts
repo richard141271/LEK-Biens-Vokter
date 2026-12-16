@@ -1,31 +1,44 @@
-export type ToolboxCategory = 'active' | 'extra' | 'premium';
+/**
+ * Verktøykassen — ett sannhetsregister for alle funksjoner i appen.
+ *
+ * Hvert verktøy har et `status` som styrer hvor det vises og om det er
+ * tilgjengelig for vanlige brukere:
+ *
+ *   - 'live'    : Funksjonen fungerer. Vises i «Verktøy»-seksjonen, kan
+ *                 pinnes til Min Side.
+ *   - 'pilot'   : Funksjonen finnes men er under testing. Vises i
+ *                 «Pilot & utvikling», låst bak PilotGate, kan IKKE pinnes
+ *                 av vanlige brukere.
+ *   - 'planned' : Funksjonen er ikke bygget ennå. Vises i «Pilot & utvikling»
+ *                 som «Kommer», ikke tilgjengelig.
+ *
+ * Eksisterende `feature_overrides`/pilot-nøkler i databasen (f.eks.
+ * 'honey_exchange') kobles til et verktøy via `pilotFeatureKey`.
+ */
+
+export type ToolboxStatus = 'live' | 'pilot' | 'planned';
 
 export type ToolboxTool = {
   id: string;
   name: string;
   description: string;
-  category: ToolboxCategory;
+  status: ToolboxStatus;
   showOnDashboard: boolean;
   defaultEnabled: boolean;
   directHref?: string;
+  /** Kobling til pilot-systemet (PilotGate) for funksjoner med status 'pilot'. */
+  pilotFeatureKey?: string;
+  /** Låst for vanlige brukere (f.eks. premium som ikke finnes ennå). */
   locked?: boolean;
 };
 
 export const TOOLBOX_TOOLS: ToolboxTool[] = [
-  {
-    id: 'aurora',
-    name: '🐝 Aurora Birøkterassistent',
-    description: 'Gir forslag og oppfølging basert på inspeksjoner.',
-    category: 'active',
-    showOnDashboard: true,
-    defaultEnabled: true,
-    directHref: '/dashboard',
-  },
+  // ── LIVE (fungerer, pinnbare) ────────────────────────────────────────────
   {
     id: 'varroascan',
     name: '📷 LEK-VarroaScan™',
     description: 'Analyserer innsendte bilder av varroamidd.',
-    category: 'active',
+    status: 'live',
     showOnDashboard: true,
     defaultEnabled: true,
     directHref: '/dashboard/smittevern/varroa',
@@ -34,52 +47,25 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     id: 'health_ai',
     name: '🩺 Helse & AI',
     description: 'Smittevern, rapportering og KI-støtte.',
-    category: 'active',
+    status: 'live',
     showOnDashboard: true,
     defaultEnabled: true,
     directHref: '/dashboard/smittevern',
   },
   {
-    id: 'disease_guide',
-    name: '📖 Sykdomsveileder',
-    description: 'Oppslagsverk for sykdommer og tiltak.',
-    category: 'active',
-    showOnDashboard: true,
-    defaultEnabled: true,
-    directHref: '/dashboard/smittevern/veileder',
-  },
-  {
     id: 'offline',
     name: '📶 Offline-modus',
     description: 'Last ned data lokalt og bruk appen uten nett.',
-    category: 'active',
+    status: 'live',
     showOnDashboard: true,
     defaultEnabled: true,
     directHref: '/dashboard',
-  },
-  {
-    id: 'apiary_tasks',
-    name: '📝 Bigårdsoppgaver',
-    description: 'Oversikt over åpne oppgaver per bigård.',
-    category: 'active',
-    showOnDashboard: true,
-    defaultEnabled: true,
-    directHref: '/dashboard',
-  },
-  {
-    id: 'honey_exchange',
-    name: '🍯 Honningbørsen',
-    description: 'Kjøp og salg av honning mellom birøkter og kunder.',
-    category: 'active',
-    showOnDashboard: true,
-    defaultEnabled: false,
-    directHref: '/honey-exchange',
   },
   {
     id: 'useful_links',
     name: '🔗 Nyttige lenker',
     description: 'Eksterne lenker som LEKSYSTEM, Birøkterlaget, Mattilsynet osv.',
-    category: 'extra',
+    status: 'live',
     showOnDashboard: true,
     defaultEnabled: true,
     directHref: '/settings#toolbox',
@@ -88,52 +74,16 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     id: 'weather',
     name: '🌤️ Vær',
     description: 'Vis værmeldingen på Min Side.',
-    category: 'extra',
+    status: 'live',
     showOnDashboard: true,
     defaultEnabled: false,
     directHref: '/dashboard',
   },
   {
-    id: 'qr_scan',
-    name: '🔎 Skann bikube',
-    description: 'Åpne kameraet for å skanne én bikube.',
-    category: 'extra',
-    showOnDashboard: true,
-    defaultEnabled: false,
-    directHref: '/scan',
-  },
-  {
-    id: 'mass_scan',
-    name: '🔎 Masseskann',
-    description: 'Skann flere bikuber og registrer dem samlet.',
-    category: 'extra',
-    showOnDashboard: true,
-    defaultEnabled: false,
-    directHref: '/scan?mode=mass',
-  },
-  {
-    id: 'voice_inspection_beta',
-    name: '🎤 Stemmeinspeksjon (Beta)',
-    description: 'Stemmefunksjoner og forbedringer av tale under inspeksjon.',
-    category: 'extra',
-    showOnDashboard: false,
-    defaultEnabled: false,
-    directHref: '/tools/voice',
-  },
-  {
-    id: 'word_training',
-    name: '📚 Ordtrening',
-    description: 'Tren stemmegjenkjenningen med ord og setninger fra inspeksjonen.',
-    category: 'extra',
-    showOnDashboard: false,
-    defaultEnabled: false,
-    directHref: '/tools/word-training',
-  },
-  {
     id: 'labels_print',
     name: '🏷️ Etiketter & Utskrift',
     description: 'Lag etiketter til honning og utskrifter.',
-    category: 'extra',
+    status: 'live',
     showOnDashboard: false,
     defaultEnabled: false,
     directHref: '/tools/labels',
@@ -142,7 +92,7 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     id: 'operations_material',
     name: '📦 Driftsmateriell',
     description: 'Skilt, utskrifter og praktiske ressurser.',
-    category: 'extra',
+    status: 'live',
     showOnDashboard: false,
     defaultEnabled: false,
     directHref: '/tools/driftsmateriell',
@@ -151,16 +101,84 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     id: 'hive_cards_qr',
     name: '🔲 Bikubekort & QR',
     description: 'Stamkort og merking (for alle kuber).',
-    category: 'extra',
+    status: 'live',
     showOnDashboard: false,
     defaultEnabled: false,
     directHref: '/settings?print=bikube',
   },
+
+  // ── PILOT (finnes, men under testing — ikke pinnbare) ───────────────────
+  {
+    id: 'aurora',
+    name: '🐝 Aurora Birøkterassistent',
+    description: 'Gir forslag og oppfølging basert på inspeksjoner.',
+    status: 'pilot',
+    showOnDashboard: true,
+    defaultEnabled: false,
+    directHref: '/dashboard',
+  },
+  {
+    id: 'apiary_tasks',
+    name: '📝 Bigårdsoppgaver',
+    description: 'Oversikt over åpne oppgaver per bigård.',
+    status: 'pilot',
+    showOnDashboard: true,
+    defaultEnabled: false,
+    directHref: '/dashboard',
+  },
+  {
+    id: 'honey_exchange',
+    name: '🍯 Honningbørsen',
+    description: 'Kjøp og salg av honning mellom birøkter og kunder.',
+    status: 'pilot',
+    showOnDashboard: true,
+    defaultEnabled: false,
+    directHref: '/honey-exchange',
+    pilotFeatureKey: 'honey_exchange',
+  },
+  {
+    id: 'qr_scan',
+    name: '🔎 Skann bikube',
+    description: 'Åpne kameraet for å skanne én bikube.',
+    status: 'pilot',
+    showOnDashboard: true,
+    defaultEnabled: false,
+    directHref: '/scan',
+  },
+  {
+    id: 'mass_scan',
+    name: '🔎 Masseskann',
+    description: 'Skann flere bikuber og registrer dem samlet.',
+    status: 'pilot',
+    showOnDashboard: true,
+    defaultEnabled: false,
+    directHref: '/scan?mode=mass',
+  },
+  {
+    id: 'voice_inspection_beta',
+    name: '🎤 Stemmeinspeksjon (Beta)',
+    description: 'Stemmefunksjoner og forbedringer av tale under inspeksjon.',
+    status: 'pilot',
+    showOnDashboard: false,
+    defaultEnabled: false,
+    directHref: '/tools/voice',
+  },
+  {
+    id: 'word_training',
+    name: '📚 Ordtrening',
+    description: 'Tren stemmegjenkjenningen med ord og setninger fra inspeksjonen.',
+    status: 'pilot',
+    showOnDashboard: false,
+    defaultEnabled: false,
+    directHref: '/tools/word-training',
+  },
+
+  // ── PLANNED (ikke bygget ennå — «Kommer») ───────────────────────────────
   {
     id: 'aurora_pro',
     name: '🔒 Aurora Pro',
     description: 'Premiumfunksjoner for avansert oppfølging.',
-    category: 'premium',
+    status: 'planned',
     showOnDashboard: false,
     defaultEnabled: false,
     locked: true,
@@ -169,7 +187,7 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     id: 'premium_auto_image',
     name: '🔒 Automatisk bildeanalyse',
     description: 'Automatisk tolkning av bilder og funn.',
-    category: 'premium',
+    status: 'planned',
     showOnDashboard: false,
     defaultEnabled: false,
     locked: true,
@@ -178,7 +196,7 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     id: 'premium_queen_analysis',
     name: '🔒 Dronninganalyse',
     description: 'Støtte for merking og vurdering av dronning.',
-    category: 'premium',
+    status: 'planned',
     showOnDashboard: false,
     defaultEnabled: false,
     locked: true,
@@ -187,7 +205,7 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     id: 'premium_breeding_assistant',
     name: '🔒 Avlsassistent',
     description: 'Planlegging og støtte for avl.',
-    category: 'premium',
+    status: 'planned',
     showOnDashboard: false,
     defaultEnabled: false,
     locked: true,
@@ -196,7 +214,7 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     id: 'premium_predictive_risk',
     name: '🔒 Prediktiv kuberisiko',
     description: 'Varsler risiko før den oppstår (premium).',
-    category: 'premium',
+    status: 'planned',
     showOnDashboard: false,
     defaultEnabled: false,
     locked: true,
@@ -209,4 +227,14 @@ export function getToolById(toolId: string) {
 
 export function getDefaultToolEnabled(toolId: string) {
   return getToolById(toolId)?.defaultEnabled ?? false;
+}
+
+/** Verktøy som faktisk fungerer og kan vises/pinnes. */
+export function getLiveTools() {
+  return TOOLBOX_TOOLS.filter((t) => t.status === 'live');
+}
+
+/** Verktøy under testing eller ikke bygget ennå. */
+export function getPilotAndPlannedTools() {
+  return TOOLBOX_TOOLS.filter((t) => t.status === 'pilot' || t.status === 'planned');
 }

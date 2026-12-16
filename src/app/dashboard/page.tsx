@@ -4,7 +4,7 @@ import { createClient, getUserWithSessionFallback, withTimeout } from '@/utils/s
 import { useEffect, useState, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { ShieldCheck, User, LogOut, Activity, Database, ExternalLink, Settings, Plus, X, ChevronDown, Camera, ShieldAlert, Mail, Building, HeartHandshake, Calendar, GraduationCap, Download, MessageSquare, BookOpen } from 'lucide-react';
+import { ShieldCheck, User, LogOut, Activity, Database, ExternalLink, Settings, Plus, X, ChevronDown, Camera, ShieldAlert, Mail, Building, HeartHandshake, Calendar, GraduationCap, Download, MessageSquare } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import WeatherWidget from '@/components/WeatherWidget';
 import BeekeeperAlertsPoller from './components/BeekeeperAlertsPoller';
@@ -133,7 +133,7 @@ export default function DashboardPage() {
   }, [currentUserId, supabase]);
 
   const pinnedExtraTools = TOOLBOX_TOOLS.filter(
-    (t) => t.category === 'extra' && t.id !== 'weather' && t.id !== 'useful_links' && isToolEnabled(t.id)
+    (t) => t.status === 'live' && !t.showOnDashboard && isToolEnabled(t.id)
   );
 
   useEffect(() => {
@@ -1506,16 +1506,6 @@ export default function DashboardPage() {
                 >
                   <ShieldAlert className="w-5 h-5" />
                   <span className="font-bold text-[10px] text-center leading-tight">HELSE & AI</span>
-                </Link>
-              )}
-
-              {isToolEnabled('disease_guide') && (
-                <Link
-                  href="/dashboard/smittevern/veileder"
-                  className="bg-white border border-gray-200 hover:border-gray-400 text-gray-800 p-2 rounded-xl shadow-sm flex flex-col items-center justify-center gap-1 transition-transform active:scale-95 h-20"
-                >
-                  <BookOpen className="w-5 h-5 text-gray-700" />
-                  <span className="font-bold text-[10px] text-center leading-tight">SYKDOMSVEILEDER</span>
                 </Link>
               )}
 
