@@ -54,7 +54,14 @@ let extractorPromise: Promise<ExtractorPipeline> | null = null;
 function getExtractor(): Promise<ExtractorPipeline> {
   if (!extractorPromise) {
     extractorPromise = (async () => {
-      const { pipeline } = await import("@xenova/transformers");
+      const { pipeline, env } = await import("@xenova/transformers");
+
+      // WASM-konfigurasjon for Node.js/Alpine:
+      // - numThreads=1: unngå Web Workers (fungerer ikke i Node.js)
+      // - cacheDir: skrivbar mappe (app-brukeren har ikke skriverettighet i node_modules)
+      env.backends.onnx.wasm.numThreads = 1;
+      env.cacheDir = "/tmp/transformers-cache";
+
       return (await pipeline("image-feature-extraction", MODEL_NAME)) as ExtractorPipeline;
     })().catch((err) => {
       // Nullstill ved feil slik at vi kan prøve igjen.
