@@ -8,6 +8,25 @@
 - Main endres aldri uten brukerens uttrykkelige ordre.
 - Staging og main trenger ikke være identiske til enhver tid — kun når en leveranse skal ut i produksjon.
 
+## PROD-REGEL (KAN IKKE BRYTES)
+
+**Standardarbeidsmodus = KUN STAGING.**
+
+- TRAE jobber, tester og ruller ut **kun til staging**.
+- TRAE rører **aldri** `main`, prod-serveren eller prod-databasen på eget initiativ.
+- TRAE nevner **aldri** prod, spør **aldri** om prod, og foreslår **aldri** prod på eget initiativ.
+- Brukeren skal aldri trenge å vite forskjellen på push / merge / fast-forward / deploy — det er TRAEs ansvar.
+
+**Ett og bare ett ord åpner prod: "Push til prod".**
+
+Når — og bare når — brukeren sier **"Push til prod"**, gjør TRAE *alt* som trengs slik at prod blir nøyaktig lik det som er testet i staging:
+1. Fast-forward `main` → `staging` (ingen merge-commit).
+2. Push `main` til GitHub.
+3. Rulle ut prod-containeren på serveren.
+4. Sjekke at prod- og staging-peker på samme commit.
+
+Ingen annet uttrykk fra brukeren (f.eks. "deploy", "release", "prod") skal tolkes som tillatelse til å røre prod — kun den eksakte setningen **"Push til prod"**.
+
 ## Endringshåndtering (KAN IKKE BRYTES)
 
 - **Én oppgave om gangen.** Forklar planen *før* du gjør noe.
