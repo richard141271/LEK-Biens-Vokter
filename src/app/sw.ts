@@ -71,14 +71,14 @@ const serwist = new Serwist({
     {
       matcher: /\/_next\/static.+\.js$/i,
       handler: new NetworkFirst({
-        cacheName: "next-static-js-assets",
+        cacheName: "next-static-js-assets-v2",
         networkTimeoutSeconds: 10,
       }),
     },
     {
       matcher: /\.(?:js)$/i,
       handler: new NetworkFirst({
-        cacheName: "static-js-assets",
+        cacheName: "static-js-assets-v2",
         networkTimeoutSeconds: 10,
       }),
     },
@@ -101,6 +101,23 @@ const serwist = new Serwist({
       matcher: ({ sameOrigin, url: { pathname } }) =>
         sameOrigin && pathname.startsWith("/api/"),
       handler: new NetworkOnly(),
+    },
+    // HTML-sider (navigasjon) og RSC-payloads inneholder server-action-hasjer
+    // som endres ved hver deploy. Hvis disse caches, får brukeren gamle
+    // action-hasjer → "Failed to find Server Action" og ingenting skjer ved
+    // klikk på knapper som kaller server actions. Bruk NetworkFirst med kort
+    // timeout slik at frisk HTML alltid hentes når nettet er oppe.
+    {
+      matcher: ({ request, sameOrigin, url: { pathname } }) =>
+        sameOrigin &&
+        !pathname.startsWith("/api/") &&
+        (request.mode === "navigate" ||
+          request.headers.get("RSC") === "1" ||
+          request.headers.get("Content-Type")?.includes("text/html")),
+      handler: new NetworkFirst({
+        cacheName: "next-html-pages-v2",
+        networkTimeoutSeconds: 3,
+      }),
     },
     ...defaultCache,
   ],
