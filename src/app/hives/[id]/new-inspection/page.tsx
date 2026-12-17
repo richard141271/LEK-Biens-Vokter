@@ -11,6 +11,7 @@ import { useOffline } from '@/context/OfflineContext';
 import { Voice2Engine } from '@/voice2/engine';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
 import { PilotGate } from '@/components/PilotGate';
+import SicknessRegistrationModal from '@/components/SicknessRegistrationModal';
 import type { VarroaScanResult, ImageQualityResult } from '@/lib/varroa';
 
 export default function NewInspectionPage({ params }: { params: Promise<{ id: string }> }) {
@@ -436,6 +437,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const [speechLog, setSpeechLog] = useState<Array<{ ts: number; text: string }>>([]);
   const speechLogRef = useRef<Array<{ ts: number; text: string }>>([]);
   const [status, setStatus] = useState('OK');
+  const [showSicknessModal, setShowSicknessModal] = useState(false);
 
   type PerformedAction = {
     id: string;
@@ -2905,6 +2907,18 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                 onChange={e => {
                   markTouched('status');
                   setStatus(e.target.value);
+                  // Når brukeren markerer kube som syk, tilby å sende
+                  // sykdomsmelding til Mattilsynet. Uansett ja/nei lagres
+                  // inspeksjonen med denne statusen — ja/nei gjelder kun
+                  // om det skal sendes en egen sykdomsrapport.
+                  if (e.target.value === 'Sykdom' || e.target.value === 'Varroa mistanke') {
+                    const want = window.confirm(
+                      'Dette kan være meldepliktig sykdom. Vil du også sende en sykdomsrapport til Mattilsynet nå?\n\n' +
+                      'Ja = fyll ut sykdomsmelding (anbefalt).\n' +
+                      'Nei = bare lagre inspeksjonen med denne statusen.'
+                    );
+                    if (want) setShowSicknessModal(true);
+                  }
                 }}
                 className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg font-medium text-gray-900"
               >
@@ -3451,6 +3465,16 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           </div>
         )}
       </main>
+
+      {/* Sykdomsmelding — åpnes når brukeren velger Sykdom/Varroa mistanke */}
+      <SicknessRegistrationModal
+        isOpen={showSicknessModal}
+        onClose={() => setShowSicknessModal(false)}
+        allHives={hive ? [hive] : []}
+        profile={null}
+        initialHiveId={id}
+        onSuccess={() => setShowSicknessModal(false)}
+      />
     </div>
   );
 }

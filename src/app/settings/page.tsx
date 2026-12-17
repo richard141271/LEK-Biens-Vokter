@@ -17,6 +17,29 @@ import {
   type DeviceFeature,
 } from '@/utils/device-preferences';
 
+// --- Hjelpere for PDF-utskrift: parse inspeksjonsnotater ---
+const VARROA_RE = /LEK-VarroaScan[™\w]*:\s*(\d+)\s*midd\s*\(est\.\s*lav:\s*(\d+)\s*·\s*høy:\s*(\d+)\)\s*—\s*risiko:\s*([^.\n]+)/;
+const IMAGE_RE = /Bilde\s+\d+:\s*(https?:\/\/\S+)/g;
+
+function parseInspectionNotes(notes: string) {
+  const raw = notes || '';
+  // VarroaScan
+  const vm = raw.match(VARROA_RE);
+  const varroa = vm ? { count: vm[1], low: vm[2], high: vm[3], risk: vm[4].trim() } : null;
+  // Bilder
+  const images: string[] = [];
+  let im: RegExpExecArray | null;
+  while ((im = IMAGE_RE.exec(raw)) !== null) images.push(im[1]);
+  // Renset notat: fjern LEK_VOICE_LOG, Bilde-linjer og VarroaScan-linjer
+  const cleaned = raw
+    .replace(/LEK_VOICE_LOG:\S+/g, '')
+    .replace(/Bilde\s+\d+:\s*https?:\/\/\S+/g, '')
+    .replace(/LEK-VarroaScan[™\w]*:[^\n]*/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return { varroa, images, cleaned };
+}
+
 export default function SettingsPage() {
   const [profile, setProfile] = useState<any>(null);
   const [isEditing, setIsEditing] = useState(false);
@@ -1820,10 +1843,10 @@ export default function SettingsPage() {
       )}
 
       {/* Hidden Print Output */}
-      <div className="hidden print:block fixed inset-0 bg-white z-[200]">
+      <div className="hidden print:block bg-white z-[200] print:p-0 print:m-0">
           {/* LIST VIEW */}
           {printLayout === 'list' && (
-              <div className="p-8 max-w-4xl mx-auto">
+              <div className="p-8 max-w-4xl mx-auto print:max-w-none">
                   <h1 className="text-2xl font-bold mb-6 text-center">Bikubeoversikt - {new Date().toLocaleDateString()}</h1>
                   
                   {Object.entries(
@@ -1834,23 +1857,23 @@ export default function SettingsPage() {
                             return acc;
                         }, {} as {[key: string]: any[]})
                   ).map(([apiaryName, hives]) => (
-                      <div key={apiaryName} className="mb-8 break-inside-avoid">
-                          <h2 className="text-xl font-bold border-b-2 border-black mb-4">{apiaryName} ({(hives as any[]).length})</h2>
-                          <table className="w-full text-sm">
+                      <div key={apiaryName} className="mb-8 break-inside-avoid print:break-inside-avoid">
+                          <h2 className="text-xl font-bold border-b-2 border-black mb-4 pb-1">{apiaryName} ({(hives as any[]).length})</h2>
+                          <table className="w-full text-sm border-collapse">
                               <thead>
-                                  <tr className="border-b border-gray-400">
-                                      <th className="text-left py-2">Kube</th>
-                                      <th className="text-left py-2">Type</th>
-                                      <th className="text-left py-2">Status</th>
-                                      <th className="text-left py-2">Sist inspisert</th>
+                                  <tr className="border-b border-gray-400 text-left">
+                                      <th className="py-2 pr-4 font-bold">Kube</th>
+                                      <th className="py-2 pr-4 font-bold">Type</th>
+                                      <th className="py-2 pr-4 font-bold">Status</th>
+                                      <th className="py-2 font-bold">Sist inspisert</th>
                                   </tr>
                               </thead>
                               <tbody>
                                   {(hives as any[]).map(hive => (
-                                      <tr key={hive.id} className="border-b border-gray-200">
-                                          <td className="py-2 font-bold">{hive.hive_number} <span className="font-normal text-gray-600">{hive.name}</span></td>
-                                          <td className="py-2">{hive.type || 'PRODUKSJON'}</td>
-                                          <td className="py-2">{hive.status || 'OK'}</td>
+                                      <tr key={hive.id} className="border-b border-gray-200 print:break-inside-avoid">
+                                          <td className="py-2 pr-4 font-bold">{hive.hive_number} <span className="font-normal text-gray-600">{hive.name}</span></td>
+                                          <td className="py-2 pr-4">{hive.type || 'PRODUKSJON'}</td>
+                                          <td className="py-2 pr-4">{hive.status || 'OK'}</td>
                                           <td className="py-2">-</td>
                                       </tr>
                                   ))}
@@ -1877,13 +1900,17 @@ export default function SettingsPage() {
                             <h1 className="text-3xl font-bold uppercase border-b-4 border-black mb-8">{apiaryName}</h1>
                         </div>
                         <div className="p-8 pt-0 grid grid-cols-1 gap-8">
-                            {(hives as any[]).map(hive => {
+                            {(hives as any[]).map((hive, hiveIdx) => {
                                 const hiveInspections = printData[hive.id]?.inspections || [];
                                 const hiveLogs = printData[hive.id]?.logs || [];
                                 const lastInsp = hiveInspections[0];
+                                const parsed = lastInsp?.notes ? parseInspectionNotes(lastInsp.notes) : null;
+                                const riskColor = parsed?.varroa?.risk === 'Høy' ? 'bg-red-100 border-red-300 text-red-800'
+                                    : parsed?.varroa?.risk === 'Middels' ? 'bg-amber-100 border-amber-300 text-amber-800'
+                                    : 'bg-green-100 border-green-300 text-green-800';
 
                                 return (
-                                    <div key={hive.id} className="break-inside-avoid border-2 border-black rounded-xl p-6 page-break-auto relative overflow-hidden bg-white">
+                                    <div key={hive.id} className={`border-2 border-black rounded-xl p-6 relative overflow-hidden bg-white break-after-page ${hiveIdx === 0 ? '' : 'break-before-page'}`}>
                                         <div className="flex justify-between items-start mb-4 border-b-2 border-black pb-4">
                                             <div>
                                                 <h2 className="text-3xl font-bold mb-1">{hive.hive_number}</h2>
@@ -1915,11 +1942,42 @@ export default function SettingsPage() {
                                                         <span className="font-bold text-lg capitalize">{lastInsp?.honey_stores || '-'}</span>
                                                     </div>
                                                 </div>
+
+                                                {/* VarroaScan-rapport (ryddig, ikke rå tekst) */}
+                                                {parsed?.varroa && (
+                                                    <div className={`mb-4 p-3 rounded border ${riskColor}`}>
+                                                        <span className="block text-xs font-bold uppercase mb-1">LEK-VarroaScan™</span>
+                                                        <p className="font-bold text-base">
+                                                            {parsed.varroa.count} midd funnet
+                                                            <span className="font-normal"> (est. {parsed.varroa.low}–{parsed.varroa.high})</span>
+                                                        </p>
+                                                        <p className="text-sm mt-1">Risiko: <strong>{parsed.varroa.risk}</strong></p>
+                                                    </div>
+                                                )}
+
+                                                {/* Bilder — thumbnail + antall */}
+                                                {parsed?.images && parsed.images.length > 0 && (
+                                                    <div className="mb-4">
+                                                        <span className="block text-xs font-bold uppercase text-gray-500 mb-1">
+                                                            Bilder ({parsed.images.length})
+                                                        </span>
+                                                        <div className="flex gap-2 flex-wrap">
+                                                            {parsed.images.slice(0, 4).map((img, i) => (
+                                                                <img key={i} src={img} alt={`Bilde ${i+1}`} className="w-20 h-20 object-cover rounded border border-gray-200" />
+                                                            ))}
+                                                            {parsed.images.length > 4 && (
+                                                                <div className="w-20 h-20 flex items-center justify-center bg-gray-100 rounded border border-gray-200 text-sm font-bold text-gray-600">
+                                                                    +{parsed.images.length - 4}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                )}
                                                 
-                                                {lastInsp?.notes && (
+                                                {parsed?.cleaned && (
                                                     <div className="mb-4">
                                                         <span className="block text-xs font-bold uppercase text-gray-500 mb-1">Siste Notat ({new Date(lastInsp.inspection_date).toLocaleDateString()})</span>
-                                                        <p className="text-sm bg-yellow-50 p-3 rounded border border-yellow-100 italic">&quot;{lastInsp.notes}&quot;</p>
+                                                        <p className="text-sm bg-yellow-50 p-3 rounded border border-yellow-100 italic whitespace-pre-wrap">&quot;{parsed.cleaned}&quot;</p>
                                                     </div>
                                                 )}
                                             </div>
@@ -1954,13 +2012,19 @@ export default function SettingsPage() {
                                                     {[...hiveInspections, ...hiveLogs]
                                                         .sort((a, b) => new Date(b.created_at || b.inspection_date).getTime() - new Date(a.created_at || a.inspection_date).getTime())
                                                         .slice(0, 5)
-                                                        .map((event: any, i) => (
+                                                        .map((event: any, i) => {
+                                                            const details = event.details || event.notes || '';
+                                                            const cleanDetails = details
+                                                                ? parseInspectionNotes(details).cleaned || (parsed?.varroa ? `VarroaScan: ${parsed.varroa.count} midd` : '')
+                                                                : '-';
+                                                            return (
                                                             <tr key={i} className="border-b border-gray-100">
                                                                 <td className="py-1 font-mono">{new Date(event.inspection_date || event.created_at).toLocaleDateString()}</td>
                                                                 <td className="py-1 font-bold">{event.action || 'INSPEKSJON'}</td>
-                                                                <td className="py-1 text-gray-600 truncate max-w-[200px]">{event.details || event.notes || '-'}</td>
+                                                                <td className="py-1 text-gray-600 truncate max-w-[200px]">{cleanDetails}</td>
                                                             </tr>
-                                                        ))
+                                                            );
+                                                        })
                                                     }
                                                 </tbody>
                                             </table>

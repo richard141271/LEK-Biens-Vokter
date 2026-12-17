@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import Image from 'next/image';
-import { Activity, X, Camera, ShieldCheck, Mic, MicOff } from 'lucide-react';
+import { Activity, X, Camera, ShieldCheck, Mic, MicOff, Search, Bug, Loader2 } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useVoiceRecognition } from '@/hooks/useVoiceRecognition';
 
@@ -12,11 +12,12 @@ interface SicknessRegistrationModalProps {
  allHives: any[];
  profile: any;
  onSuccess?: () => void;
+ initialHiveId?: string;
 }
 
 import { submitSicknessReport, getSignedUploadUrl } from '@/app/actions/sickness';
 
-export default function SicknessRegistrationModal({ isOpen, onClose, allHives, profile, onSuccess }: SicknessRegistrationModalProps) {
+export default function SicknessRegistrationModal({ isOpen, onClose, allHives, profile, onSuccess, initialHiveId }: SicknessRegistrationModalProps) {
  const supabase = createClient();
  const fileInputRef = useRef<HTMLInputElement>(null);
  
@@ -40,6 +41,80 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
  const [previewError, setPreviewError] = useState<string | null>(null);
  const [uploading, setUploading] = useState(false);
+
+ // Søkebar kubevelger
+ const [hiveSearch, setHiveSearch] = useState('');
+ const [showHiveDropdown, setShowHiveDropdown] = useState(false);
+ const [varroaLoading, setVarroaLoading] = useState(false);
+
+ const selectedHive = useMemo(
+   () => allHives.find((h) => h.id === sicknessData.hiveId) || null,
+   [allHives, sicknessData.hiveId]
+ );
+
+ const filteredHives = useMemo(() => {
+   const q = hiveSearch.trim().toLowerCase();
+   if (!q) return allHives;
+   return allHives.filter((h) => {
+     const num = String(h.hive_number || '').toLowerCase();
+     const name = String(h.name || '').toLowerCase();
+     const apiary = String(h.apiaries?.name || '').toLowerCase();
+     return num.includes(q) || name.includes(q) || apiary.includes(q);
+   });
+ }, [allHives, hiveSearch]);
+
+ // Når modalen åpnes med en forhåndsvalgt kube (fra inspeksjon),
+ // sett den og søkefeltet tilsvarende.
+ if (isOpen && initialHiveId && sicknessData.hiveId !== initialHiveId) {
+   const hive = allHives.find((h) => h.id === initialHiveId);
+   setSicknessData((prev) => ({ ...prev, hiveId: initialHiveId }));
+   if (hive) setHiveSearch(`${hive.hive_number}${hive.apiaries?.name ? ` — ${hive.apiaries.name}` : ''}`);
+ }
+
+ const selectHive = (hive: any) => {
+   setSicknessData((prev) => ({ ...prev, hiveId: hive.id }));
+   setHiveSearch(`${hive.hive_number}${hive.apiaries?.name ? ` — ${hive.apiaries.name}` : ''}`);
+   setShowHiveDropdown(false);
+ };
+
+ // Hent siste VarroaScan-telling fra valgt kubes siste inspeksjon.
+ const fetchLastVarroaScan = async () => {
+   if (!sicknessData.hiveId) {
+     alert('Velg en kube først.');
+     return;
+   }
+   setVarroaLoading(true);
+   try {
+     const { data, error } = await supabase
+       .from('inspections')
+       .select('notes, inspection_date')
+       .eq('hive_id', sicknessData.hiveId)
+       .order('inspection_date', { ascending: false })
+       .limit(10);
+     if (error) throw error;
+
+     const scan = (data || [])
+       .map((r) => {
+         const notes = String(r.notes || '');
+         const m = notes.match(/LEK-VarroaScan[™\w]*:\s*(\d+)\s*midd\s*\(est\.\s*lav:\s*(\d+)\s*·\s*høy:\s*(\d+)\)\s*—\s*risiko:\s*([^.\n]+)/);
+         return m ? { count: m[1], low: m[2], high: m[3], risk: m[4].trim(), date: r.inspection_date } : null;
+       })
+       .find(Boolean);
+
+     if (scan) {
+       setSicknessData((prev) => ({ ...prev, varroaCount: String(scan.count) }));
+       const dateStr = scan.date ? new Date(scan.date).toLocaleDateString() : '';
+       alert(`Hentet VarroaScan fra ${dateStr}: ${scan.count} midd (est. ${scan.low}–${scan.high}), risiko: ${scan.risk}.`);
+     } else {
+       alert('Ingen tidligere VarroaScan funnet for denne kuben.');
+     }
+   } catch (e: any) {
+     console.error(e);
+     alert('Kunne ikke hente VarroaScan: ' + (e?.message || 'ukjent feil'));
+   } finally {
+     setVarroaLoading(false);
+   }
+ };
 
  if (!isOpen) return null;
 
@@ -185,24 +260,51 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  </div>
 
  <div className="space-y-4">
- {/* Hive Selector */}
+ {/* Hive Selector — søkebar (viktig med mange kuber) */}
  <div>
  <label className="block text-sm font-medium text-gray-700 mb-1">Gjelder hvilken kube?</label>
- <select
- value={sicknessData.hiveId}
- onChange={(e) => setSicknessData({...sicknessData, hiveId: e.target.value})}
- className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-honey-500"
- >
- <option value="">Velg kube (hvis aktuelt)</option>
- {allHives.map(h => (
- <option key={h.id} value={h.id}>{h.hive_number}{h.apiaries?.name ? ` — ${h.apiaries.name}` : ''}</option>
- ))}
- </select>
+ <div className="relative">
+   <div className="relative">
+     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+     <input
+       type="text"
+       value={hiveSearch}
+       onChange={(e) => { setHiveSearch(e.target.value); setShowHiveDropdown(true); setSicknessData((p) => ({ ...p, hiveId: '' })); }}
+       onFocus={() => setShowHiveDropdown(true)}
+       onBlur={() => setTimeout(() => setShowHiveDropdown(false), 150)}
+       placeholder="Søk på kube-nummer eller bigård…"
+       className="w-full pl-10 pr-3 p-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:ring-2 focus:ring-honey-500"
+     />
+   </div>
+   {showHiveDropdown && (
+     <div className="absolute z-50 w-full mt-1 max-h-64 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-lg">
+       {filteredHives.length === 0 ? (
+         <div className="p-3 text-sm text-gray-500">Ingen kuber funnet.</div>
+       ) : (
+         filteredHives.map((h) => (
+           <button
+             key={h.id}
+             type="button"
+             onMouseDown={() => selectHive(h)}
+             className="w-full text-left px-3 py-2 text-sm hover:bg-honey-50 border-b border-gray-100 last:border-0"
+           >
+             <span className="font-medium">{h.hive_number}</span>
+             {h.apiaries?.name ? <span className="text-gray-500"> — {h.apiaries.name}</span> : null}
+           </button>
+         ))
+       )}
+     </div>
+   )}
+ </div>
+ {selectedHive && (
+   <p className="mt-1 text-xs text-green-700">✓ Valgt: {selectedHive.hive_number}{selectedHive.apiaries?.name ? ` — ${selectedHive.apiaries.name}` : ''}</p>
+ )}
  </div>
 
  <div className="grid grid-cols-2 gap-4">
  <div>
  <label className="block text-sm font-medium text-gray-700 mb-1">Varroa-telling</label>
+ <div className="flex gap-2">
  <input 
  type="number" 
  placeholder="Antall"
@@ -210,6 +312,17 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  onChange={(e) => setSicknessData({...sicknessData, varroaCount: e.target.value})}
  className="w-full p-3 border border-gray-200 rounded-xl"
  />
+ <button
+ type="button"
+ onClick={fetchLastVarroaScan}
+ disabled={varroaLoading}
+ title="Hent siste VarroaScan fra valgt kube"
+ className="shrink-0 px-3 py-2 bg-amber-100 text-amber-800 rounded-xl hover:bg-amber-200 disabled:opacity-50 flex items-center gap-1 text-sm"
+ >
+ {varroaLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bug className="w-4 h-4" />}
+ Hent siste
+ </button>
+ </div>
  </div>
  <div>
  <label className="block text-sm font-medium text-gray-700 mb-1">Dødelighet</label>
