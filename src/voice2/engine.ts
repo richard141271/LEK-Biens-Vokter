@@ -190,6 +190,39 @@ export class Voice2Engine {
     this.callbacks.onState?.('idle');
   }
 
+  /**
+   * pause() — stopper lytting midlertidig, men beholder keepAlive slik at
+   * resume() kan starte igjen. Brukes når TTS skal spille av uten ekko.
+   */
+  pause(): void {
+    if (!this.recognition) return;
+    this.paused = true;
+    this.listening = false;
+    this.starting = false;
+    this.lastStopAt = Date.now();
+    if (this.restartTimer) {
+      clearTimeout(this.restartTimer);
+      this.restartTimer = null;
+    }
+    const r = this.recognition;
+    try {
+      if (typeof r.abort === 'function') r.abort();
+    } catch {}
+    try {
+      r.stop();
+    } catch {}
+    this.callbacks.onState?.('idle');
+  }
+
+  /**
+   * resume() — gjenopptar lytting etter pause().
+   */
+  resume(): void {
+    if (!this.recognition) return;
+    this.paused = false;
+    this.safeStart();
+  }
+
   async speak(text: string): Promise<void> {
     const t = String(text || '').trim();
     if (!t) return;

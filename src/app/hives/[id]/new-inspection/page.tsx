@@ -2,7 +2,6 @@
 
 import { createClient, getUserWithSessionFallback } from '@/utils/supabase/client';
 import { useEffect, useState, useRef, useCallback, use } from 'react';
-import { useVoiceRecognition } from '@/hooks/useVoiceRecognition';
 import { useInspectionCamera } from '@/hooks/useInspectionCamera';
 import { useInspectionAudio } from '@/hooks/useInspectionAudio';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -215,14 +214,14 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
               feedback.push("Bilde er allerede tatt");
           } else if (camera.cameraActive) {
               camera.beginVoiceCapture(text);
-              try { pauseListening(); } catch {}
+              try { pauseVoice2(); } catch {}
               audio.speak('Tar bilde', { resume: false });
               camera.capturePhoto();
           } else {
               // Start camera and schedule capture when ready
               if (!camera.pendingCapture) {
                   camera.beginVoiceCapture(text);
-                  try { pauseListening(); } catch {}
+                  try { pauseVoice2(); } catch {}
                   audio.speak('Starter kamera og tar bilde', { resume: false });
                   camera.setPendingCapture(true);
                   camera.setCameraActive(true);
@@ -418,7 +417,15 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       }
   };
 
-  const { isListening, pauseListening, resumeListening } = useVoiceRecognition(handleVoiceCommand);
+  // Voice2 (ny stemmemotor) — erstatter det gamle useVoiceRecognition-systemet.
+  const voice2Listening = voice2State === 'listening';
+  const pauseVoice2 = useCallback(() => {
+    try { voice2Ref.current?.pause(); } catch {}
+  }, []);
+  const resumeVoice2 = useCallback(() => {
+    try { voice2Ref.current?.resume(); } catch {}
+  }, []);
+
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [time, setTime] = useState(new Date().toTimeString().split(' ')[0].substring(0, 5));
   const [queenSeen, setQueenSeen] = useState<'' | 'ja' | 'nei'>('');
@@ -1086,10 +1093,10 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const varroaFileInputRef = useRef<HTMLInputElement | null>(null);
   // Lyd & TTS (AudioContext, server-TTS, nettleser-tale)
   const audio = useInspectionAudio({
-    isListening,
+    isListening: voice2Listening,
     isOffline,
-    pauseListening,
-    resumeListening,
+    pauseListening: pauseVoice2,
+    resumeListening: resumeVoice2,
   });
 
   // Kamera (stream, bilde-uttak, tale-utløste bilder)
