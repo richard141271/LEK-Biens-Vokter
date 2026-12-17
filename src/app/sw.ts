@@ -124,3 +124,19 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// EKSTRA SIKKERHET: Slett ALLE gamle caches som ikke er v2.
+// Dette sikrer at ingen utdaterte JS-chunks (med gamle server-action-hasjer)
+// blir servert etter en deploy, selv om cleanupOutdatedCaches skulle savne
+// noen runtime-caches.
+self.addEventListener("activate", (event: any) => {
+  event.waitUntil(
+    caches.keys().then((cacheNames) =>
+      Promise.all(
+        cacheNames
+          .filter((name) => !name.includes("-v2"))
+          .map((name) => caches.delete(name)),
+      ),
+    ),
+  );
+});
