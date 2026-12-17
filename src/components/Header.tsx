@@ -120,7 +120,7 @@ export default function Header({ isStagingHost }: HeaderProps) {
 
  return (
  <>
- <div className="md:hidden flex flex-col w-full z-40 fixed top-0 left-0 right-0"> 
+ <div className="md:hidden print:hidden flex flex-col w-full z-40 fixed top-0 left-0 right-0"> 
  {/* Top Yellow Bar */}
  <div className="bg-[#F79009] text-black px-4 py-3 flex items-center justify-between shadow-sm relative z-50 h-[72px]">
  {/* Left: Logo */}
@@ -164,7 +164,7 @@ export default function Header({ isStagingHost }: HeaderProps) {
  </div>
 
  {/* Spacer to prevent content overlap */}
- <div className={`md:hidden w-full transition-all duration-200 ${
+ <div className={`md:hidden print:hidden w-full transition-all duration-200 ${
  pathname !== '/dashboard'
  ? (isStagingHost ? 'h-[136px]' : 'h-[116px]')
  : (isStagingHost ? 'h-[92px]' : 'h-[72px]')

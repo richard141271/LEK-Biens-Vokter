@@ -172,6 +172,24 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     defaultEnabled: false,
     directHref: '/tools/word-training',
   },
+  {
+    id: 'war_room',
+    name: '🗳️ War Room',
+    description: 'Kursvennenes operative samlingspunkt for samarbeid.',
+    status: 'pilot',
+    showOnDashboard: false,
+    defaultEnabled: false,
+    pilotFeatureKey: 'war_room',
+  },
+  {
+    id: 'varroa_inspection',
+    name: '🔬 LEK-VarroaScan™ i inspeksjon',
+    description: 'Tell midd på bunnbrett rett fra kube-inspeksjonen. Bruker Torgeirs AI-motor.',
+    status: 'pilot',
+    showOnDashboard: false,
+    defaultEnabled: false,
+    pilotFeatureKey: 'varroa_inspection',
+  },
 
   // ── PLANNED (ikke bygget ennå — «Kommer») ───────────────────────────────
   {

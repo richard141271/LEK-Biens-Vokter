@@ -488,6 +488,7 @@ export default function SettingsPage() {
     camera: true,
     microphone: true,
   });
+  const [isDeviceAccessOpen, setIsDeviceAccessOpen] = useState(false);
 
   useEffect(() => {
     setAutoCorrect(getAutoCorrectEnabled());
@@ -1744,34 +1745,50 @@ export default function SettingsPage() {
 
             </div>
 
-            {/* Personvern og enhetstilgang — inne i redigeringsmodusen */}
+            {/* Personvern og enhetstilgang — inne i redigeringsmodusen, collapsible */}
             <section className="mt-6 rounded-xl border border-gray-200 bg-white p-4 text-left">
-              <h5 className="font-bold text-gray-900 text-sm mb-3">Personvern og enhetstilgang</h5>
-              <p className="text-sm text-gray-600">
-                Slå av funksjoner du ikke vil bruke. LEK ber bare om tilgang når du starter en funksjon som trenger den.
-                Telefonen eller nettleseren kan likevel vise sin egen tillatelse første gang. Valgene lagres på denne enheten.
-              </p>
-              <div className="mt-4 divide-y divide-gray-100">
-                {([
-                  ['location', 'Posisjon', 'Bruk posisjon til GPS-styrt inspeksjon og lokale funksjoner.'],
-                  ['camera', 'Kamera', 'Bruk kamera til skanning og bilder i appen.'],
-                  ['microphone', 'Mikrofon', 'Bruk mikrofon til Aurora, talestyring og lydopptak.'],
-                ] as const).map(([feature, title, description]) => (
-                  <label key={feature} className="flex cursor-pointer items-center justify-between gap-4 py-3">
-                    <span className="min-w-0">
-                      <span className="block text-sm font-semibold text-gray-900">{title}</span>
-                      <span className="mt-0.5 block text-xs text-gray-500">{description}</span>
-                    </span>
-                    <input
-                      type="checkbox"
-                      className="h-5 w-5 shrink-0 accent-amber-600"
-                      checked={devicePreferences[feature]}
-                      onChange={(event) => updateDevicePreference(feature, event.target.checked)}
-                      aria-label={`Bruk ${title.toLowerCase()}`}
-                    />
-                  </label>
-                ))}
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsDeviceAccessOpen((open) => !open)}
+                aria-expanded={isDeviceAccessOpen}
+                className="flex w-full items-center justify-between gap-3 text-left"
+              >
+                <h5 className="font-bold text-gray-900 text-sm">Personvern og enhetstilgang</h5>
+                <ChevronRight
+                  className={`h-5 w-5 shrink-0 text-gray-400 transition-transform ${
+                    isDeviceAccessOpen ? 'rotate-90' : ''
+                  }`}
+                />
+              </button>
+              {isDeviceAccessOpen && (
+                <div className="mt-3">
+                  <p className="text-sm text-gray-600">
+                    Slå av funksjoner du ikke vil bruke. LEK ber bare om tilgang når du starter en funksjon som trenger den.
+                    Telefonen eller nettleseren kan likevel vise sin egen tillatelse første gang. Valgene lagres på denne enheten.
+                  </p>
+                  <div className="mt-4 divide-y divide-gray-100">
+                    {([
+                      ['location', 'Posisjon', 'Bruk posisjon til GPS-styrt inspeksjon og lokale funksjoner.'],
+                      ['camera', 'Kamera', 'Bruk kamera til skanning og bilder i appen.'],
+                      ['microphone', 'Mikrofon', 'Bruk mikrofon til Aurora, talestyring og lydopptak.'],
+                    ] as const).map(([feature, title, description]) => (
+                      <label key={feature} className="flex cursor-pointer items-center justify-between gap-4 py-3">
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-gray-900">{title}</span>
+                          <span className="mt-0.5 block text-xs text-gray-500">{description}</span>
+                        </span>
+                        <input
+                          type="checkbox"
+                          className="h-5 w-5 shrink-0 accent-amber-600"
+                          checked={devicePreferences[feature]}
+                          onChange={(event) => updateDevicePreference(feature, event.target.checked)}
+                          aria-label={`Bruk ${title.toLowerCase()}`}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
 
             <div className="flex gap-3 pt-6 pb-32">

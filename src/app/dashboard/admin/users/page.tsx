@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { deleteUser, reactivateUser, updateUserRole as updateUserRoleAction, getUsers, assignEmail, toggleEmailAccess, updateUserPassword, toggleFounderStatus, toggleCourseFriendStatus, hardDeleteUser, togglePilotStatus, setAllFounders, setAllCourseFriends, setAllPilots } from '@/app/actions/user-management';
-import { PILOT_FEATURES } from '@/lib/pilot';
+import { listPilotFeatures } from '@/lib/pilot';
 
 export default function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
@@ -301,7 +301,7 @@ export default function AdminUsersPage() {
     if (newState) {
       // Åpne modal for å velge hvilke pilot-funksjoner som skal aktiveres
       // Forhåndsvalgt: alle tilgjengelige funksjoner
-      const readyFeatures = PILOT_FEATURES.filter(f => f.ready);
+      const readyFeatures = listPilotFeatures();
       setPilotSelectedFeatures(readyFeatures.map(f => f.key));
       setPilotModalUser(user);
       setPilotModalOpen(true);
@@ -1108,7 +1108,7 @@ export default function AdminUsersPage() {
               </p>
 
               <div className="space-y-2">
-                {PILOT_FEATURES.filter(f => f.ready).map(feature => (
+                {listPilotFeatures().map(feature => (
                   <label
                     key={feature.key}
                     className="flex items-start gap-3 p-3 rounded-lg border border-gray-200 hover:bg-gray-50 cursor-pointer"

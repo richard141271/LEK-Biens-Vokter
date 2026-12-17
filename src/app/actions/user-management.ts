@@ -577,8 +577,8 @@ export async function togglePilotStatus(userId: string, enabled: boolean, featur
     .single()
 
   const currentOverrides = (existing?.feature_overrides as Record<string, unknown>) || {}
-  // Alle tilgjengelige pilot-funksjoner (én sannhet fra PILOT_FEATURES)
-  const allPilotKeys = PILOT_FEATURES.filter(f => f.ready).map(f => f.key)
+  // Alle pilot-funksjoner (én sannhet fra PILOT_FEATURES — inkl. planned)
+  const allPilotKeys = PILOT_FEATURES.map(f => f.key)
 
   if (enabled) {
     // Bruk oppgitte funksjoner, eller alle tilgjengelige hvis ingen er oppgitt
@@ -723,7 +723,7 @@ export async function setAllPilots(enabled: boolean) {
       .select('id, feature_overrides')
       .neq('id', user.id)
 
-    const pilotFeatures = PILOT_FEATURES.filter(f => f.ready).map(f => f.key)
+    const pilotFeatures = PILOT_FEATURES.map(f => f.key)
     for (const p of (allProfiles || [])) {
       const current = (p.feature_overrides as Record<string, unknown>) || {}
       const next = { ...current }
@@ -740,7 +740,7 @@ export async function setAllPilots(enabled: boolean) {
       .select('id, feature_overrides')
       .neq('id', user.id)
 
-    const pilotFeatures = PILOT_FEATURES.filter(f => f.ready).map(f => f.key)
+    const pilotFeatures = PILOT_FEATURES.map(f => f.key)
     for (const p of (allProfiles || [])) {
       const current = (p.feature_overrides as Record<string, unknown>) || {}
       const next = { ...current }

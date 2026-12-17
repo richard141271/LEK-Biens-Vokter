@@ -9,42 +9,41 @@
  *
  * Eksempel på feature_overrides for en pilot som tester Honningbørsen:
  * { "honey_exchange": true }
+ *
+ * Sannhetskilde for hvilke pilot-funksjoner som finnes:
+ * `TOOLBOX_TOOLS` i `src/lib/toolbox.ts` (status 'pilot' eller 'planned').
+ * Her genereres `PILOT_FEATURES` automatisk fra toolbox, så nye
+ * pilot-funksjoner dukker opp overalt (innstillinger, admin, låsskjerm)
+ * uten å måtte oppdateres manuelt.
  */
 
-export type PilotFeatureKey = 'honey_exchange' | 'war_room' | 'varroa_inspection';
+import { TOOLBOX_TOOLS } from './toolbox';
+
+export type PilotFeatureKey = string;
 
 export type PilotFeature = {
   key: PilotFeatureKey;
   label: string;
   description: string;
-  /** Om funksjonen er klar for pilot-testing */
+  /** Om funksjonen er klar for pilot-testing (pilot) eller ikke (planned) */
   ready: boolean;
 };
 
 /**
- * Canonical liste over pilot-funksjoner.
- * Legg til nye funksjoner her for å gi dem pilot-tilgang.
+ * Canonical liste over pilot-funksjoner — genereres automatisk fra
+ * toolbox. Inkluderer både 'pilot' (klare) og 'planned' (ikke ferdige)
+ * slik at admin kan gi tilgang til alt.
+ *
+ * Feature-nøkkel = `pilotFeatureKey` hvis satt, ellers verktøyets `id`.
  */
-export const PILOT_FEATURES: PilotFeature[] = [
-  {
-    key: 'honey_exchange',
-    label: 'Honningbørsen',
-    description: 'Kjøp og salg av honning mellom birøkter og kunder.',
-    ready: true,
-  },
-  {
-    key: 'war_room',
-    label: 'War Room',
-    description: 'Kursvennenes operative samlingspunkt for samarbeid.',
-    ready: true,
-  },
-  {
-    key: 'varroa_inspection',
-    label: 'LEK-VarroaScan™ i inspeksjon',
-    description: 'Tell midd på bunnbrett rett fra kube-inspeksjonen. Bruker Torgeirs AI-motor.',
-    ready: true,
-  },
-];
+export const PILOT_FEATURES: PilotFeature[] = TOOLBOX_TOOLS
+  .filter((t) => t.status === 'pilot' || t.status === 'planned')
+  .map((t) => ({
+    key: t.pilotFeatureKey || t.id,
+    label: t.name,
+    description: t.description,
+    ready: t.status === 'pilot',
+  }));
 
 type ProfileLike = {
   is_pilot_user?: unknown;
@@ -110,8 +109,9 @@ export function getPilotAccess(profile: ProfileLike) {
 }
 
 /**
- * Returnerer alle tilgjengelige pilot-funksjoner.
+ * Returnerer alle pilot-funksjoner (både klare og under utvikling).
+ * Bruk `ready`-feltet for å skille dem.
  */
 export function listPilotFeatures(): PilotFeature[] {
-  return PILOT_FEATURES.filter((f) => f.ready);
+  return PILOT_FEATURES;
 }

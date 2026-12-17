@@ -1,6 +1,7 @@
 'use client';
 
 import { ReactNode, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { createClient, getUserWithSessionFallback } from '@/utils/supabase/client';
 import { isPilotFeatureEnabled, type PilotFeatureKey } from '@/lib/pilot';
 import { getUserRole } from '@/lib/access';
@@ -92,7 +93,7 @@ export function PilotGate({ feature, children, fallback, allowRoles }: PilotGate
  Pilottilgang kreves
  </div>
  <p className="mt-3 text-xs text-amber-700">
- Gå til Innstillinger → «Test nye funksjoner» for å melde interesse.
+ Gå til <Link href="/settings/pilot" className="font-bold underline underline-offset-2 hover:text-amber-900">Innstillinger → «Test nye funksjoner»</Link> for å melde interesse.
  </p>
  </div>
  );
