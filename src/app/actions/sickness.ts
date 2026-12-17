@@ -2,6 +2,7 @@
 
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { behaviorToTemperament } from '@/lib/sickness';
 
 interface SicknessReportData {
   hiveId: string;
@@ -50,25 +51,88 @@ export async function submitSicknessReport(data: SicknessReportData) {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) throw new Error("Du må være logget inn for å sende rapport");
 
-    // 1. Create the main report for the reporter
-    const imageString = data.imageUrls && data.imageUrls.length > 0 
-      ? `\nBilder: ${data.imageUrls.join(', ')}` 
-      : '';
-      
-    const details = `Sykdom: ${data.diseaseType}, Atferd: ${data.behavior}, Død: ${data.mortality}, Varroa: ${data.varroaCount}. Beskrivelse: ${data.description}${imageString}${data.aiDetails || ''}`;
-
     // Finn hveiers ID slik at loggen tilhører riktig konto (ikke rapporterens)
     let hiveOwnerId = user.id;
+    let hiveNumber = '';
     if (data.hiveId) {
       try {
         const { data: hiveRow } = await adminClient
           .from('hives')
-          .select('user_id')
+          .select('user_id, hive_number')
           .eq('id', data.hiveId)
           .maybeSingle();
         if (hiveRow?.user_id) hiveOwnerId = String(hiveRow.user_id);
+        if (hiveRow?.hive_number) hiveNumber = String(hiveRow.hive_number);
       } catch {}
     }
+
+    // --- ÉN KILDE TIL SANNHET: opprett en inspeksjonspost fra meldingen ---
+    // Sykdomsmeldingen er i praksis en inspeksjon der man observerer symptomer.
+    // Ved å lagre den som en inspeksjon blir temperament (bie-atferd), status,
+    // notater (symptomer) og bilder en del av kubens inspeksjonshistorie, og
+    // felt som matcher er garantert like.
+    const temperament = behaviorToTemperament(data.behavior);
+    const inspectionStatus =
+      String(data.diseaseType || '').toLowerCase().includes('varroa')
+        ? 'Varroa mistanke'
+        : 'Sykdom';
+    const today = new Date().toISOString().split('T')[0];
+
+    // Bygg notater med alle meldingsfeltene slik at det blir en komplett
+    // dokumentasjon i inspeksjonshistorikken.
+    const imageLines =
+      data.imageUrls && data.imageUrls.length > 0
+        ? data.imageUrls.map((u, i) => `Bilde ${i + 1}: ${u}`).join('\n')
+        : '';
+    const inspectionNotes = [
+      `[SYKDOMSMELDING] Mistenkt sykdom: ${data.diseaseType}`,
+      `Dødlighet: ${data.mortality}`,
+      data.varroaCount ? `Varroa-telling: ${data.varroaCount}` : null,
+      data.description ? `Symptomer: ${data.description}` : null,
+      data.aiDetails?.trim() || null,
+      imageLines || null,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const inspectionPayload: any = {
+      hive_id: data.hiveId || null,
+      user_id: hiveOwnerId,
+      inspection_date: today,
+      time: new Date().toTimeString().split(' ')[0].substring(0, 5),
+      temperament,
+      status: inspectionStatus,
+      notes: inspectionNotes,
+    };
+    if (data.imageUrls && data.imageUrls.length > 0) {
+      inspectionPayload.image_url = data.imageUrls[0];
+    }
+
+    let inspectionId: string | null = null;
+    try {
+      const { data: inspRes, error: inspErr } = await adminClient
+        .from('inspections')
+        .insert(inspectionPayload)
+        .select('id')
+        .single();
+      if (!inspErr && inspRes?.id) {
+        inspectionId = String(inspRes.id);
+      } else if (inspErr) {
+        console.error('Failed to create inspection from sickness report:', inspErr);
+      }
+    } catch (e) {
+      console.error('Exception creating inspection from sickness report:', e);
+    }
+
+    // Bygg hive_logg-detaljer (for Mattilsynet-varsler)
+    const imageString = data.imageUrls && data.imageUrls.length > 0
+      ? `\nBilder: ${data.imageUrls.join(', ')}`
+      : '';
+
+    const details =
+      `Sykdom: ${data.diseaseType}, Atferd: ${data.behavior}, Død: ${data.mortality}, Varroa: ${data.varroaCount}. ` +
+      `Beskrivelse: ${data.description}${imageString}${data.aiDetails || ''}` +
+      (inspectionId ? `\nInspeksjon: ${inspectionId}` : '');
 
     const { error: logError } = await adminClient.from('hive_logs').insert({
       hive_id: data.hiveId || null,
@@ -84,7 +148,7 @@ export async function submitSicknessReport(data: SicknessReportData) {
     // Audit Log for verification
     await adminClient.from('admin_logs').insert({
         action: 'SICKNESS_REPORT_RECEIVED',
-        details: `Report from ${user.email} for Hive ${data.hiveId || 'Generell'}. Disease: ${data.diseaseType}`,
+        details: `Report from ${user.email} for Hive ${data.hiveId || 'Generell'} (${hiveNumber || 'n/a'}). Disease: ${data.diseaseType}`,
         target_id: user.id
     });
 
@@ -120,7 +184,14 @@ export async function submitSicknessReport(data: SicknessReportData) {
         }
     }
 
-    return { success: true, neighborCount: otherBeekeepers?.length || 0 };
+    return {
+      success: true,
+      neighborCount: otherBeekeepers?.length || 0,
+      inspectionId,
+      temperament,
+      inspectionStatus,
+      inspectionNotes,
+    };
 
   } catch (error: any) {
     console.error("Error submitting sickness report:", error);

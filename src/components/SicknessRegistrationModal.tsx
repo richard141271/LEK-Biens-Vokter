@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo, useEffect } from 'react';
 import Image from 'next/image';
 import { Activity, X, Camera, ShieldCheck, Mic, MicOff, Search, Bug, Loader2 } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
@@ -13,11 +13,31 @@ interface SicknessRegistrationModalProps {
  profile: any;
  onSuccess?: () => void;
  initialHiveId?: string;
+ /**
+  * Kontekst fra en pågående (ulagret) inspeksjon. Hvis gitt, preutfylles
+  * feltene herfra i stedet for å hente siste lagrede inspeksjon.
+  */
+ inspectionContext?: {
+   temperament: string;
+   status: string;
+   notes: string;
+   varroaCount?: string;
+ };
+ /**
+  * Kalles når meldingen sendes, slik at foreldre-inspeksjonen kan synkronisere
+  * felt som matcher (temperament, status, notater). Sikrer én kilde til sannhet.
+  */
+ onSyncInspection?: (data: {
+   temperament: string;
+   status: string;
+   notesAppend: string;
+ }) => void;
 }
 
 import { submitSicknessReport, getSignedUploadUrl } from '@/app/actions/sickness';
+import { temperamentToBehavior } from '@/lib/sickness';
 
-export default function SicknessRegistrationModal({ isOpen, onClose, allHives, profile, onSuccess, initialHiveId }: SicknessRegistrationModalProps) {
+export default function SicknessRegistrationModal({ isOpen, onClose, allHives, profile, onSuccess, initialHiveId, inspectionContext, onSyncInspection }: SicknessRegistrationModalProps) {
  const supabase = createClient();
  const fileInputRef = useRef<HTMLInputElement>(null);
  
@@ -75,7 +95,76 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
    setSicknessData((prev) => ({ ...prev, hiveId: hive.id }));
    setHiveSearch(`${hive.hive_number}${hive.apiaries?.name ? ` — ${hive.apiaries.name}` : ''}`);
    setShowHiveDropdown(false);
+   // Preutfyll fra siste inspeksjon (én kilde til sannhet for delte felt)
+   void prefillFromInspection(hive.id);
  };
+
+ /**
+  * Preutfyller felter som deler sannhet med inspeksjonen:
+  * - Bie-atferd ← Gemytt (temperament)
+  * - Varroa-telling ← siste VarroaScan i notater
+  * - Mistenkt sykdom ↔ hint fra status (hvis 'Varroa mistanke')
+  */
+ const prefillFromInspection = async (hiveId: string) => {
+   if (!hiveId) return;
+
+   // Hvis vi har kontekst fra en pågående inspeksjon, bruk den først
+   if (inspectionContext) {
+     const behavior = temperamentToBehavior(inspectionContext.temperament);
+     setSicknessData((prev) => ({
+       ...prev,
+       behavior,
+       varroaCount: inspectionContext.varroaCount || prev.varroaCount,
+       diseaseType:
+         String(inspectionContext.status || '').toLowerCase().includes('varroa')
+           ? 'Varroa'
+           : prev.diseaseType,
+     }));
+     return;
+   }
+
+   // Hent ellers siste lagrede inspeksjon
+   try {
+     const { data, error } = await supabase
+       .from('inspections')
+       .select('temperament, status, notes, inspection_date')
+       .eq('hive_id', hiveId)
+       .order('inspection_date', { ascending: false })
+       .limit(1);
+     if (error) throw error;
+
+     const latest = data && data[0];
+     if (!latest) return;
+
+     const behavior = temperamentToBehavior(String(latest.temperament || ''));
+
+     // Ekstraher varroa-telling fra notater hvis tilgjengelig
+     const notes = String(latest.notes || '');
+     const varroaMatch = notes.match(/LEK-VarroaScan[™\w]*:\s*(\d+)\s*midd/);
+
+     setSicknessData((prev) => ({
+       ...prev,
+       behavior,
+       varroaCount: varroaMatch ? varroaMatch[1] : prev.varroaCount,
+       diseaseType:
+         String(latest.status || '').toLowerCase().includes('varroa')
+           ? 'Varroa'
+           : prev.diseaseType,
+     }));
+   } catch (e) {
+     console.error('Prefill from inspection failed:', e);
+   }
+ };
+
+ // Når modalen åpnes, preutfyll fra pågående eller siste inspeksjon.
+ useEffect(() => {
+   if (!isOpen) return;
+   const hiveId = sicknessData.hiveId || initialHiveId;
+   if (hiveId) {
+     void prefillFromInspection(hiveId);
+   }
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [isOpen]);
 
  // Hent siste VarroaScan-telling fra valgt kubes siste inspeksjon.
  const fetchLastVarroaScan = async () => {
@@ -206,6 +295,16 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
 
  if (!result.success) {
  throw new Error(result.error || 'Feil ved innsending');
+ }
+
+ // Synkroniser tilbake til pågående inspeksjon (én kilde til sannhet).
+ // Sikrer at temperament, status og notater matcher meldingen.
+ if (onSyncInspection && result.temperament) {
+   onSyncInspection({
+     temperament: result.temperament,
+     status: result.inspectionStatus || 'Sykdom',
+     notesAppend: result.inspectionNotes || '',
+   });
  }
 
  const aiMsg = aiResult 
@@ -341,7 +440,9 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
 
  <div className="grid grid-cols-2 gap-4">
  <div>
- <label className="block text-sm font-medium text-gray-700 mb-1">Bie-atferd</label>
+ <label className="block text-sm font-medium text-gray-700 mb-1">
+   Bie-atferd <span className="text-[10px] text-amber-600 font-normal">↔ synkronisert med inspeksjon</span>
+ </label>
  <select
  value={sicknessData.behavior}
  onChange={(e) => setSicknessData({...sicknessData, behavior: e.target.value})}

@@ -3480,6 +3480,24 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         allHives={hive ? [hive] : []}
         profile={null}
         initialHiveId={id}
+        inspectionContext={{
+          temperament,
+          status,
+          notes,
+          varroaCount: varroaScan ? String(varroaScan.count) : undefined,
+        }}
+        onSyncInspection={({ temperament: syncedTemperament, status: syncedStatus, notesAppend }) => {
+          // Én kilde til sannhet: synkroniser delte felt tilbake til inspeksjonen
+          setTemperament(syncedTemperament);
+          markTouched('temperament');
+          if (syncedStatus) {
+            setStatus(syncedStatus);
+            markTouched('status');
+          }
+          if (notesAppend) {
+            setNotes((prev) => (prev ? `${prev}\n\n${notesAppend}` : notesAppend));
+          }
+        }}
         onSuccess={() => setShowSicknessModal(false)}
       />
     </div>
