@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { Activity, X, Camera, ShieldCheck, Mic, MicOff, Search, Bug, Loader2 } from 'lucide-react';
 import { createClient } from '@/utils/supabase/client';
 import { useVoiceRecognition } from '@/hooks/useVoiceRecognition';
+import { normalizeImage } from '@/utils/image';
 
 interface SicknessRegistrationModalProps {
  isOpen: boolean;
@@ -34,7 +35,7 @@ interface SicknessRegistrationModalProps {
  }) => void;
 }
 
-import { submitSicknessReport, getSignedUploadUrl } from '@/app/actions/sickness';
+import { submitSicknessReport } from '@/app/actions/sickness';
 import { temperamentToBehavior } from '@/lib/sickness';
 
 export default function SicknessRegistrationModal({ isOpen, onClose, allHives, profile, onSuccess, initialHiveId, inspectionContext, onSyncInspection }: SicknessRegistrationModalProps) {
@@ -233,23 +234,20 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  setUploading(true);
  const imageUrls: string[] = [];
 
- // Upload all images
+ // Upload all images (direkte opplasting, samme mønster som inspeksjoner)
  for (const image of sicknessImages) {
  try {
- const fileExt = image.name.split('.').pop();
- const fileName = `${Math.random().toString(36).substring(2, 15)}.${fileExt}`;
- 
- // 1. Get signed URL via Server Action (bypasses RLS)
- const { signedUrl, path, token } = await getSignedUploadUrl(fileName);
+ // Normaliser bildet (JPEG, begrens størrelse) — felles bildebehandling
+ const normalized = await normalizeImage(image);
+ const fileExt = normalized.name.split('.').pop() || 'jpg';
+ const path = `${Date.now()}_${Math.random().toString(36).substring(2, 10)}.${fileExt}`;
 
- // 2. Upload directly to signed URL
  const { error: uploadError } = await supabase.storage
  .from('sickness-images')
- .uploadToSignedUrl(path, token, image);
+ .upload(path, normalized, { upsert: true, contentType: normalized.type });
 
  if (uploadError) throw uploadError;
 
- // 3. Get Public URL
  const { data: { publicUrl } } = supabase.storage
  .from('sickness-images')
  .getPublicUrl(path);
@@ -258,7 +256,8 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
 
  } catch (error: any) {
  console.error('Upload error for image:', image.name, error);
- throw new Error(`Kunne ikke laste opp bilde ${image.name}. Prøv igjen.`);
+ const detail = error?.message || error?.details || String(error);
+ throw new Error(`Kunne ikke laste opp bilde ${image.name}. ${detail}`);
  }
  }
 
