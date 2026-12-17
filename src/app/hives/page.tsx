@@ -325,6 +325,17 @@ export default function AllHivesPage() {
       setHives(list);
       void fetchTwoQueenSideStatuses(list);
     } else {
+      // Nettverksfeil (f.eks. WiFi uten internett): fall tilbake til
+      // offline-cache slik at brukeren fortsatt ser kubene sine.
+      try {
+        const offlineData = localStorage.getItem('offline_data');
+        if (offlineData) {
+          const parsed = JSON.parse(offlineData);
+          if (parsed.profile) setProfile(parsed.profile);
+          const list = Array.isArray(parsed.hives) ? parsed.hives : [];
+          setHives(targetUserId ? list.filter((h: any) => String(h?.user_id || '') === String(targetUserId)) : list);
+        }
+      } catch {}
       setTwoQueenSideStatusByHiveId({});
       setQueenSideSupported(null);
     }

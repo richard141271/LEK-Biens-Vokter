@@ -477,6 +477,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
     }
 
     // 0. Fetch User
+    try {
     const { data: { user } } = await supabase.auth.getUser();
     setCurrentUser(user);
 
@@ -640,7 +641,22 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
     setLatestCertification(certData || null);
     await fetchApiaryContacts();
     await fetchApiaryLogData();
-    setLoading(false);
+    } catch (e) {
+      console.error('[apiary detail] fetchData error:', e);
+      // Nettverksfeil mens online: fall tilbake til offline-cache.
+      try {
+        const offlineRaw = localStorage.getItem('offline_data');
+        if (offlineRaw) {
+          const parsed = JSON.parse(offlineRaw);
+          const offlineApiary = parsed.apiaries?.find((a: any) => a.id === id);
+          const offlineHives = (parsed.hives || []).filter((h: any) => h.apiary_id === id);
+          if (offlineApiary) setApiary(offlineApiary);
+          if (offlineHives) setHives(offlineHives);
+        }
+      } catch {}
+    } finally {
+      setLoading(false);
+    }
   };
 
   const fetchApiaryContacts = async () => {

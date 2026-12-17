@@ -296,6 +296,25 @@ export default function ApiariesPage() {
       } catch {}
     } catch (error) {
       console.error('Error fetching data:', error);
+      // Nettverksfeil (f.eks. WiFi uten internett, svakt signal): fall
+      // tilbake til offline-cache slik at brukeren fortsatt ser sine
+      // bigårder. Uten dette viser siden bare en tom liste.
+      try {
+        const offlineData = localStorage.getItem('offline_data');
+        if (offlineData) {
+          const parsed = JSON.parse(offlineData);
+          if (parsed.apiaries) {
+            const normalized = (parsed.apiaries || []).map((a: any) => {
+              const raw = typeof a?.apiary_number === 'string' ? a.apiary_number : '';
+              if (!raw) return a;
+              if (/^START-/i.test(raw)) return { ...a, apiary_number: raw.replace(/^START-/i, 'OS-') };
+              return a;
+            });
+            setApiaries(normalized);
+            if (parsed.profile) setProfile(parsed.profile);
+          }
+        }
+      } catch {}
     } finally {
       setLoading(false);
     }

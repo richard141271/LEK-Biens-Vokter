@@ -239,38 +239,62 @@ export default function DashboardPage() {
         '/images/sykdommer/frisk_kube.jpg',
       ];
 
-      const totalSteps = 1 + 2 + 1 + documentPaths.length + assetUrls.length;
+      const totalSteps = 3 + documentPaths.length + assetUrls.length;
       let completed = 0;
       const bump = () => {
         completed += 1;
         setDownloadProgress(Math.min(100, Math.round((completed / totalSteps) * 100)));
       };
 
-      const { data: inspectionsData } = await supabase
-        .from('inspections')
-        .select('*')
-        .in('hive_id', hiveIds)
-        .order('inspection_date', { ascending: false });
-      bump();
+      // Hent inspeksjoner og logger — men bare hvis det finnes kuber.
+      // .in('hive_id', []) genererer ugyldig SQL (IN ()) og kaster feil,
+      // noe som gjorde at hele offline-nedlastningen feilet for brukere
+      // uten kuber.
+      let inspectionsData: any[] = [];
+      let logsData: any[] = [];
+      if (hiveIds.length > 0) {
+        const inspectionsRes = await supabase
+          .from('inspections')
+          .select('*')
+          .in('hive_id', hiveIds)
+          .order('inspection_date', { ascending: false });
+        inspectionsData = inspectionsRes.data || [];
+        bump();
 
-      const { data: logsData } = await supabase
-        .from('hive_logs')
-        .select('*')
-        .in('hive_id', hiveIds)
-        .order('created_at', { ascending: false });
-      bump();
+        const logsRes = await supabase
+          .from('hive_logs')
+          .select('*')
+          .in('hive_id', hiveIds)
+          .order('created_at', { ascending: false });
+        logsData = logsRes.data || [];
+        bump();
+      } else {
+        // Ingen kuber — hopp over inspeksjoner/logg, men tell to steg
+        // slik at progress-beregningen stemmer.
+        bump();
+        bump();
+      }
 
       const offlineData = {
         ...existing,
         apiaries,
         hives,
-        inspections: inspectionsData || existing.inspections || [],
-        logs: logsData || existing.logs || [],
+        inspections: inspectionsData.length > 0 ? inspectionsData : existing.inspections || [],
+        logs: logsData.length > 0 ? logsData : existing.logs || [],
         profile: profile || existing.profile || null,
         timestamp: Date.now(),
       };
 
-      localStorage.setItem('offline_data', JSON.stringify(offlineData));
+      try {
+        localStorage.setItem('offline_data', JSON.stringify(offlineData));
+      } catch (e) {
+        // localStorage har vanligvis 5-10 MB kvote. Hvis dataene er for
+        // store (mange kuber/inspeksjoner), sier ifra til brukeren i
+        // stedet for å la hele nedlastningen feile stille.
+        console.error('offline_data: localStorage quota exceeded', e);
+        alert('⚠️ Offline-dataene er for store for nettleseren. Prøv å fjerne gamle inspeksjoner eller kontakt support.');
+        return;
+      }
       bump();
 
       for (const path of documentPaths) {
@@ -760,7 +784,26 @@ export default function DashboardPage() {
         })();
     } catch (e) {
         console.error("Critical error in dashboard fetch:", e);
-        setLoadingError('Vi fikk ikke lastet oversikten. Kontroller internett og prøv igjen.');
+        // Nettverksfeil mens online (f.eks. WiFi uten internett): fall
+        // tilbake til offline-cache slik at brukeren ser oversikten sin.
+        try {
+          const offlineRaw = localStorage.getItem('offline_data');
+          if (offlineRaw) {
+            const parsed = JSON.parse(offlineRaw);
+            if (parsed.profile) setProfile(parsed.profile);
+            const offlineApiaries = Array.isArray(parsed.apiaries) ? parsed.apiaries : [];
+            const offlineHives = Array.isArray(parsed.hives) ? parsed.hives : [];
+            const activeHives = offlineHives.filter((h: any) => h?.active !== false).length;
+            setStats({ apiaries: offlineApiaries.length, hives: offlineHives.length, activeHives });
+            setAvailableApiaries(offlineApiaries.map((a: any) => ({ id: a.id, name: a.name, type: a.type, user_id: a.user_id })));
+            setRecentLogs(Array.isArray(parsed.logs) ? parsed.logs.slice(0, 10) : []);
+            setLoadingError(null);
+          } else {
+            setLoadingError('Vi fikk ikke lastet oversikten. Kontroller internett og prøv igjen.');
+          }
+        } catch {
+          setLoadingError('Vi fikk ikke lastet oversikten. Kontroller internett og prøv igjen.');
+        }
     } finally {
         setLoading(false);
     }

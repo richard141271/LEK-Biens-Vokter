@@ -364,6 +364,26 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
     }
     } catch (e) {
       console.error('[hive detail] fetchHiveDetails error:', e);
+      // Nettverksfeil mens online (f.eks. WiFi uten internett): fall
+      // tilbake til offline-cache for denne kuben.
+      try {
+        const offlineData = localStorage.getItem('offline_data');
+        if (offlineData) {
+          const parsed = JSON.parse(offlineData);
+          const foundHive = parsed.hives?.find((h: any) => h.id === id);
+          if (foundHive) {
+            const foundApiary = parsed.apiaries?.find((a: any) => a.id === foundHive.apiary_id);
+            setHive({
+              ...foundHive,
+              apiaries: foundApiary ? { name: foundApiary.name, location: foundApiary.location, type: foundApiary.type } : undefined,
+            });
+            const offlineLogs = (parsed.logs || []).filter((l: any) => l?.hive_id === id);
+            const offlineInspections = (parsed.inspections || []).filter((i: any) => i?.hive_id === id);
+            setLogs(offlineLogs);
+            setInspections(offlineInspections);
+          }
+        }
+      } catch {}
     } finally {
       setLoading(false);
     }

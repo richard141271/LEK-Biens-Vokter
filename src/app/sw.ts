@@ -18,7 +18,11 @@ const serwist = new Serwist({
   fallbacks: {
     entries: [
       {
-        url: "/offline",
+        // Bruk den statiske offline.html (som er precachet) i stedet for
+        // /offline-routen (som ikke er cachet). Når en navigasjon feiler
+        // offline, ser brukeren en riktig offline-side i stedet for
+        // nettleserens generiske "no internet"-side.
+        url: "/offline.html",
         matcher: ({ request }) => request.mode === "navigate",
       },
     ],
