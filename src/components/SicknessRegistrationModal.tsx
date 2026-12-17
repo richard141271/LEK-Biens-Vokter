@@ -195,7 +195,7 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  >
  <option value="">Velg kube (hvis aktuelt)</option>
  {allHives.map(h => (
- <option key={h.id} value={h.id}>{h.hive_number}</option>
+ <option key={h.id} value={h.id}>{h.hive_number}{h.apiaries?.name ? ` — ${h.apiaries.name}` : ''}</option>
  ))}
  </select>
  </div>
@@ -248,10 +248,11 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  className="w-full p-3 border border-gray-200 rounded-xl bg-white"
  >
  <option value="Annet / Vet ikke">Annet / Vet ikke</option>
- <option value="Lukket yngelråte">Lukket yngelråte</option>
+ <option value="Lukket yngelråte">Lukket yngelråte (meldepliktig)</option>
  <option value="Åpen yngelråte">Åpen yngelråte</option>
+ <option value="Varroa">Varroa</option>
+ <option value="Nosema">Nosema</option>
  <option value="Kalkyngel">Kalkyngel</option>
- <option value="Varroa-skade">Varroa-skade</option>
  </select>
  </div>
  </div>

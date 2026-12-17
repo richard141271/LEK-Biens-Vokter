@@ -27,7 +27,8 @@ export default function SmittevernPage() {
         const { data: hivesData } = await supabase
             .from('hives')
             .select('*, apiaries(name)')
-            .eq('user_id', user.id);
+            .eq('user_id', user.id)
+            .order('hive_number', { ascending: true });
         
         if (hivesData) setAllHives(hivesData);
     };

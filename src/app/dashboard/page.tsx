@@ -605,7 +605,7 @@ export default function DashboardPage() {
             Promise.all([
               supabase.from('franchise_units').select('*', { count: 'exact', head: true }).eq('owner_id', user.id),
               supabase.from('apiaries').select('*', { count: 'exact', head: true }).eq('user_id', ownerIdForStats),
-              supabase.from('hives').select('id, hive_number, active').eq('user_id', ownerIdForStats),
+              supabase.from('hives').select('id, hive_number, active, apiaries(name)').eq('user_id', ownerIdForStats).order('hive_number', { ascending: true }),
             ]),
             12000,
             'Bigårder og kuber svarte ikke'
