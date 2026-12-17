@@ -261,11 +261,24 @@ export default function ScanPage() {
     setError(null);
 
     if (isMassMode) {
-      if (id.startsWith('KUBE-') || id.startsWith('BG-')) {
-        setMassHiveIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      // Løs ID-en til en UUID før vi lagrer den. KUBE-001 er ikke en
+      // gyldig primærnøkkel — API-et må oppslage hive_number.
+      try {
+        const res = await fetch('/api/scan/resolve', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ decodedText: id }),
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.success || data?.kind !== 'hive' || !data?.id) {
+          setError(String(data?.error || 'Fant ikke kube med denne ID-en'));
+          return;
+        }
+        const hiveId = String(data.id);
+        setMassHiveIds((prev) => (prev.includes(hiveId) ? prev : [...prev, hiveId]));
         setManualId('');
-      } else {
-        setError('Skriv inn en kube-ID (f.eks. KUBE-001)');
+      } catch {
+        setError('Kunne ikke slå opp kube. Sjekk tilkoblingen.');
       }
       return;
     }

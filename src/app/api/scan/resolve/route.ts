@@ -92,7 +92,38 @@ export async function POST(request: Request) {
 
   const pathname = toPath(decodedText);
   const entity = extractEntity(pathname);
+
+  // Støtt manuell inntasting av kube-nummer (f.eks. KUBE-001) eller bigård (BG-001).
+  // QR-koder inneholder URL med UUID, men når man skriver manuelt bruker man kube-nummeret.
   if (!entity) {
+    const upper = decodedText.trim().toUpperCase();
+    if (upper.startsWith('KUBE-')) {
+      const num = decodedText.trim();
+      const { data: hive, error: hiveError } = await db
+        .from('hives')
+        .select('id, user_id')
+        .eq('hive_number', num)
+        .maybeSingle();
+      if (hiveError) {
+        return NextResponse.json({ success: false, error: hiveError.message }, { status: 500 });
+      }
+      if (!hive?.id) {
+        return NextResponse.json({ success: false, error: 'Kube ikke funnet' }, { status: 404 });
+      }
+      const ownerId = String((hive as any).user_id || '').trim();
+      if (!ownerId) {
+        return NextResponse.json({ success: false, error: 'Kube mangler eier' }, { status: 500 });
+      }
+      const hiveAccess = await resolveAccess(db, user.id, ownerId);
+      if (hiveAccess === 'none') {
+        return NextResponse.json({ success: false, error: 'Ingen tilgang til denne kuben' }, { status: 403 });
+      }
+      return NextResponse.json({ success: true, kind: 'hive', id: hive.id, ownerId, redirectTo: `/hives/${hive.id}` });
+    }
+    if (upper.startsWith('BG-')) {
+      // BG- prefix er ikke i bruk enda, men håndter det som ugyldig for nå
+      return NextResponse.json({ success: false, error: 'Ugyldig ID' }, { status: 400 });
+    }
     return NextResponse.json({ success: false, error: 'Ugyldig QR-kode' }, { status: 400 });
   }
 
