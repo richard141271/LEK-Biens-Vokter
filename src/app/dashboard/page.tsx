@@ -221,7 +221,13 @@ export default function DashboardPage() {
         apiaryQuery = apiaryQuery.eq('demo_session_id', demoSessionId);
       }
 
-      const { data: apiariesData } = await apiaryQuery;
+      const { data: apiariesData, error: apiariesError } = await apiaryQuery;
+
+      if (apiariesError) {
+        console.error('handleOfflineDownload: apiaries query failed', apiariesError);
+        alert('Kunne ikke laste ned bigårder. Sjekk tilkoblingen og prøv igjen.');
+        return;
+      }
 
       const apiaries = Array.isArray(apiariesData) ? apiariesData : [];
       const hives = apiaries.reduce((all: any[], apiary: any) => all.concat(apiary?.hives || []), []);

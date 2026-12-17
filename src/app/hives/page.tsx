@@ -340,19 +340,25 @@ export default function AllHivesPage() {
       setQueenSideSupported(null);
     }
 
-    try {
-      const existingRaw = localStorage.getItem('offline_data');
-      const existing = existingRaw ? JSON.parse(existingRaw) : {};
-      localStorage.setItem(
-        'offline_data',
-        JSON.stringify({
-          ...existing,
-          hives: data || [],
-          profile: profileData || existing.profile || null,
-          timestamp: Date.now(),
-        })
-      );
-    } catch {}
+    // Oppdater offline-cache, men bare hvis vi faktisk fikk data fra
+    // nettet. Hvis data er null (nettverksfeil), vil `hives: data || []`
+    // overskrive den eksisterende cache-en med en tom liste — slik at
+    // neste gang brukeren er offline, ser han ingen kuber.
+    if (data) {
+      try {
+        const existingRaw = localStorage.getItem('offline_data');
+        const existing = existingRaw ? JSON.parse(existingRaw) : {};
+        localStorage.setItem(
+          'offline_data',
+          JSON.stringify({
+            ...existing,
+            hives: Array.isArray(data) ? data : [],
+            profile: profileData || existing.profile || null,
+            timestamp: Date.now(),
+          })
+        );
+      } catch {}
+    }
     } catch (e) {
       console.error('[hives] fetchHives error:', e);
     } finally {

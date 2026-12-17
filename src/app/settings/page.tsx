@@ -269,6 +269,13 @@ export default function SettingsPage() {
     let cancelled = false;
     const load = async () => {
       setToolStateError(null);
+      // Offline: hopp over API-kall, bruk standardverktøy
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        if (!cancelled) {
+          setToolStateLoaded(true);
+        }
+        return;
+      }
       try {
         const { data, error } = await supabase
           .from('user_tools')
@@ -281,8 +288,15 @@ export default function SettingsPage() {
             if (!cancelled) setToolStateLoaded(true);
             return;
           }
+          // Nettverksfeil (f.eks. WiFi uten internett): ikke vis rå feil,
+          // bruk bare standardverktøy.
+          const isNetworkError =
+            message.includes('no-response') ||
+            message.includes('failed to fetch') ||
+            message.includes('network') ||
+            (typeof navigator !== 'undefined' && !navigator.onLine);
           if (!cancelled) {
-            setToolStateError(error.message);
+            if (!isNetworkError) setToolStateError(error.message);
             setToolStateLoaded(true);
           }
           return;

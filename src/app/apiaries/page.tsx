@@ -286,13 +286,21 @@ export default function ApiariesPage() {
       } catch {}
 
       try {
-        const offlineData = {
-          apiaries: normalizedApiaries,
-          hives: normalizedApiaries.flatMap((a: any) => a.hives || []),
-          profile: profileData || null,
-          timestamp: Date.now(),
-        };
-        localStorage.setItem('offline_data', JSON.stringify(offlineData));
+        // Ikke overskriv hele offline_data (noe som ville slettet
+        // inspeksjoner/logg som dashboard lastet ned). Bare oppdater
+        // apiaries/hives/profile, og kun hvis vi faktisk fikk data.
+        if (normalizedApiaries && normalizedApiaries.length > 0) {
+          const existingRaw = localStorage.getItem('offline_data');
+          const existing = existingRaw ? JSON.parse(existingRaw) : {};
+          const offlineData = {
+            ...existing,
+            apiaries: normalizedApiaries,
+            hives: normalizedApiaries.flatMap((a: any) => a.hives || []),
+            profile: profileData || existing.profile || null,
+            timestamp: Date.now(),
+          };
+          localStorage.setItem('offline_data', JSON.stringify(offlineData));
+        }
       } catch {}
     } catch (error) {
       console.error('Error fetching data:', error);
