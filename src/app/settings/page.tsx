@@ -10,7 +10,7 @@ import { LogOut, User, ShieldCheck, ArrowRight, Users, ChevronRight, Archive, Br
 import WordTraining from '@/components/WordTraining';
 import { getAutoCorrectEnabled, setAutoCorrectEnabled, getShareEnabled, setShareEnabled } from '@/utils/voice-diagnostics';
 import { useSigningAttention } from '@/hooks/useSigningAttention';
-import { TOOLBOX_TOOLS, getDefaultToolEnabled, getLiveTools, getPilotAndPlannedTools } from '@/lib/toolbox';
+import { getDefaultToolEnabled, getLiveTools, getPilotAndPlannedTools } from '@/lib/toolbox';
 import {
   isDeviceFeatureEnabled,
   setDeviceFeatureEnabled,
@@ -90,6 +90,8 @@ export default function SettingsPage() {
   const [toolStateError, setToolStateError] = useState<string | null>(null);
   const [toolUpdatingId, setToolUpdatingId] = useState<string | null>(null);
   const [isToolboxOpen, setIsToolboxOpen] = useState(false);
+  const [isPilotOpen, setIsPilotOpen] = useState(false);
+  const [isDocumentsOpen, setIsDocumentsOpen] = useState(false);
   const [expandedToolId, setExpandedToolId] = useState<string | null>(null);
   const [toolboxApiaryTaskCards, setToolboxApiaryTaskCards] = useState<
     Array<{ apiaryId: string; apiaryName: string; openCount: number; nextTaskTitle: string }>
@@ -486,7 +488,6 @@ export default function SettingsPage() {
     camera: true,
     microphone: true,
   });
-  const [isDeviceAccessOpen, setIsDeviceAccessOpen] = useState(false);
 
   useEffect(() => {
     setAutoCorrect(getAutoCorrectEnabled());
@@ -758,9 +759,9 @@ export default function SettingsPage() {
         }
 
         setTimeout(() => {
-          window.print();
           setLoadingPrintData(false);
-        }, 1000);
+          window.print();
+        }, Math.min(3000, 800 + (hives?.length || 0) * 10));
 
     } catch (error) {
         console.error('Print error:', error);
@@ -864,7 +865,7 @@ export default function SettingsPage() {
     router.push('/');
   };
 
-  const pinnedCount = TOOLBOX_TOOLS.filter((t) => isToolEnabled(t.id)).length;
+  const pinnedCount = getLiveTools().filter((t) => isToolEnabled(t.id)).length;
 
   // Spesialinnhold som vises i utvidet modus for enkelte live-verktøy.
   const renderToolExpandedContent = (toolId: string) => {
@@ -984,7 +985,10 @@ export default function SettingsPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
-      
+
+      {/* Alt som vises på skjermen (skjules i utskrift) */}
+      <div className="print:hidden">
+
       {/* Header with Archive Link */}
       <div className="bg-white p-4 border-b border-gray-200 flex justify-between items-center sticky top-0 z-10">
         <h1 className="text-xl font-bold text-gray-900">Innstillinger</h1>
@@ -1093,52 +1097,6 @@ export default function SettingsPage() {
                 Endre/oppdatere profil
               </button>
 
-              <section className="mt-6 rounded-xl border border-gray-200 bg-white p-4 text-left">
-                <button
-                  type="button"
-                  onClick={() => setIsDeviceAccessOpen((open) => !open)}
-                  aria-expanded={isDeviceAccessOpen}
-                  aria-controls="device-access-options"
-                  className="flex w-full items-center justify-between gap-3 text-left"
-                >
-                  <span className="font-bold text-gray-900">Personvern og enhetstilgang</span>
-                  <ChevronRight
-                    className={`h-5 w-5 shrink-0 text-gray-400 transition-transform ${
-                      isDeviceAccessOpen ? 'rotate-90' : ''
-                    }`}
-                  />
-                </button>
-                {isDeviceAccessOpen && (
-                  <div id="device-access-options">
-                    <p className="mt-1 text-sm text-gray-600">
-                      Slå av funksjoner du ikke vil bruke. LEK ber bare om tilgang når du starter en funksjon som trenger den.
-                      Telefonen eller nettleseren kan likevel vise sin egen tillatelse første gang. Valgene lagres på denne enheten.
-                    </p>
-                    <div className="mt-4 divide-y divide-gray-100">
-                      {([
-                        ['location', 'Posisjon', 'Bruk posisjon til GPS-styrt inspeksjon og lokale funksjoner.'],
-                        ['camera', 'Kamera', 'Bruk kamera til skanning og bilder i appen.'],
-                        ['microphone', 'Mikrofon', 'Bruk mikrofon til Aurora, talestyring og lydopptak.'],
-                      ] as const).map(([feature, title, description]) => (
-                        <label key={feature} className="flex cursor-pointer items-center justify-between gap-4 py-3">
-                          <span className="min-w-0">
-                            <span className="block text-sm font-semibold text-gray-900">{title}</span>
-                            <span className="mt-0.5 block text-xs text-gray-500">{description}</span>
-                          </span>
-                          <input
-                            type="checkbox"
-                            className="h-5 w-5 shrink-0 accent-amber-600"
-                            checked={devicePreferences[feature]}
-                            onChange={(event) => updateDevicePreference(feature, event.target.checked)}
-                            aria-label={`Bruk ${title.toLowerCase()}`}
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </section>
-
               <div id="toolbox" className="mt-6 border-t border-gray-100 pt-4 scroll-mt-20">
                 <button
                   type="button"
@@ -1217,57 +1175,87 @@ export default function SettingsPage() {
                           })}
                         </div>
                       </div>
-
-                      {/* PILOT & UTVIKLING — under testing eller ikke bygget */}
-                      <div>
-                        <h5 className="font-bold text-gray-900 text-sm mb-3">Pilot &amp; utvikling</h5>
-                        <p className="text-xs text-gray-500 mb-3">
-                          Disse funksjonene er under utvikling eller testing. Krever pilottilgang for å brukes.
-                        </p>
-                        <div className="grid grid-cols-1 gap-3">
-                          {getPilotAndPlannedTools().map((tool) => {
-                            const isPlanned = tool.status === 'planned';
-                            return (
-                              <div key={tool.id} className="bg-white border border-gray-200 rounded-xl p-4 text-left shadow-sm opacity-90">
-                                <div className="flex items-start justify-between gap-3">
-                                  <div className="min-w-0">
-                                    <div className="font-bold text-gray-900">{tool.name}</div>
-                                    <div className="text-sm text-gray-600 mt-1">{tool.description}</div>
-                                  </div>
-                                  <div className="shrink-0 flex items-center gap-2">
-                                    {!isPlanned && tool.directHref && (
-                                      <button
-                                        type="button"
-                                        onClick={() => router.push(tool.directHref!)}
-                                        className="text-[11px] font-black px-3 py-1 rounded-full border bg-white text-gray-700 border-gray-200"
-                                      >
-                                        Åpne
-                                      </button>
-                                    )}
-                                    <span className={`text-[11px] font-black px-3 py-1 rounded-full border ${
-                                      isPlanned
-                                        ? 'bg-gray-100 text-gray-500 border-gray-200'
-                                        : 'bg-purple-50 text-purple-700 border-purple-200'
-                                    }`}>
-                                      {isPlanned ? 'Kommer' : 'Pilot'}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
                     </div>
                   </>
                 )}
               </div>
-              
-              {/* Mine Dokumenter */}
+
+              {/* PILOT & UTVIKLING — egen åpnebar boks */}
               <div className="mt-6 border-t border-gray-100 pt-4">
-                  <h5 className="font-bold text-gray-900 text-sm mb-3">Mine Dokumenter & Oppdrag</h5>
-                  
-                  <div className="grid grid-cols-1 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsPilotOpen((v) => !v)}
+                  className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-left shadow-sm flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-gray-900 text-sm">🧪 Pilot &amp; utvikling</div>
+                    <div className="text-[11px] font-bold text-gray-500">
+                      Under testing • Krever pilottilgang
+                    </div>
+                  </div>
+                  <ChevronRight className={`w-4 h-4 text-gray-400 ${isPilotOpen ? 'rotate-90' : ''}`} />
+                </button>
+
+                {isPilotOpen && (
+                  <div className="mt-4">
+                    <p className="text-xs text-gray-500 mb-3">
+                      Disse funksjonene er under utvikling eller testing. Krever pilottilgang for å brukes.
+                    </p>
+                    <div className="grid grid-cols-1 gap-3">
+                      {getPilotAndPlannedTools().map((tool) => {
+                        const isPlanned = tool.status === 'planned';
+                        return (
+                          <div key={tool.id} className="bg-white border border-gray-200 rounded-xl p-4 text-left shadow-sm opacity-90">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <div className="font-bold text-gray-900">{tool.name}</div>
+                                <div className="text-sm text-gray-600 mt-1">{tool.description}</div>
+                              </div>
+                              <div className="shrink-0 flex items-center gap-2">
+                                {!isPlanned && tool.directHref && (
+                                  <button
+                                    type="button"
+                                    onClick={() => router.push(tool.directHref!)}
+                                    className="text-[11px] font-black px-3 py-1 rounded-full border bg-white text-gray-700 border-gray-200"
+                                  >
+                                    Åpne
+                                  </button>
+                                )}
+                                <span className={`text-[11px] font-black px-3 py-1 rounded-full border ${
+                                  isPlanned
+                                    ? 'bg-gray-100 text-gray-500 border-gray-200'
+                                    : 'bg-purple-50 text-purple-700 border-purple-200'
+                                }`}>
+                                  {isPlanned ? 'Kommer' : 'Pilot'}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+              
+              {/* Mine Dokumenter & Oppdrag — egen åpnebar boks */}
+              <div className="mt-6 border-t border-gray-100 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setIsDocumentsOpen((v) => !v)}
+                  className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-left shadow-sm flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-gray-900 text-sm">📄 Dokumenter &amp; Oppdrag</div>
+                    <div className="text-[11px] font-bold text-gray-500">
+                      Kontakter, abonnement, tilganger, referater, signering, arkiv
+                    </div>
+                  </div>
+                  <ChevronRight className={`w-4 h-4 text-gray-400 ${isDocumentsOpen ? 'rotate-90' : ''}`} />
+                </button>
+
+                {isDocumentsOpen && (
+                  <div className="mt-4 grid grid-cols-1 gap-3">
                       <button 
                         onClick={() => router.push('/settings/contacts')}
                         className="w-full bg-white text-gray-700 font-bold py-3 rounded-xl border border-gray-300 hover:bg-gray-50 transition-colors flex items-center justify-between px-4"
@@ -1388,6 +1376,7 @@ export default function SettingsPage() {
                           </button>
                       )}
                   </div>
+                )}
               </div>
             </div>
 
@@ -1755,6 +1744,36 @@ export default function SettingsPage() {
 
             </div>
 
+            {/* Personvern og enhetstilgang — inne i redigeringsmodusen */}
+            <section className="mt-6 rounded-xl border border-gray-200 bg-white p-4 text-left">
+              <h5 className="font-bold text-gray-900 text-sm mb-3">Personvern og enhetstilgang</h5>
+              <p className="text-sm text-gray-600">
+                Slå av funksjoner du ikke vil bruke. LEK ber bare om tilgang når du starter en funksjon som trenger den.
+                Telefonen eller nettleseren kan likevel vise sin egen tillatelse første gang. Valgene lagres på denne enheten.
+              </p>
+              <div className="mt-4 divide-y divide-gray-100">
+                {([
+                  ['location', 'Posisjon', 'Bruk posisjon til GPS-styrt inspeksjon og lokale funksjoner.'],
+                  ['camera', 'Kamera', 'Bruk kamera til skanning og bilder i appen.'],
+                  ['microphone', 'Mikrofon', 'Bruk mikrofon til Aurora, talestyring og lydopptak.'],
+                ] as const).map(([feature, title, description]) => (
+                  <label key={feature} className="flex cursor-pointer items-center justify-between gap-4 py-3">
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold text-gray-900">{title}</span>
+                      <span className="mt-0.5 block text-xs text-gray-500">{description}</span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 shrink-0 accent-amber-600"
+                      checked={devicePreferences[feature]}
+                      onChange={(event) => updateDevicePreference(feature, event.target.checked)}
+                      aria-label={`Bruk ${title.toLowerCase()}`}
+                    />
+                  </label>
+                ))}
+              </div>
+            </section>
+
             <div className="flex gap-3 pt-6 pb-32">
               <button 
                 onClick={() => setIsEditing(false)}
@@ -1841,6 +1860,8 @@ export default function SettingsPage() {
             </div>
         </div>
       )}
+
+      </div> {/* /print:hidden — alt over skjules i utskrift */}
 
       {/* Hidden Print Output */}
       <div className="hidden print:block bg-white z-[200] print:p-0 print:m-0">
