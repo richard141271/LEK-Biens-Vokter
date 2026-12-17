@@ -28,6 +28,15 @@ const serwist = new Serwist({
     ],
   },
   runtimeCaching: [
+    // ALL non-GET requests (POST/PUT/DELETE, inkludert server actions)
+    // må gå direkte til nettverket. Cache API støtter ikke caching av
+    // non-GET-responser, og serwist-handlere returnerer "no-response"
+    // hvis de prøver. Uten denne regelen vil alle server actions (f.eks.
+    // submitSicknessReport) feile med "no-response".
+    {
+      matcher: ({ request }) => request.method !== "GET",
+      handler: new NetworkOnly(),
+    },
     {
       matcher: /^https:\/\/fonts\.(?:gstatic|googleapis)\.com\/.*/i,
       handler: new CacheFirst({
