@@ -308,9 +308,20 @@ export default function DashboardPage() {
       }
       bump();
 
+      // Cache HTML-dokumentene eksplisitt. router.prefetch laster bare
+      // RSC-payload, ikke selve HTML-dokumentet. Hvis HTML ikke er cachet,
+      // vil en offline-navigasjon returnere nettleserens "no internet"-side
+      // i stedet for appen.
+      const htmlCache = await caches.open('next-html-pages-v2').catch(() => null);
       for (const path of documentPaths) {
         try {
           await (router as any).prefetch?.(path);
+          if (htmlCache) {
+            const res = await fetch(path, { credentials: 'same-origin' }).catch(() => null);
+            if (res && res.ok) {
+              await htmlCache.put(path, res.clone()).catch(() => {});
+            }
+          }
         } catch {}
         bump();
       }
@@ -378,16 +389,6 @@ export default function DashboardPage() {
       return `Oktober ${now.getFullYear() + 1}`;
     }
     return `Oktober ${now.getFullYear()}`;
-  };
-
-  const cleanAlertText = (text: string) => {
-    if (!text) return '';
-    // Remove image URLs
-    let cleaned = text.replace(/Bilder: https?:\/\/\S+/g, '');
-    cleaned = cleaned.replace(/https?:\/\/\S+/g, '');
-    // Remove AI analysis part
-    cleaned = cleaned.replace(/\[AI Analyse][\s\S]*$/, '');
-    return cleaned.trim();
   };
 
   useEffect(() => {
@@ -1123,8 +1124,8 @@ export default function DashboardPage() {
                                 </span>
                             )}
                         </h3>
-                        <p className="text-red-700 text-xs mt-1 break-words">
-                            {cleanAlertText(nearbyAlerts[0].details)}
+                        <p className="text-red-700 text-xs mt-1">
+                            ⚠️ Mulig smitte oppdaget i ditt område. Mattilsynet er varslet, du får nærmere beskjed. Opptre varsomt til ny beskjed kommer.
                         </p>
                         <p className="text-[10px] text-red-500 mt-2 font-medium">
                             Sist oppdatert: {new Date(nearbyAlerts[0].created_at).toLocaleString('nb-NO')}
@@ -1317,24 +1318,6 @@ export default function DashboardPage() {
                       <p className="text-xs text-gray-500 italic">Ingen inspeksjoner registrert enda.</p>
                   )}
              </div>
-          )}
-
-          {/* ALERTS SECTION (Pilot Firewall) */}
-          {nearbyAlerts.length > 0 && (
-            <div className="bg-red-50 border border-red-200 rounded-xl p-3 mb-2 animate-pulse">
-                <div className="flex items-center gap-2 mb-2">
-                    <Activity className="w-4 h-4 text-red-600" />
-                    <h3 className="font-bold text-red-800 text-xs uppercase">Smittevarsel i området</h3>
-                </div>
-                <div className="space-y-2">
-                    {nearbyAlerts.map((alert) => (
-                        <div key={alert.id} className="bg-white/60 p-2 rounded-lg text-[10px] text-red-700 break-words">
-                            <span className="font-bold block mb-0.5">⚠️ Mulig smitte oppdaget</span>
-                            {alert.details}
-                        </div>
-                    ))}
-                </div>
-            </div>
           )}
 
           {/* RENTAL STATUS REMOVED FROM HERE - MOVED TO SETTINGS */}
@@ -1656,7 +1639,11 @@ export default function DashboardPage() {
                                         </span>
                                     )}
                                 </div>
-                                <p className="text-gray-600 mt-0.5 text-[10px]">{log.details}</p>
+                                <p className="text-gray-600 mt-0.5 text-[10px]">
+                                    {log.action === 'SYKDOM'
+                                        ? 'Sykdom oppdaget — Mattilsynet er varslet.'
+                                        : log.details}
+                                </p>
                                 <p className="text-gray-400 text-[9px] mt-0.5">
                                     {new Date(log.created_at).toLocaleDateString()}
                                 </p>

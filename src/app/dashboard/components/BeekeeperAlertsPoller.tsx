@@ -65,16 +65,6 @@ export default function BeekeeperAlertsPoller() {
  }
  };
 
- const cleanAlertText = (text: string) => {
- if (!text) return '';
- // Remove image URLs
- let cleaned = text.replace(/Bilder: https?:\/\/\S+/g, '');
- cleaned = cleaned.replace(/https?:\/\/\S+/g, '');
- // Remove AI analysis part
- cleaned = cleaned.replace(/\[AI Analyse][\s\S]*$/, ''); // Remove from [AI Analyse] to end
- return cleaned.trim();
- };
-
  useEffect(() => {
  // Load last seen alert from localStorage
  const savedId = localStorage.getItem('beekeeper_last_alert_id');
@@ -160,8 +150,8 @@ export default function BeekeeperAlertsPoller() {
  </p>
  
  <div className="bg-red-50 p-4 rounded-xl border border-red-100 mb-6 shadow-inner">
- <p className="text-red-800 text-sm font-medium break-words">
- {cleanAlertText(newAlert.details)}
+ <p className="text-red-800 text-sm font-medium">
+ Mulig smitte oppdaget i ditt område. Mattilsynet er varslet, du får nærmere beskjed. Opptre varsomt til ny beskjed kommer.
  </p>
  <p className="text-xs text-red-500 mt-2 font-medium">
  Mottatt: {new Date(newAlert.created_at).toLocaleString('nb-NO')}

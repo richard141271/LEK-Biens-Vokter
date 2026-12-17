@@ -85,12 +85,14 @@ export default async function RootLayout({
                       if (refreshing || swReloaded) return;
                       refreshing = true;
                       sessionStorage.setItem('sw_reloaded', '1');
-                      // Tøm alle cacher før reload slik at gammel API-data
-                      // (f.eks. varroa-innsendinger) ikke vises etter at en
-                      // ny SW tar over.
+                      // Tøm kun runtime-cacher (ikke precache) før reload.
+                      // precache-v2 inneholder app shell (offline.html, osv.)
+                      // og må være intakt for at appen skal fungere offline.
                       if (caches && caches.keys) {
                         caches.keys().then(function (keys) {
-                          return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+                          return Promise.all(keys.filter(function (k) {
+                            return !k.includes('precache');
+                          }).map(function (k) { return caches.delete(k); }));
                         }).then(function () { window.location.reload(); });
                       } else {
                         window.location.reload();
