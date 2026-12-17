@@ -10,7 +10,7 @@ import { LogOut, User, ShieldCheck, ArrowRight, Users, ChevronRight, Archive, Br
 import WordTraining from '@/components/WordTraining';
 import { getAutoCorrectEnabled, setAutoCorrectEnabled, getShareEnabled, setShareEnabled } from '@/utils/voice-diagnostics';
 import { useSigningAttention } from '@/hooks/useSigningAttention';
-import { getDefaultToolEnabled, getLiveTools, getPilotAndPlannedTools } from '@/lib/toolbox';
+import { getDefaultToolEnabled, getLiveTools, getPilotAndPlannedTools, getPinnableTools } from '@/lib/toolbox';
 import {
   isDeviceFeatureEnabled,
   setDeviceFeatureEnabled,
@@ -866,7 +866,7 @@ export default function SettingsPage() {
     router.push('/');
   };
 
-  const pinnedCount = getLiveTools().filter((t) => isToolEnabled(t.id)).length;
+  const pinnedCount = getPinnableTools().filter((t) => isToolEnabled(t.id)).length;
 
   // Spesialinnhold som vises i utvidet modus for enkelte live-verktøy.
   const renderToolExpandedContent = (toolId: string) => {
@@ -1137,7 +1137,7 @@ export default function SettingsPage() {
                                     <div className="text-sm text-gray-600 mt-1">{tool.description}</div>
                                   </div>
                                   <div className="shrink-0 flex items-center gap-2">
-                                    {tool.directHref && tool.id !== 'weather' && (
+                                    {tool.directHref && (
                                       <button
                                         type="button"
                                         onClick={() => router.push(tool.directHref!)}
@@ -1205,6 +1205,8 @@ export default function SettingsPage() {
                     <div className="grid grid-cols-1 gap-3">
                       {getPilotAndPlannedTools().map((tool) => {
                         const isPlanned = tool.status === 'planned';
+                        const pinnable = !isPlanned && (Boolean(tool.directHref) || tool.id === 'apiary_tasks');
+                        const enabled = pinnable && isToolEnabled(tool.id);
                         return (
                           <div key={tool.id} className="bg-white border border-gray-200 rounded-xl p-4 text-left shadow-sm opacity-90">
                             <div className="flex items-start justify-between gap-3">
@@ -1220,6 +1222,20 @@ export default function SettingsPage() {
                                     className="text-[11px] font-black px-3 py-1 rounded-full border bg-white text-gray-700 border-gray-200"
                                   >
                                     Åpne
+                                  </button>
+                                )}
+                                {pinnable && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void updateToolEnabled(tool.id, !enabled)}
+                                    disabled={toolUpdatingId === tool.id}
+                                    className={`text-[11px] font-black px-3 py-1 rounded-full border disabled:opacity-50 ${
+                                      enabled
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        : 'bg-gray-50 text-gray-700 border-gray-200'
+                                    }`}
+                                  >
+                                    {enabled ? 'På Min Side' : 'Skjult'}
                                   </button>
                                 )}
                                 <span className={`text-[11px] font-black px-3 py-1 rounded-full border ${

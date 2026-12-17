@@ -59,7 +59,6 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     status: 'live',
     showOnDashboard: true,
     defaultEnabled: true,
-    directHref: '/dashboard',
   },
   {
     id: 'useful_links',
@@ -68,7 +67,6 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     status: 'live',
     showOnDashboard: true,
     defaultEnabled: true,
-    directHref: '/settings#toolbox',
   },
   {
     id: 'weather',
@@ -77,7 +75,6 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     status: 'live',
     showOnDashboard: true,
     defaultEnabled: false,
-    directHref: '/dashboard',
   },
   {
     id: 'labels_print',
@@ -115,7 +112,6 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     status: 'pilot',
     showOnDashboard: true,
     defaultEnabled: false,
-    directHref: '/dashboard',
   },
   {
     id: 'apiary_tasks',
@@ -124,7 +120,6 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     status: 'pilot',
     showOnDashboard: true,
     defaultEnabled: false,
-    directHref: '/dashboard',
   },
   {
     id: 'honey_exchange',
@@ -255,4 +250,19 @@ export function getLiveTools() {
 /** Verktøy under testing eller ikke bygget ennå. */
 export function getPilotAndPlannedTools() {
   return TOOLBOX_TOOLS.filter((t) => t.status === 'pilot' || t.status === 'planned');
+}
+
+/**
+ * Verktøy som kan vises/pinnes på Min Side.
+ * - Alle live-verktøy (widgets eller egne sider)
+ * - Pilot-verktøy med en ekte side (directHref) eller som er dashboard-widgets
+ */
+export function getPinnableTools() {
+  return TOOLBOX_TOOLS.filter((t) => {
+    if (t.status === 'live') return true;
+    if (t.status === 'pilot') {
+      return Boolean(t.directHref) || t.id === 'apiary_tasks';
+    }
+    return false;
+  });
 }

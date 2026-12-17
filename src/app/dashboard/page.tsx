@@ -132,9 +132,20 @@ export default function DashboardPage() {
     };
   }, [currentUserId, supabase]);
 
-  const pinnedExtraTools = TOOLBOX_TOOLS.filter(
-    (t) => t.status === 'live' && !t.showOnDashboard && isToolEnabled(t.id)
-  );
+  const pinnedExtraTools = TOOLBOX_TOOLS.filter((t) => {
+    if (!isToolEnabled(t.id)) return false;
+    if (!t.directHref) return false;
+    // Live-verktøy som ikke vises som standard
+    if (t.status === 'live' && !t.showOnDashboard) return true;
+    // Pilot-verktøy med egen side (unntatt dem som allerede er hardkodet på Min Side)
+    if (t.status === 'pilot' && t.directHref) {
+      if (t.id === 'honey_exchange' || t.id === 'apiary_tasks') return false;
+      // Sjekk pilottilgang hvis verktøyet er portebak en pilot-nøkkel
+      if (t.pilotFeatureKey && !isPilotFeatureEnabled(profile, t.pilotFeatureKey)) return false;
+      return true;
+    }
+    return false;
+  });
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
