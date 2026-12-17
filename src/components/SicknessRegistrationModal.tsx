@@ -62,6 +62,9 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
  const [previewError, setPreviewError] = useState<string | null>(null);
  const [uploading, setUploading] = useState(false);
+ // Bildet hentet fra siste VarroaScan (laget allerede i inspection-images-bucketen,
+ // så det trenger ikke lastes opp på nytt — URL-en brukes direkte).
+ const [varroaImageUrl, setVarroaImageUrl] = useState<string | null>(null);
 
  // Søkebar kubevelger
  const [hiveSearch, setHiveSearch] = useState('');
@@ -167,7 +170,7 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
    // eslint-disable-next-line react-hooks/exhaustive-deps
  }, [isOpen]);
 
- // Hent siste VarroaScan-telling fra valgt kubes siste inspeksjon.
+ // Hent siste VarroaScan-telling OG bilde fra valgt kubes siste inspeksjon.
  const fetchLastVarroaScan = async () => {
    if (!sicknessData.hiveId) {
      alert('Velg en kube først.');
@@ -187,14 +190,34 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
        .map((r) => {
          const notes = String(r.notes || '');
          const m = notes.match(/LEK-VarroaScan[™\w]*:\s*(\d+)\s*midd\s*\(est\.\s*lav:\s*(\d+)\s*·\s*høy:\s*(\d+)\)\s*—\s*risiko:\s*([^.\n]+)/);
-         return m ? { count: m[1], low: m[2], high: m[3], risk: m[4].trim(), date: r.inspection_date } : null;
+         if (!m) return null;
+         // Finn varroa-skanningsbildet ( ligger i inspection-images under vision/ )
+         const visionUrls = notes
+           .split('\n')
+           .map((line) => line.match(/Bilde\s+\d+:\s+(https?:\/\/\S+)/i)?.[1])
+           .filter((u): u is string => !!u && u.includes('/vision/'));
+         // Foretrekk det annoterte bildet hvis tilgjengelig
+         const annotated = visionUrls.find((u) => u.includes('_annotated'));
+         return {
+           count: m[1],
+           low: m[2],
+           high: m[3],
+           risk: m[4].trim(),
+           date: r.inspection_date,
+           imageUrl: annotated || visionUrls[0] || null,
+         };
        })
        .find(Boolean);
 
      if (scan) {
        setSicknessData((prev) => ({ ...prev, varroaCount: String(scan.count) }));
+       // Legg ved varroabilde som dokumentasjon (URL er allerede i inspection-images)
+       if (scan.imageUrl) {
+         setVarroaImageUrl(scan.imageUrl);
+       }
        const dateStr = scan.date ? new Date(scan.date).toLocaleDateString() : '';
-       alert(`Hentet VarroaScan fra ${dateStr}: ${scan.count} midd (est. ${scan.low}–${scan.high}), risiko: ${scan.risk}.`);
+       const imgMsg = scan.imageUrl ? '\n\nVarroabilde er lagt ved som dokumentasjon.' : '';
+       alert(`Hentet VarroaScan fra ${dateStr}: ${scan.count} midd (est. ${scan.low}–${scan.high}), risiko: ${scan.risk}.${imgMsg}`);
      } else {
        alert('Ingen tidligere VarroaScan funnet for denne kuben.');
      }
@@ -212,6 +235,7 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  setSicknessImages([]);
  setPreviewUrls([]);
  setPreviewError(null);
+ setVarroaImageUrl(null);
  setSicknessData({
  hiveId: '',
  varroaCount: '',
@@ -224,8 +248,8 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  };
 
  const handleSubmit = async () => {
- // Validate that at least one image is provided
- if (sicknessImages.length === 0) {
+ // Validate that at least one image is provided (egen opplasting ELLER hentet varroabilde)
+ if (sicknessImages.length === 0 && !varroaImageUrl) {
  alert('Du må laste opp minst ett bilde før du kan sende rapporten. Dette er påkrevd for dokumentasjon.');
  return;
  }
@@ -259,6 +283,12 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  const detail = error?.message || error?.details || String(error);
  throw new Error(`Kunne ikke laste opp bilde ${image.name}. ${detail}`);
  }
+ }
+
+ // Varroa-skanningsbildet hentet via "Hent siste" ligger allerede i
+ // inspection-images-bucketen, så det trenger ikke lastes opp på nytt.
+ if (varroaImageUrl) {
+   imageUrls.push(varroaImageUrl);
  }
 
  // 1. AI Analysis Mock (PoC) - Use the first image
@@ -550,6 +580,32 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  </div>
  </div>
  ))}
+ </div>
+ )}
+
+ {/* Varroa-skanningsbilde hentet via "Hent siste" — ligger allerede i inspection-images */}
+ {varroaImageUrl && (
+ <div className="mt-3">
+ <p className="text-[11px] text-amber-700 font-medium mb-1">🪲 Varroabilde (hentet)</p>
+ <div className="relative bg-amber-50 rounded-lg p-2 border border-amber-200 w-32">
+ <div className="relative w-full h-24 mb-2 rounded overflow-hidden bg-gray-200">
+ <Image
+ src={varroaImageUrl}
+ alt="Varroaskanning"
+ fill
+ sizes="128px"
+ unoptimized
+ className="object-cover"
+ />
+ </div>
+ <button
+ type="button"
+ onClick={() => setVarroaImageUrl(null)}
+ className="text-[10px] text-red-600 hover:text-red-800 w-full text-center"
+ >
+ Fjern
+ </button>
+ </div>
  </div>
  )}
  </div>
