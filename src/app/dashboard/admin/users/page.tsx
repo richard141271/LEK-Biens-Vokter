@@ -34,6 +34,8 @@ export default function AdminUsersPage() {
   const [message, setMessage] = useState<{ text: string, type: 'success' | 'error' } | null>(null);
   const [selectedUser, setSelectedUser] = useState<any | null>(null);
   const [userStats, setUserStats] = useState<{ apiaries: number, hives: number } | null>(null);
+  const [extraRoles, setExtraRoles] = useState<Set<string>>(new Set());
+  const [extraRolesLoading, setExtraRolesLoading] = useState(false);
   const [filterTab, setFilterTab] = useState<'all' | 'pilot' | 'pending'>('all');
   const [batchUpdating, setBatchUpdating] = useState<string | null>(null);
 
@@ -87,6 +89,48 @@ export default function AdminUsersPage() {
     setSelectedUser(user);
     setUserStats(null);
     fetchUserStats(user.id);
+    fetchExtraRoles(user.id);
+  };
+
+  const fetchExtraRoles = async (userId: string) => {
+    setExtraRolesLoading(true);
+    try {
+      const { data, error } = await supabase
+        .from('user_roles')
+        .select('role_key')
+        .eq('user_id', userId);
+      if (error) throw error;
+      setExtraRoles(new Set((data || []).map((r: any) => r.role_key)));
+    } catch (e) {
+      console.error('fetchExtraRoles failed', e);
+      setExtraRoles(new Set());
+    }
+    setExtraRolesLoading(false);
+  };
+
+  const toggleExtraRole = async (userId: string, roleKey: string, enabled: boolean) => {
+    try {
+      if (enabled) {
+        const { error } = await supabase
+          .from('user_roles')
+          .insert({ user_id: userId, role_key: roleKey });
+        if (error && !error.message.includes('duplicate key')) throw error;
+      } else {
+        const { error } = await supabase
+          .from('user_roles')
+          .delete()
+          .eq('user_id', userId)
+          .eq('role_key', roleKey);
+        if (error) throw error;
+      }
+      setExtraRoles(prev => {
+        const next = new Set(prev);
+        if (enabled) next.add(roleKey); else next.delete(roleKey);
+        return next;
+      });
+    } catch (e: any) {
+      alert(`Kunne ikke endre rolle: ${e.message}`);
+    }
   };
 
   useEffect(() => {
@@ -897,6 +941,40 @@ export default function AdminUsersPage() {
                   <div className="flex items-center justify-center py-4 text-gray-500 gap-2">
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span className="text-sm">Henter statistikk...</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-orange-50 rounded-xl p-4 border border-orange-100">
+                <h3 className="text-sm font-bold text-gray-900 mb-3 flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-orange-600" />
+                  Tilleggsroller (Knowledge Core)
+                </h3>
+                <p className="text-xs text-gray-500 mb-3">
+                  Disse rollene er additive og endrer ikke hovedrollen (Birøkter/Admin osv.).
+                  En birøkter kan være kurator i kunnskapsdatabasen uten å miste sin birøkter-tilgang.
+                </p>
+                {extraRolesLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-gray-400" />
+                ) : (
+                  <div className="space-y-2">
+                    {[
+                      { key: 'kb_curator', label: 'Kurator', desc: 'Kan opprette og redigere kunnskapsartikler' },
+                      { key: 'kb_reviewer', label: 'Godkjenner', desc: 'Kan godkjenne artikler til publisering' },
+                    ].map(r => (
+                      <label key={r.key} className="flex items-start gap-3 p-2 bg-white rounded-lg border border-gray-200 cursor-pointer hover:border-orange-300">
+                        <input
+                          type="checkbox"
+                          checked={extraRoles.has(r.key)}
+                          onChange={(e) => toggleExtraRole(selectedUser.id, r.key, e.target.checked)}
+                          className="w-4 h-4 mt-0.5 text-orange-600 border-gray-300 rounded focus:ring-orange-500"
+                        />
+                        <div>
+                          <div className="text-sm font-medium text-gray-900">{r.label}</div>
+                          <div className="text-xs text-gray-500">{r.desc}</div>
+                        </div>
+                      </label>
+                    ))}
                   </div>
                 )}
               </div>
