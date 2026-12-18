@@ -21,7 +21,8 @@ import {
   Mail,
   MessageSquare,
   ClipboardList,
-  GraduationCap
+  GraduationCap,
+  BookOpen
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -477,6 +478,25 @@ export default function AdminDashboard() {
                 <div className="flex items-center gap-2 text-xs font-medium text-honey-600 bg-white/50 px-3 py-2 rounded-lg">
                   <ArrowRight className="w-4 h-4" />
                   <span>Gå til børsen</span>
+                </div>
+              </div>
+            </Link>
+
+            <Link href="/dashboard/kb" className="group">
+              <div className="bg-gradient-to-br from-blue-50 to-indigo-50 p-6 rounded-xl shadow-sm border border-blue-200 hover:border-blue-500 hover:shadow-md transition-all h-full">
+                <div className="flex items-center justify-between mb-4">
+                  <div className="p-3 bg-blue-100 text-blue-600 rounded-lg group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                    <BookOpen className="w-6 h-6" />
+                  </div>
+                  <ChevronRight className="w-5 h-5 text-blue-300 group-hover:text-blue-500" />
+                </div>
+                <h3 className="text-lg font-bold text-blue-900 mb-2">LEK-Knowledge Core™️</h3>
+                <p className="text-sm text-blue-800 mb-4">
+                  Kunnskapsdatabase. Fagområder, temaer, artikler og kilder.
+                </p>
+                <div className="flex items-center gap-2 text-xs font-medium text-blue-600 bg-white/50 px-3 py-2 rounded-lg">
+                  <ArrowRight className="w-4 h-4" />
+                  <span>Åpne kunnskapsbasen</span>
                 </div>
               </div>
             </Link>

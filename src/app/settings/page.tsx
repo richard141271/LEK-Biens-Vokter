@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import type { jsPDF } from 'jspdf';
-import { LogOut, User, ShieldCheck, ArrowRight, Users, ChevronRight, Archive, Briefcase, Printer, Link as LinkIcon, X, CreditCard, List, QrCode, FileText, ClipboardCheck, Mic, Check, Sparkles } from 'lucide-react';
+import { LogOut, User, ShieldCheck, ArrowRight, Users, ChevronRight, Archive, Briefcase, Printer, Link as LinkIcon, X, CreditCard, List, QrCode, FileText, ClipboardCheck, Mic, Check, Sparkles, BookOpen } from 'lucide-react';
 import WordTraining from '@/components/WordTraining';
 import { getAutoCorrectEnabled, setAutoCorrectEnabled, getShareEnabled, setShareEnabled } from '@/utils/voice-diagnostics';
 import { useSigningAttention } from '@/hooks/useSigningAttention';
@@ -45,6 +45,7 @@ export default function SettingsPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [kbRoles, setKbRoles] = useState<Set<string>>(new Set());
   
   // Print State
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
@@ -262,6 +263,25 @@ export default function SettingsPage() {
       setToolUpdatingId(null);
     }
   };
+
+  useEffect(() => {
+    if (!currentUserId || !navigator.onLine) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await supabase
+          .from('user_roles')
+          .select('role_key')
+          .eq('user_id', currentUserId);
+        if (!cancelled) {
+          setKbRoles(new Set((data || []).map((r: any) => r.role_key)));
+        }
+      } catch {
+        // ignore — ingen tilleggsroller synlige
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [currentUserId, supabase]);
 
   useEffect(() => {
     if (!currentUserId) return;
@@ -1319,6 +1339,24 @@ export default function SettingsPage() {
                         </div>
                         <ChevronRight className="w-4 h-4 text-gray-400" />
                       </button>
+
+                      {(kbRoles.has('kb_curator') || kbRoles.has('kb_reviewer') || profile?.role === 'admin') && (
+                        <button
+                          onClick={() => router.push('/dashboard/kb')}
+                          className="w-full bg-gradient-to-r from-blue-50 to-indigo-50 text-blue-900 font-bold py-3 rounded-xl border border-blue-200 hover:from-blue-100 hover:to-indigo-100 transition-colors flex items-center justify-between px-4"
+                        >
+                          <div className="flex items-center gap-3">
+                            <BookOpen className="w-5 h-5 text-blue-600" />
+                            <div className="text-left">
+                              <div>LEK-Knowledge Core™️</div>
+                              <div className="text-[10px] font-normal text-blue-600">
+                                {kbRoles.has('kb_curator') ? 'Kurator' : 'Godkjenner'}
+                              </div>
+                            </div>
+                          </div>
+                          <ChevronRight className="w-4 h-4 text-blue-400" />
+                        </button>
+                      )}
 
                       <button 
                         onClick={() => router.push('/settings/pilot')}
