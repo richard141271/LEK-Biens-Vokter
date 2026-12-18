@@ -44,6 +44,30 @@ export async function isAdminUser(supabase: DbClient, userId: string): Promise<b
 }
 
 /**
+ * Sjekk om brukeren har en gitt tilleggsrolle (f.eks. 'kb_curator', 'kb_reviewer').
+ * Admin har alltid tilgang. Bruker user_roles-tabellen + profiles.role.
+ */
+export async function hasRole(
+  supabase: DbClient,
+  userId: string,
+  roleKey: string
+): Promise<boolean> {
+  if (!userId || !roleKey) return false;
+  if (await isAdminUser(supabase, userId)) return true;
+  try {
+    const { data } = await supabase
+      .from('user_roles')
+      .select('role_key')
+      .eq('user_id', userId)
+      .eq('role_key', roleKey)
+      .maybeSingle();
+    return Boolean(data);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Sjekk om brukeren har account_access-tilgang til en gitt eier.
  * Returnerer true hvis brukeren ER eieren eller er medlem via account_access.
  */
