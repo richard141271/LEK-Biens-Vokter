@@ -12,6 +12,7 @@ import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
 import { PilotGate } from '@/components/PilotGate';
 import SicknessRegistrationModal from '@/components/SicknessRegistrationModal';
 import type { VarroaScanResult, ImageQualityResult } from '@/lib/varroa';
+import VarroaKnowledgePanel from '@/components/VarroaKnowledgePanel';
 
 export default function NewInspectionPage({ params }: { params: Promise<{ id: string }> }) {
   const [hive, setHive] = useState<any>(null);
@@ -3390,6 +3391,11 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                         </p>
                       </div>
                     )}
+
+                    {/* Faglig informasjon fra LEK-Knowledge Core */}
+                    <div className="pt-2">
+                      <VarroaKnowledgePanel count={varroaScan.count} riskLevel={varroaScan.risk.level} />
+                    </div>
                   </div>
                 )}
               </div>
