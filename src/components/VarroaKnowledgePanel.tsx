@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { getTopics, getEntries, type KbEntry, type KbTopic } from '@/lib/kb';
 import { marked } from 'marked';
-import { BookOpen, ChevronDown, ChevronUp, Loader2, ExternalLink } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronUp, Loader2, ExternalLink, Lightbulb } from 'lucide-react';
 
 marked.setOptions({ breaks: true, gfm: true });
 
@@ -16,14 +16,54 @@ interface VarroaKnowledgePanelProps {
 }
 
 /**
+ * Kartlegging fra risikonivå til hvilke KB-temaer som er mest relevante.
+ * Dette er den ENESTE kilden for situasjonsvalg i hele appen — alle tre
+ * VarroaScan-innganger bruker dette panelet, så rådene er identiske uavhengig
+ * av hvor økten startes.
+ *
+ *   - lav:      overvåking, sesong, bunnbrett (fortsett å måle)
+ *   - moderat:  tolkning, sesong (observer og vurder)
+ *   - høy:      tolkning, biologi (behandling)
+ */
+const RISK_TOPIC_PRIORITY: Record<string, string[]> = {
+  low: ['varroa-sesong', 'varroa-bunnbrett', 'varroa-tolkning'],
+  moderate: ['varroa-tolkning', 'varroa-sesong', 'varroa-biologi'],
+  high: ['varroa-tolkning', 'varroa-biologi', 'varroa-identifikasjon'],
+};
+
+/**
+ * Hent en kort rådtekst fra en KB-entry. Foretrekker `statement`,
+ * ellers første avsnitt av `body`. Begrenser til ~280 tegn for å holde
+ * råd-biten kompakt.
+ */
+function extractAdvice(entry: KbEntry): string {
+  const source = entry.statement?.trim() || firstParagraph(entry.body);
+  if (!source) return '';
+  const clipped = source.length > 280 ? source.slice(0, 277).trimEnd() + '…' : source;
+  return clipped;
+}
+
+function firstParagraph(body: string | null | undefined): string {
+  if (!body) return '';
+  const match = body.match(/^([\s\S]+?)(?:\n\n|$)/);
+  return match ? match[1].replace(/[#>*_`]/g, '').trim() : '';
+}
+
+/**
  * Viser faglig informasjon fra LEK-Knowledge Core™️ knyttet til et Varroa-scann-resultat.
  *
  * Henter godkjente artikler fra Varroa-temaene og viser dem under resultatet.
+ * Plukker én situasjonsbasert råd-bit basert på risikonivå og viser den fremstående.
  * Hvis ingen godkjente artikler finnes, vises ingenting (silent fallback).
+ *
+ * VIKTIG: Alle <button> i denne komponenten har type="button" — panelet renders
+ * inne i inspeksjonsformen i /hives/[id]/new-inspection, så uten type="button"
+ * ville klikk på utvider-knapp trigger form-submit og lagret inspeksjonen.
  */
 export default function VarroaKnowledgePanel({ count, riskLevel }: VarroaKnowledgePanelProps) {
   const supabase = createClient();
   const [entries, setEntries] = useState<KbEntry[]>([]);
+  const [topics, setTopics] = useState<KbTopic[]>([]);
   const [loading, setLoading] = useState(true);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -62,6 +102,7 @@ export default function VarroaKnowledgePanel({ count, riskLevel }: VarroaKnowled
         });
 
         if (!cancelled) {
+          setTopics(allTopics);
           setEntries(varroaEntries);
         }
       } catch (e) {
@@ -72,6 +113,23 @@ export default function VarroaKnowledgePanel({ count, riskLevel }: VarroaKnowled
     })();
     return () => { cancelled = true; };
   }, [supabase]);
+
+  // Velg den situasjonsrelevante råd-artikkelen basert på risikonivå.
+  // Single source of truth — denne logikken finnes kun her.
+  const adviceEntry = useMemo(() => {
+    if (entries.length === 0) return null;
+    const priority = riskLevel ? RISK_TOPIC_PRIORITY[riskLevel] : null;
+    if (!priority) return entries[0];
+
+    const topicSlugById = new Map(topics.map((t) => [t.id, t.slug]));
+    for (const slug of priority) {
+      const hit = entries.find((e) => topicSlugById.get(e.topic_id || '') === slug);
+      if (hit) return hit;
+    }
+    return entries[0];
+  }, [entries, topics, riskLevel]);
+
+  const advice = adviceEntry ? extractAdvice(adviceEntry) : '';
 
   if (loading) {
     return (
@@ -96,12 +154,33 @@ export default function VarroaKnowledgePanel({ count, riskLevel }: VarroaKnowled
         Kvalitetssikret kunnskap om varroa og tolkning av målinger.
       </p>
 
+      {/* Situasjonsbasert råd — valgt ut fra risikonivå */}
+      {advice && adviceEntry && (
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-4">
+          <div className="flex items-center gap-1.5 mb-1.5">
+            <Lightbulb className="w-3.5 h-3.5 text-amber-600" />
+            <span className="text-xs font-semibold text-amber-800 uppercase tracking-wide">
+              Råd for din situasjon
+            </span>
+          </div>
+          <p className="text-sm text-amber-900 leading-relaxed">{advice}</p>
+          <button
+            type="button"
+            onClick={() => setExpandedId(expandedId === adviceEntry.id ? null : adviceEntry.id)}
+            className="mt-2 text-xs font-medium text-amber-700 hover:text-amber-900 underline underline-offset-2"
+          >
+            {expandedId === adviceEntry.id ? 'Skjul hele artikkelen' : `Les «${adviceEntry.title || 'artikkelen'}»`}
+          </button>
+        </div>
+      )}
+
       <div className="space-y-2">
         {entries.map((entry) => {
           const isExpanded = expandedId === entry.id;
           return (
             <div key={entry.id} className="bg-white rounded-lg border border-blue-100 overflow-hidden">
               <button
+                type="button"
                 onClick={() => setExpandedId(isExpanded ? null : entry.id)}
                 className="w-full text-left px-3 py-2 flex items-center justify-between gap-2 hover:bg-blue-50 transition-colors"
               >
