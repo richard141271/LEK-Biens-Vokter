@@ -6,6 +6,7 @@ import { ArrowLeft, Camera, UploadCloud, AlertTriangle, CheckCircle, Bug, Loader
 import { normalizeImage } from '@/utils/image';
 import { createClient } from '@/utils/supabase/client';
 import { computeRisk } from '@/lib/varroa/scanClient';
+import VarroaKnowledgePanel from '@/components/VarroaKnowledgePanel';
 
 type ScanBox = { x: number; y: number; width: number; height: number; confidence: number };
 
@@ -272,6 +273,12 @@ export default function VarroaScanPage() {
               </div>
             )}
           </div>
+
+          {result && (
+            <div className="mt-4">
+              <VarroaKnowledgePanel count={result.count} riskLevel={risk?.level} />
+            </div>
+          )}
         </div>
 
         {/* Takk-melding */}

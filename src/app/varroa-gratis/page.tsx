@@ -19,6 +19,7 @@ import {
   annotateVarroaImage,
 } from '@/lib/varroa/imageProcessing';
 import { computeRisk } from '@/lib/varroa/scanClient';
+import VarroaKnowledgePanel from '@/components/VarroaKnowledgePanel';
 
 type ScanBox = { x: number; y: number; width: number; height: number; confidence: number };
 
@@ -263,6 +264,12 @@ export default function VarroaGratisPage() {
                 </div>
               )}
             </div>
+
+            {result && (
+              <div className="mt-4">
+                <VarroaKnowledgePanel count={result.count} riskLevel={risk?.level} />
+              </div>
+            )}
           </div>
         )}
 
