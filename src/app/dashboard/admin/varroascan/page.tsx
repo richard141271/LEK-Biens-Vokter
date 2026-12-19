@@ -23,6 +23,10 @@ import {
   Eye,
   EyeOff,
   Sparkles,
+  X,
+  HelpCircle,
+  Plus,
+  Minus,
 } from 'lucide-react';
 
 type Submission = {
@@ -58,9 +62,6 @@ const STATUS_META: Record<string, { label: string; color: string }> = {
 };
 
 // Bestemmer kilden til en innsending basert på image_path.
-//   - public/...   → Offentlig skanning (uregistrert bruker, /varroa-gratis)
-//   - vision/...   → Kube-inspeksjon (/hives/[id]/new-inspection)
-//   - {uuid}/...   → Frittstående skanning (dashboard/smittevern/varroa)
 type SourceKey = 'public' | 'hive' | 'standalone';
 const SOURCE_META: Record<SourceKey, { label: string; color: string }> = {
   public: { label: 'Offentlig', color: 'bg-orange-100 text-orange-800' },
@@ -104,10 +105,6 @@ export default function VarroaScanAdminPage() {
     return () => { active = false; };
   }, [router, supabase]);
 
-  // Cache-busting: legg til timestamp i URL slik at Service Worker (og
-  // eventuelle mellomliggende cacher) IKKE returnerer gamle svar. Dette
-  // sikrer at admin alltid viser nyeste innsendinger, selv hvis en gammel
-  // SW-versjon fortsatt er aktiv i brukerens nettleser.
   const loadList = useCallback(async () => {
     setRefreshing(true);
     try {
@@ -129,8 +126,6 @@ export default function VarroaScanAdminPage() {
 
   useEffect(() => { loadList(); }, [loadList]);
 
-  // Auto-refresh: hent listen hvert 15. sekund slik at nye innsendinger
-  // dukker opp automatisk uten at admin må trykke F5.
   useEffect(() => {
     if (!isAdmin) return;
     const id = setInterval(() => { loadList(); }, 15000);
@@ -195,6 +190,7 @@ export default function VarroaScanAdminPage() {
         submission={current}
         onBack={() => { setCurrent(null); loadList(); }}
         onUpdate={(s) => setCurrent(s)}
+        onNext={openNext}
       />
     );
   }
@@ -390,10 +386,12 @@ function Workplane({
   submission,
   onBack,
   onUpdate,
+  onNext,
 }: {
   submission: Submission;
   onBack: () => void;
   onUpdate: (s: Submission) => void;
+  onNext: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -410,6 +408,15 @@ function Workplane({
   const [addingReference, setAddingReference] = useState(false);
   const [referenceMsg, setReferenceMsg] = useState<string | null>(null);
 
+  // Nye tilstander for forbedringer
+  const [showCrosshair, setShowCrosshair] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+  const [mousePos, setMousePos] = useState<{ x: number; y: number } | null>(null);
+  const [saveFlash, setSaveFlash] = useState<string | null>(null);
+  const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0); // 0=ingen, 1=første bekreftelse, 2=andre bekreftelse
+  const [naturalSize, setNaturalSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
+  const [panState, setPanState] = useState<{ startX: number; startY: number; scrollLeft: number; scrollTop: number } | null>(null);
+
   // manual_annotations starter som en kopi av ai_annotations hvis tom.
   const [manual, setManual] = useState<Submission['manual_annotations']>(
     submission.manual_annotations?.length
@@ -420,12 +427,19 @@ function Workplane({
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [imgReady, setImgReady] = useState(false);
 
+  // Kort "lagret"-tilbakemelding som forsvinner etter 1.5s
+  const flash = (msg: string) => {
+    setSaveFlash(msg);
+    setTimeout(() => setSaveFlash((cur) => (cur === msg ? null : cur)), 1500);
+  };
+
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     const img = imgRef.current;
     if (!canvas || !img || !img.complete || img.naturalWidth === 0) return;
     canvas.width = img.naturalWidth;
     canvas.height = img.naturalHeight;
+    setNaturalSize({ w: img.naturalWidth, h: img.naturalHeight });
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.drawImage(img, 0, 0);
@@ -439,26 +453,39 @@ function Workplane({
       }
     }
 
-    // Manuelle merkinger (grønne, sterke)
+    // Manuelle merkinger (grønne for AI-kopiert, blå for manuelt)
     for (const b of manual) {
       const isAi = b.source === 'ai';
       ctx.strokeStyle = isAi ? 'rgba(34, 197, 94, 0.9)' : 'rgba(59, 130, 246, 0.9)';
       ctx.lineWidth = Math.max(2, img.naturalWidth / 500);
       ctx.strokeRect(b.x, b.y, b.width, b.height);
     }
-  }, [manual, showAi, submission.ai_annotations]);
 
-  // Hold en ref til siste draw slik at bildelastningseffekten ikke trenger
-  // å avhenge av draw (som endrer identitet hver gang manual/showAi endres).
+    // Krysshjelp: tynne linjer gjennom musepekerens posisjon
+    if (showCrosshair && mousePos && (tool === 'auto' || tool === 'draw')) {
+      ctx.strokeStyle = 'rgba(255, 255, 0, 0.6)';
+      ctx.lineWidth = Math.max(1, img.naturalWidth / 1000);
+      ctx.beginPath();
+      ctx.moveTo(mousePos.x, 0);
+      ctx.lineTo(mousePos.x, img.naturalHeight);
+      ctx.moveTo(0, mousePos.y);
+      ctx.lineTo(img.naturalWidth, mousePos.y);
+      ctx.stroke();
+      // senterpunkt
+      ctx.fillStyle = 'rgba(255, 255, 0, 0.9)';
+      ctx.beginPath();
+      ctx.arc(mousePos.x, mousePos.y, Math.max(2, img.naturalWidth / 500), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }, [manual, showAi, submission.ai_annotations, showCrosshair, mousePos, tool]);
+
   const drawRef = useRef(draw);
   useEffect(() => { drawRef.current = draw; }, [draw]);
 
-  // Last bildet NÅR submission.image_url endres (IKKE når draw endres).
   useEffect(() => {
     let cancelled = false;
     setImgReady(false);
     const img = new Image();
-    // Ingen crossOrigin — vi eksporterer aldri canvas.
     img.onload = () => {
       if (cancelled) return;
       imgRef.current = img;
@@ -470,8 +497,6 @@ function Workplane({
       console.warn('VarroaScan: kunne ikke laste bilde', submission.image_url);
     };
     img.src = submission.image_url;
-    // Håndter tilfellet der bildet allerede er cachet (onload kan ha fyrt før
-    // vi registrerte handleren).
     if (img.complete && img.naturalWidth > 0) {
       imgRef.current = img;
       setImgReady(true);
@@ -479,7 +504,6 @@ function Workplane({
     return () => { cancelled = true; };
   }, [submission.image_url]);
 
-  // Tegn på nytt når bildet, merkinger eller visningsinnstillinger endres.
   useEffect(() => {
     if (imgReady) draw();
   }, [imgReady, draw]);
@@ -502,41 +526,91 @@ function Workplane({
     setManual([]);
   };
 
-  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (tool !== 'auto') return;
+  // Konverter museposisjon til canvas-koordinater (i naturlig oppløsning)
+  const toCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
-    const x = (e.clientX - rect.left) * scaleX;
-    const y = (e.clientY - rect.top) * scaleY;
-    const size = Math.max(20, canvas.width / 40);
+    return {
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
+    };
+  };
+
+  // Finn boks som musen er over (for høyreklikk-sletting)
+  const findBoxAt = (x: number, y: number) => {
+    for (let i = manual.length - 1; i >= 0; i--) {
+      const b = manual[i];
+      if (x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height) {
+        return i;
+      }
+    }
+    return -1;
+  };
+
+  const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (tool !== 'auto') return;
+    const { x, y } = toCanvasCoords(e);
+    const size = Math.max(20, (canvasRef.current?.width || 800) / 40);
     pushHistory();
     setManual((m) => [...m, { x: x - size / 2, y: y - size / 2, width: size, height: size, source: 'manual' }]);
+  };
+
+  // Høyreklikk: slett boks som musen er over (fjerne falske positive)
+  const handleCanvasContextMenu = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    const { x, y } = toCanvasCoords(e);
+    const idx = findBoxAt(x, y);
+    if (idx >= 0) {
+      pushHistory();
+      setManual((m) => m.filter((_, i) => i !== idx));
+    }
   };
 
   const [drawing, setDrawing] = useState<{ x: number; y: number } | null>(null);
 
   const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (e.button === 2) return; // høyreklikk håndteres av contextmenu
+    if (tool === 'pan') {
+      const container = containerRef.current;
+      if (!container) return;
+      setPanState({
+        startX: e.clientX,
+        startY: e.clientY,
+        scrollLeft: container.scrollLeft,
+        scrollTop: container.scrollTop,
+      });
+      return;
+    }
     if (tool !== 'draw') return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    setDrawing({ x: (e.clientX - rect.left) * scaleX, y: (e.clientY - rect.top) * scaleY });
+    const { x, y } = toCanvasCoords(e);
+    setDrawing({ x, y });
+  };
+
+  const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    // Oppdater musepekerposisjon for krysshjelp
+    const { x, y } = toCanvasCoords(e);
+    setMousePos({ x, y });
+
+    if (tool === 'pan' && panState) {
+      const container = containerRef.current;
+      if (!container) return;
+      const dx = e.clientX - panState.startX;
+      const dy = e.clientY - panState.startY;
+      container.scrollLeft = panState.scrollLeft - dx;
+      container.scrollTop = panState.scrollTop - dy;
+    }
   };
 
   const handleCanvasMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (panState) {
+      setPanState(null);
+      return;
+    }
     if (tool !== 'draw' || !drawing) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    const x2 = (e.clientX - rect.left) * scaleX;
-    const y2 = (e.clientY - rect.top) * scaleY;
+    const { x: x2, y: y2 } = toCanvasCoords(e);
     const x = Math.min(drawing.x, x2);
     const y = Math.min(drawing.y, y2);
     const w = Math.abs(x2 - drawing.x);
@@ -546,6 +620,11 @@ function Workplane({
       setManual((m) => [...m, { x, y, width: w, height: h, source: 'manual' }]);
     }
     setDrawing(null);
+  };
+
+  const handleCanvasMouseLeave = () => {
+    setMousePos(null);
+    setPanState(null);
   };
 
   const save = async (updates: Partial<Submission>) => {
@@ -565,27 +644,49 @@ function Workplane({
     const data = await res.json();
     if (data.submission) onUpdate(data.submission);
     setSaving(false);
+    return data;
+  };
+
+  // Lagre kladd: lagre + last neste bilde (automatisk flyt)
+  const saveDraft = async () => {
+    await save({});
+    flash('Lagret!');
+    onNext();
   };
 
   const approve = async () => {
-    // Digital kontroll: kjør AI på nytt før godkjenning.
     setReAnalyzing(true);
     setReAnalyzeResult(null);
     const res = await fetch(`/api/varroa/submissions/${submission.id}/re-analyze`, { method: 'POST' });
     const data = await res.json();
     setReAnalyzing(false);
     setReAnalyzeResult(data);
-    // Merk forskjeller: vis hva AI merket som du ikke har, og vice versa.
-    // Vi viser resultatet og lar admin bekrefte.
   };
 
+  // Godkjenn: lagre status + last neste bilde (ikke tilbake til liste)
   const confirmApprove = async () => {
     await save({ status: flagged ? 'ready_for_training' : 'approved' });
-    onBack();
+    flash('Godkjent!');
+    onNext();
   };
 
-  const setStatus = async (status: string) => {
-    await save({ status });
+  // Arkiver (dårlig bilde): sett status archived + last neste
+  const archiveSubmission = async () => {
+    await save({ status: 'archived' });
+    flash('Arkivert — hentet neste bilde');
+    onNext();
+  };
+
+  // Slett permanent (med dobbel bekreftelse)
+  const deleteSubmission = async () => {
+    const res = await fetch(`/api/varroa/submissions/${submission.id}`, { method: 'DELETE' });
+    if (res.ok) {
+      setDeleteStep(0);
+      flash('Slettet permanent');
+      onNext();
+    } else {
+      flash('Kunne ikke slette');
+    }
   };
 
   const addAsReference = async () => {
@@ -618,6 +719,39 @@ function Workplane({
     setReAnalyzeResult(data);
   };
 
+  // Tastatursnarveier
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      // Ikke bruk snarveier når man skriver i input-felt
+      const target = e.target as HTMLElement;
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT') return;
+
+      switch (e.key) {
+        case '1':
+          setZoom((z) => Math.max(0.5, z - 0.25));
+          break;
+        case '2':
+          setZoom((z) => Math.min(4, z + 0.25));
+          break;
+        case 'c':
+        case 'C':
+          undo();
+          break;
+        case 'h':
+        case 'H':
+        case '?':
+          setShowHelp((s) => !s);
+          break;
+        case 'Escape':
+          setShowHelp(false);
+          setDeleteStep(0);
+          break;
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
+
   const manualCount = manual.length;
   const aiCount = submission.ai_mite_count;
 
@@ -637,6 +771,13 @@ function Workplane({
           <span className={`text-xs font-bold px-2 py-1 rounded-full ${STATUS_META[submission.status]?.color}`}>
             {STATUS_META[submission.status]?.label}
           </span>
+          <button
+            onClick={() => setShowHelp(true)}
+            className="p-2 hover:bg-gray-800 rounded-lg text-gray-400 hover:text-white"
+            title="Tastatursnarveier (h)"
+          >
+            <HelpCircle className="w-5 h-5" />
+          </button>
         </div>
       </header>
 
@@ -665,15 +806,31 @@ function Workplane({
                 <Hand className="w-4 h-4" /> Pan
               </button>
             </div>
-            <button onClick={undo} className="px-3 py-1.5 bg-gray-800 rounded text-xs hover:bg-gray-700">Angre siste</button>
+            <button onClick={undo} className="px-3 py-1.5 bg-gray-800 rounded text-xs hover:bg-gray-700" title="Angre siste (c)">Angre siste</button>
             <button onClick={clearAll} className="px-3 py-1.5 bg-red-900/50 text-red-300 rounded text-xs hover:bg-red-900">Slett alle</button>
+
+            {/* Krysshjelp checkbox */}
+            <label className="flex items-center gap-1.5 px-2 py-1.5 bg-gray-800 rounded text-xs cursor-pointer hover:bg-gray-700">
+              <input
+                type="checkbox"
+                checked={showCrosshair}
+                onChange={(e) => setShowCrosshair(e.target.checked)}
+                className="w-3.5 h-3.5 accent-yellow-500"
+              />
+              <span className="text-gray-300">Krysshjelp</span>
+            </label>
+
             <div className="ml-auto flex items-center gap-1 bg-gray-800 rounded-lg p-1">
-              <button onClick={() => setShowAi(!showAi)} className="px-2 py-1 rounded text-xs text-gray-300">
+              <button onClick={() => setShowAi(!showAi)} className="px-2 py-1 rounded text-xs text-gray-300" title="Vis/skjul AI-merkinger">
                 {showAi ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
               </button>
-              <button onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} className="px-2 py-1 text-gray-300"><ZoomOut className="w-4 h-4" /></button>
-              <span className="text-xs text-gray-400 px-2">{Math.round(zoom * 100)}%</span>
-              <button onClick={() => setZoom((z) => Math.min(4, z + 0.25))} className="px-2 py-1 text-gray-300"><ZoomIn className="w-4 h-4" /></button>
+              <button onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} className="px-2 py-1 text-gray-300" title="Zoom ut (1)">
+                <ZoomOut className="w-4 h-4" />
+              </button>
+              <span className="text-xs text-gray-400 px-2 w-12 text-center">{Math.round(zoom * 100)}%</span>
+              <button onClick={() => setZoom((z) => Math.min(4, z + 0.25))} className="px-2 py-1 text-gray-300" title="Zoom inn (2)">
+                <ZoomIn className="w-4 h-4" />
+              </button>
               <button onClick={() => setZoom(1)} className="px-2 py-1 text-xs text-gray-300">Tilpass</button>
             </div>
           </div>
@@ -684,29 +841,44 @@ function Workplane({
               Antall midd markert: {manualCount}
             </span>
             <span className="text-gray-400">AI: {aiCount}</span>
+            <span className="text-xs text-gray-500">Høyreklikk en boks for å fjerne den</span>
           </div>
 
-          {/* Canvas */}
-          <div ref={containerRef} className="flex-1 min-h-0 flex items-center justify-center overflow-auto bg-black/50 rounded-lg p-2 relative">
+          {/* Canvas-container: overflow-auto slik at man kan rulle når bildet er zoomet */}
+          <div
+            ref={containerRef}
+            className="flex-1 min-h-0 overflow-auto bg-black/50 rounded-lg p-2 relative"
+            style={{ cursor: tool === 'pan' ? (panState ? 'grabbing' : 'grab') : tool === 'draw' ? 'crosshair' : 'pointer' }}
+          >
             <canvas
               ref={canvasRef}
               onClick={handleCanvasClick}
+              onContextMenu={handleCanvasContextMenu}
               onMouseDown={handleCanvasMouseDown}
+              onMouseMove={handleCanvasMouseMove}
               onMouseUp={handleCanvasMouseUp}
+              onMouseLeave={handleCanvasMouseLeave}
               style={{
-                maxWidth: '100%',
-                maxHeight: '100%',
-                transform: `scale(${zoom})`,
-                cursor: tool === 'pan' ? 'grab' : tool === 'draw' ? 'crosshair' : 'pointer',
+                width: naturalSize.w * zoom,
+                height: naturalSize.h * zoom,
+                maxWidth: 'none',
+                maxHeight: 'none',
+                cursor: tool === 'pan' ? (panState ? 'grabbing' : 'grab') : tool === 'draw' ? 'crosshair' : 'pointer',
               }}
             />
-            {/* Fallback: hvis canvas ikke laster bildet, vis en vanlig <img> bak */}
             {!imgReady && (
               <img
                 src={submission.image_url}
                 alt="Laster..."
                 className="absolute inset-0 m-auto max-w-full max-h-full object-contain opacity-50"
               />
+            )}
+
+            {/* Lagret-tilbakemelding */}
+            {saveFlash && (
+              <div className="absolute top-3 left-1/2 -translate-x-1/2 bg-green-600 text-white px-4 py-2 rounded-lg font-bold text-sm shadow-lg animate-pulse">
+                {saveFlash}
+              </div>
             )}
           </div>
 
@@ -775,11 +947,11 @@ function Workplane({
 
           <div className="space-y-2 pt-2 border-t border-gray-800">
             <button
-              onClick={() => save({})}
+              onClick={saveDraft}
               disabled={saving}
               className="w-full px-4 py-2.5 bg-gray-700 rounded font-bold text-sm hover:bg-gray-600 disabled:opacity-50"
             >
-              {saving ? 'Lagrer...' : 'Lagre kladd'}
+              {saving ? 'Lagrer...' : 'Lagre kladd → neste'}
             </button>
             <button
               onClick={reAnalyze}
@@ -799,14 +971,53 @@ function Workplane({
               onClick={confirmApprove}
               className="w-full px-4 py-2.5 bg-green-600 rounded font-bold text-sm hover:bg-green-500 flex items-center justify-center gap-2"
             >
-              <CheckCircle className="w-4 h-4" /> Godkjenn
+              <CheckCircle className="w-4 h-4" /> Godkjenn → neste
             </button>
             <button
-              onClick={() => setStatus('ignored')}
-              className="w-full px-4 py-2.5 bg-gray-700 text-gray-400 rounded font-bold text-sm hover:bg-gray-600"
+              onClick={archiveSubmission}
+              className="w-full px-4 py-2.5 bg-gray-700 text-gray-300 rounded font-bold text-sm hover:bg-gray-600 flex items-center justify-center gap-2"
             >
-              Merk som dårlig bilde
+              <Archive className="w-4 h-4" /> Arkiver (dårlig bilde) → neste
             </button>
+
+            {/* Slett med dobbel bekreftelse */}
+            {deleteStep === 0 && (
+              <button
+                onClick={() => setDeleteStep(1)}
+                className="w-full px-4 py-2.5 bg-red-900/40 text-red-300 rounded font-bold text-sm hover:bg-red-900/60 flex items-center justify-center gap-2"
+              >
+                <Trash2 className="w-4 h-4" /> Slett permanent
+              </button>
+            )}
+            {deleteStep === 1 && (
+              <button
+                onClick={() => setDeleteStep(2)}
+                className="w-full px-4 py-2.5 bg-red-700 text-white rounded font-bold text-sm hover:bg-red-600 animate-pulse"
+              >
+                ⚠️ Er du sikker? Klikk igjen for å bekrefte
+              </button>
+            )}
+            {deleteStep === 2 && (
+              <div className="space-y-2">
+                <p className="text-xs text-red-300 text-center bg-red-950/50 p-2 rounded">
+                  Dette sletter bildet permanent fra både database og lagring.
+                  <br />Det kan IKKE angres!
+                </p>
+                <button
+                  onClick={deleteSubmission}
+                  className="w-full px-4 py-2.5 bg-red-600 text-white rounded font-bold text-sm hover:bg-red-500"
+                >
+                  Ja, slett permanent
+                </button>
+                <button
+                  onClick={() => setDeleteStep(0)}
+                  className="w-full px-4 py-2 bg-gray-700 rounded font-bold text-sm hover:bg-gray-600"
+                >
+                  Avbryt
+                </button>
+              </div>
+            )}
+
             <button
               onClick={addAsReference}
               disabled={addingReference}
@@ -858,6 +1069,51 @@ function Workplane({
           </div>
         </div>
       </div>
+
+      {/* Hjelp-modal: tastatursnarveier */}
+      {showHelp && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={() => setShowHelp(false)}>
+          <div className="bg-gray-900 border border-gray-700 rounded-xl p-6 max-w-md w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold flex items-center gap-2">
+                <HelpCircle className="w-5 h-5 text-amber-400" /> Tastatursnarveier
+              </h2>
+              <button onClick={() => setShowHelp(false)} className="p-1 hover:bg-gray-800 rounded">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="space-y-3 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-gray-300">Zoom inn</span>
+                <kbd className="px-2 py-1 bg-gray-800 rounded font-mono text-xs text-amber-300">2</kbd>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-300">Zoom ut</span>
+                <kbd className="px-2 py-1 bg-gray-800 rounded font-mono text-xs text-amber-300">1</kbd>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-300">Angre siste endring</span>
+                <kbd className="px-2 py-1 bg-gray-800 rounded font-mono text-xs text-amber-300">c</kbd>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-300">Vis/skjul denne hjelpen</span>
+                <kbd className="px-2 py-1 bg-gray-800 rounded font-mono text-xs text-amber-300">h</kbd>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-gray-300">Lukk modal</span>
+                <kbd className="px-2 py-1 bg-gray-800 rounded font-mono text-xs text-amber-300">Esc</kbd>
+              </div>
+              <div className="border-t border-gray-700 pt-3 mt-3 space-y-2 text-xs text-gray-400">
+                <p><strong className="text-gray-300">Auto-verktøy:</strong> klikk for å plassere en ferdig størrelse boks.</p>
+                <p><strong className="text-gray-300">Tegn-verktøy:</strong> dra for å tegne en tilpasset boks.</p>
+                <p><strong className="text-gray-300">Pan-verktøy:</strong> dra for å rulle bildet (fungerer også med scroll).</p>
+                <p><strong className="text-gray-300">Høyreklikk en boks:</strong> fjerner den enkeltboksen (falsk positiv).</p>
+                <p><strong className="text-gray-300">Krysshjelp:</strong> viser guidelinjer gjennom musepekeren for nøyaktig plassering.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
