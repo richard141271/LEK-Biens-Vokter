@@ -397,7 +397,7 @@ function Workplane({
   const containerRef = useRef<HTMLDivElement>(null);
   const [tool, setTool] = useState<Tool>('auto');
   const [zoom, setZoom] = useState(1);
-  const [showAi, setShowAi] = useState(true);
+  const [showAi, setShowAi] = useState(false);
   const [comment, setComment] = useState(submission.comment || '');
   const [qualityNote, setQualityNote] = useState(submission.quality_note || '');
   const [flagged, setFlagged] = useState(submission.flagged_for_training);
@@ -416,6 +416,7 @@ function Workplane({
   const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0); // 0=ingen, 1=første bekreftelse, 2=andre bekreftelse
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [panState, setPanState] = useState<{ startX: number; startY: number; scrollLeft: number; scrollTop: number } | null>(null);
+  const [drawing, setDrawing] = useState<{ x: number; y: number } | null>(null);
 
   // manual_annotations starter som en kopi av ai_annotations hvis tom.
   const [manual, setManual] = useState<Submission['manual_annotations']>(
@@ -477,7 +478,20 @@ function Workplane({
       ctx.arc(mousePos.x, mousePos.y, Math.max(2, img.naturalWidth / 500), 0, Math.PI * 2);
       ctx.fill();
     }
-  }, [manual, showAi, submission.ai_annotations, showCrosshair, mousePos, tool]);
+
+    // Stiplet forhåndsvisning mens man drar i Tegn-modus (som Roboflow)
+    if (tool === 'draw' && drawing && mousePos) {
+      const x = Math.min(drawing.x, mousePos.x);
+      const y = Math.min(drawing.y, mousePos.y);
+      const w = Math.abs(mousePos.x - drawing.x);
+      const h = Math.abs(mousePos.y - drawing.y);
+      ctx.strokeStyle = 'rgba(59, 130, 246, 0.9)';
+      ctx.lineWidth = Math.max(2, img.naturalWidth / 500);
+      ctx.setLineDash([Math.max(4, img.naturalWidth / 160), Math.max(4, img.naturalWidth / 160)]);
+      ctx.strokeRect(x, y, w, h);
+      ctx.setLineDash([]);
+    }
+  }, [manual, showAi, submission.ai_annotations, showCrosshair, mousePos, tool, drawing]);
 
   const drawRef = useRef(draw);
   useEffect(() => { drawRef.current = draw; }, [draw]);
@@ -550,12 +564,80 @@ function Workplane({
     return -1;
   };
 
+  // Auto-tilpass boks til midd: analyserer pikselfarger og vokser boksen
+  // til den ikke lenger treffer midd-fargede piksler, med margin for bein/følehorn.
+  const autoFitBox = (cx: number, cy: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return null;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const W = canvas.width;
+    const H = canvas.height;
+    const imgData = ctx.getImageData(0, 0, W, H).data;
+
+    // En piksel er "midd-farget" hvis den er mørk og rødaktig (brun/rød midd),
+    // eller veldig mørk (nesten svart midd).
+    const isMite = (x: number, y: number) => {
+      if (x < 0 || y < 0 || x >= W || y >= H) return false;
+      const i = (y * W + x) * 4;
+      const r = imgData[i];
+      const g = imgData[i + 1];
+      const b = imgData[i + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      return lum < 130 && (r > b + 10 || lum < 70);
+    };
+
+    const defaultSize = Math.max(20, W / 40);
+    if (!isMite(Math.floor(cx), Math.floor(cy))) {
+      // Klikket på bakgrunn — bruk standard liten boks sentrert i klikk.
+      return { x: cx - defaultSize / 2, y: cy - defaultSize / 2, width: defaultSize, height: defaultSize };
+    }
+
+    // Region-growing (flood fill) fra klikkpunktet for å finne hele midden.
+    let minX = cx, maxX = cx, minY = cy, maxY = cy;
+    const stack: Array<[number, number]> = [[Math.floor(cx), Math.floor(cy)]];
+    const visited = new Set<string>();
+    visited.add(`${Math.floor(cx)},${Math.floor(cy)}`);
+    const maxDim = Math.max(W, H) * 0.15; // stopp hvis boksen blir > 15% av bildet
+
+    while (stack.length > 0) {
+      const [x, y] = stack.pop()!;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      if (maxX - minX > maxDim || maxY - minY > maxDim) break;
+
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const nx = x + dx;
+        const ny = y + dy;
+        const key = `${nx},${ny}`;
+        if (visited.has(key)) continue;
+        visited.add(key);
+        if (isMite(nx, ny)) stack.push([nx, ny]);
+      }
+    }
+
+    // Legg til margin (25%) for bein, følehorn og kanten av kroppen.
+    const boxW = maxX - minX;
+    const boxH = maxY - minY;
+    const padX = Math.max(3, boxW * 0.25);
+    const padY = Math.max(3, boxH * 0.25);
+    minX = Math.max(0, Math.floor(minX - padX));
+    minY = Math.max(0, Math.floor(minY - padY));
+    maxX = Math.min(W - 1, Math.ceil(maxX + padX));
+    maxY = Math.min(H - 1, Math.ceil(maxY + padY));
+
+    return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+  };
+
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (tool !== 'auto') return;
     const { x, y } = toCanvasCoords(e);
-    const size = Math.max(20, (canvasRef.current?.width || 800) / 40);
+    const box = autoFitBox(x, y);
+    if (!box) return;
     pushHistory();
-    setManual((m) => [...m, { x: x - size / 2, y: y - size / 2, width: size, height: size, source: 'manual' }]);
+    setManual((m) => [...m, { ...box, source: 'manual' as const }]);
   };
 
   // Høyreklikk: slett boks som musen er over (fjerne falske positive)
@@ -568,8 +650,6 @@ function Workplane({
       setManual((m) => m.filter((_, i) => i !== idx));
     }
   };
-
-  const [drawing, setDrawing] = useState<{ x: number; y: number } | null>(null);
 
   const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (e.button === 2) return; // høyreklikk håndteres av contextmenu
