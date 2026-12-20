@@ -132,8 +132,10 @@ export default function VarroaScanAdminPage() {
     return () => clearInterval(id);
   }, [isAdmin, loadList]);
 
-  const openNext = async () => {
-    const res = await fetch(`/api/varroa/submissions/next?_t=${Date.now()}`, { cache: 'no-store' });
+  const openNext = async (excludeId?: string) => {
+    const params = new URLSearchParams({ _t: String(Date.now()) });
+    if (excludeId) params.set("exclude", excludeId);
+    const res = await fetch(`/api/varroa/submissions/next?${params.toString()}`, { cache: 'no-store' });
     const data = await res.json();
     if (data.submission) {
       setCurrent(data.submission);
@@ -243,7 +245,7 @@ export default function VarroaScanAdminPage() {
         {/* Handlinger */}
         <div className="flex flex-wrap items-center gap-3">
           <button
-            onClick={openNext}
+            onClick={() => openNext()}
             className="flex items-center gap-2 px-4 py-2 bg-purple-600 text-white rounded-lg font-bold hover:bg-purple-700"
           >
             <Target className="w-5 h-5" /> Neste sak
@@ -396,7 +398,7 @@ function Workplane({
   submission: Submission;
   onBack: () => void;
   onUpdate: (s: Submission) => void;
-  onNext: () => void;
+  onNext: (excludeId?: string) => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -582,27 +584,30 @@ function Workplane({
     if (!canvas) return null;
     const W = canvas.width;
     const H = canvas.height;
-    const defaultSize = Math.max(20, W / 40);
-    const defaultBox = { x: cx - defaultSize / 2, y: cy - defaultSize / 2, width: defaultSize, height: defaultSize };
 
     // Bruk visningsbildet (same-origin via proxy) på en midlertidig canvas
     // slik at getImageData kan lese pikselfarger for auto-fit.
     const sourceImg = imgRef.current;
     if (!sourceImg || !sourceImg.complete || sourceImg.naturalWidth === 0) {
-      return defaultBox;
+      const s = Math.max(12, W / 80);
+      return { x: cx - s / 2, y: cy - s / 2, width: s, height: s };
     }
     const tmpCanvas = document.createElement('canvas');
     tmpCanvas.width = sourceImg.naturalWidth;
     tmpCanvas.height = sourceImg.naturalHeight;
     const tmpCtx = tmpCanvas.getContext('2d');
-    if (!tmpCtx) return defaultBox;
+    if (!tmpCtx) {
+      const s = Math.max(12, W / 80);
+      return { x: cx - s / 2, y: cy - s / 2, width: s, height: s };
+    }
     tmpCtx.drawImage(sourceImg, 0, 0);
 
     let imgData: Uint8ClampedArray;
     try {
       imgData = tmpCtx.getImageData(0, 0, tmpCanvas.width, tmpCanvas.height).data;
     } catch {
-      return defaultBox;
+      const s = Math.max(12, W / 80);
+      return { x: cx - s / 2, y: cy - s / 2, width: s, height: s };
     }
 
     // En piksel er "midd-farget": mørk, klart rød-brun.
@@ -619,22 +624,28 @@ function Workplane({
       return lum < 110 && r - g > 20 && r - b > 25;
     };
 
-    if (!isMite(Math.floor(cx), Math.floor(cy))) {
-      // Klikket på bakgrunn — bruk standard liten boks sentrert i klikk.
-      return defaultBox;
-    }
-
     // Maks-størrelse: en enkelt midd tar aldri mer enn ~4% av bildet.
     const maxDim = Math.max(35, Math.min(W, H) * 0.04);
 
-    // Boks-vekst fra senter (istedenfor flood-fill):
-    // Utvider boksen én piksel om gangen og sjekker om den nye kanten
-    // har nok midd-fargede piksler. Dette håndterer lysrefleksjon inne i
-    // midten (som flood-fill ville stoppe ved) mye bedre.
-    let minX = Math.floor(cx);
-    let maxX = Math.floor(cx);
-    let minY = Math.floor(cy);
-    let maxY = Math.floor(cy);
+    // Søk i en liten radius rundt (px,py) etter nærmeste midd-piksel.
+    // Dette løser problemet med små midd der klikke-pikslene av og til
+    // havner mellom to midd-piksler eller på en lys refleksjon.
+    const findMiteNear = (px: number, py: number, radius: number) => {
+      const ix = Math.floor(px);
+      const iy = Math.floor(py);
+      if (isMite(ix, iy)) return { x: ix, y: iy };
+      for (let r = 1; r <= radius; r++) {
+        for (let dx = -r; dx <= r; dx++) {
+          for (let dy = -r; dy <= r; dy++) {
+            if (Math.abs(dx) !== r && Math.abs(dy) !== r) continue;
+            if (isMite(ix + dx, iy + dy)) {
+              return { x: ix + dx, y: iy + dy };
+            }
+          }
+        }
+      }
+      return null;
+    };
 
     // Sjekker om en kant (rad/kolonne) har tilstrekkelig med midd-farget.
     const borderIsMite = (
@@ -643,13 +654,11 @@ function Workplane({
       let hits = 0;
       let total = 0;
       if (y1 === y2) {
-        // Horisontal kant
         for (let x = x1; x <= x2; x++) {
           total++;
           if (isMite(x, y1)) hits++;
         }
       } else {
-        // Vertikal kant
         for (let y = y1; y <= y2; y++) {
           total++;
           if (isMite(x1, y)) hits++;
@@ -658,44 +667,89 @@ function Workplane({
       return total > 0 && hits / total >= 0.25;
     };
 
-    let grew = true;
-    while (grew) {
-      grew = false;
-      const curW = maxX - minX;
-      const curH = maxY - minY;
-      if (curW >= maxDim && curH >= maxDim) break;
+    // Voks en boks fra et startpunkt ved å sjekke om nye kanter har
+    // tilstrekkelig med midd-fargede piksler.
+    const growFromPoint = (sx: number, sy: number) => {
+      let minX = Math.floor(sx);
+      let maxX = Math.floor(sx);
+      let minY = Math.floor(sy);
+      let maxY = Math.floor(sy);
 
-      // Prøv å utvide i hver retning
-      if (curW < maxDim && minX > 0 && borderIsMite(minX - 1, minY, minX - 1, maxY)) {
-        minX--;
-        grew = true;
+      let grew = true;
+      while (grew) {
+        grew = false;
+        const curW = maxX - minX;
+        const curH = maxY - minY;
+        if (curW >= maxDim && curH >= maxDim) break;
+
+        if (curW < maxDim && minX > 0 && borderIsMite(minX - 1, minY, minX - 1, maxY)) {
+          minX--;
+          grew = true;
+        }
+        if (curW < maxDim && maxX < W - 1 && borderIsMite(maxX + 1, minY, maxX + 1, maxY)) {
+          maxX++;
+          grew = true;
+        }
+        if (curH < maxDim && minY > 0 && borderIsMite(minX, minY - 1, maxX, minY - 1)) {
+          minY--;
+          grew = true;
+        }
+        if (curH < maxDim && maxY < H - 1 && borderIsMite(minX, maxY + 1, maxX, maxY + 1)) {
+          maxY++;
+          grew = true;
+        }
       }
-      if (curW < maxDim && maxX < W - 1 && borderIsMite(maxX + 1, minY, maxX + 1, maxY)) {
-        maxX++;
-        grew = true;
+      return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+    };
+
+    // Finn massesenteret av alle midd-piksler i en boks.
+    const centerOfMass = (box: { x: number; y: number; width: number; height: number }) => {
+      let sumX = 0;
+      let sumY = 0;
+      let count = 0;
+      for (let y = box.y; y <= box.y + box.height; y++) {
+        for (let x = box.x; x <= box.x + box.width; x++) {
+          if (isMite(x, y)) {
+            sumX += x;
+            sumY += y;
+            count++;
+          }
+        }
       }
-      if (curH < maxDim && minY > 0 && borderIsMite(minX, minY - 1, maxX, minY - 1)) {
-        minY--;
-        grew = true;
+      if (count === 0) {
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       }
-      if (curH < maxDim && maxY < H - 1 && borderIsMite(minX, maxY + 1, maxX, maxY + 1)) {
-        maxY++;
-        grew = true;
-      }
+      return { x: sumX / count, y: sumY / count };
+    };
+
+    // Steg 1: finn et midd-piksel nær klikkpunktet.
+    const start = findMiteNear(cx, cy, 5);
+    if (!start) {
+      // Ingen midd nærme — bruk en liten standardboks.
+      const s = Math.max(12, W / 80);
+      return { x: cx - s / 2, y: cy - s / 2, width: s, height: s };
     }
+
+    // Steg 2: første vekst fra startpunktet.
+    const box1 = growFromPoint(start.x, start.y);
+
+    // Steg 3: regn ut massesenteret og voks på nytt derfra.
+    // Dette sikrer at boksen sentrerer på miden selv om klikke-
+    // punktet var på kanten (tidligere vokste boksen bare inn i miden).
+    const com = centerOfMass(box1);
+    const comStart = findMiteNear(com.x, com.y, 3) || com;
+    const box2 = growFromPoint(comStart.x, comStart.y);
 
     // Legg til margin (15%) for bein, følehorn, kanten av kroppen og
     // eventuell bøss/miljø rundt midd (modellen trenger denne konteksten).
-    const boxW = maxX - minX;
-    const boxH = maxY - minY;
-    const padX = Math.max(3, boxW * 0.15);
-    const padY = Math.max(3, boxH * 0.15);
-    minX = Math.max(0, Math.floor(minX - padX));
-    minY = Math.max(0, Math.floor(minY - padY));
-    maxX = Math.min(W - 1, Math.ceil(maxX + padX));
-    maxY = Math.min(H - 1, Math.ceil(maxY + padY));
+    const padX = Math.max(3, box2.width * 0.15);
+    const padY = Math.max(3, box2.height * 0.15);
+    const fx = Math.max(0, Math.floor(box2.x - padX));
+    const fy = Math.max(0, Math.floor(box2.y - padY));
+    const fw = Math.min(W - 1, Math.ceil(box2.x + box2.width + padX)) - fx;
+    const fh = Math.min(H - 1, Math.ceil(box2.y + box2.height + padY)) - fy;
 
-    return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+    return { x: fx, y: fy, width: fw, height: fh };
   };
 
   const handleCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -796,9 +850,9 @@ function Workplane({
 
   // Lagre kladd: lagre + last neste bilde (automatisk flyt)
   const saveDraft = async () => {
-    await save({});
+    await save({ status: 'draft' });
     flash('Lagret!');
-    onNext();
+    onNext(submission.id);
   };
 
   // AI-sjekk: lagre merkinger først slik at re-analyze sammenligner mot riktig antall

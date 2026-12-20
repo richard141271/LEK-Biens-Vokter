@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { getUserRole } from "@/lib/access";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
  * til den innloggede adminen. Returnerer innsendingen eller null
  * hvis det ikke finnes flere ledige.
  */
-export async function GET() {
+export async function GET(req: NextRequest) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -27,15 +27,22 @@ export async function GET() {
     return NextResponse.json({ error: "Krever admin" }, { status: 403 });
   }
 
+  // Ekskluder nåværende bilde (f.eks. etter "Lagre kladd → neste") slik at
+  // vi ikke får tilbake det bildet vi nettopp jobbet på.
+  const exclude = req.nextUrl.searchParams.get("exclude");
+
   // Hent neste ledige innsending:
   //   - status 'new' og ikke tildelt noen (ny åpne), ELLER
   //   - status 'in_progress'/'draft' og tildelt denne brukeren (fortsett der du slapp)
   // Prioriter: in_progress/draft (egne) først, så nye.
-  const { data: own, error: ownErr } = await adminClient
+  let ownQuery = adminClient
     .from("varroa_submissions")
     .select("*")
     .in("status", ["in_progress", "draft"])
-    .eq("assigned_to", user.id)
+    .eq("assigned_to", user.id);
+  if (exclude) ownQuery = ownQuery.neq("id", exclude);
+
+  const { data: own, error: ownErr } = await ownQuery
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
@@ -49,11 +56,14 @@ export async function GET() {
   }
 
   // Ingen egne påbegynte — hent eldste 'new' som ikke er tildelt noen.
-  const { data: next, error: fetchErr } = await adminClient
+  let newQuery = adminClient
     .from("varroa_submissions")
     .select("*")
     .eq("status", "new")
-    .is("assigned_to", null)
+    .is("assigned_to", null);
+  if (exclude) newQuery = newQuery.neq("id", exclude);
+
+  const { data: next, error: fetchErr } = await newQuery
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
