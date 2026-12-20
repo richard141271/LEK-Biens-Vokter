@@ -27,7 +27,28 @@ export async function GET() {
     return NextResponse.json({ error: "Krever admin" }, { status: 403 });
   }
 
-  // Hent eldste 'new' som ikke er tildelt noen.
+  // Hent neste ledige innsending:
+  //   - status 'new' og ikke tildelt noen (ny åpne), ELLER
+  //   - status 'in_progress'/'draft' og tildelt denne brukeren (fortsett der du slapp)
+  // Prioriter: in_progress/draft (egne) først, så nye.
+  const { data: own, error: ownErr } = await adminClient
+    .from("varroa_submissions")
+    .select("*")
+    .in("status", ["in_progress", "draft"])
+    .eq("assigned_to", user.id)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (ownErr) {
+    return NextResponse.json({ error: "Kunne ikke hente neste sak" }, { status: 500 });
+  }
+
+  if (own) {
+    return NextResponse.json({ submission: own }, { status: 200 });
+  }
+
+  // Ingen egne påbegynte — hent eldste 'new' som ikke er tildelt noen.
   const { data: next, error: fetchErr } = await adminClient
     .from("varroa_submissions")
     .select("*")
