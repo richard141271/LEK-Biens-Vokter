@@ -427,6 +427,7 @@ function Workplane({
   );
 
   const imgRef = useRef<HTMLImageElement | null>(null);
+  const analysisImgRef = useRef<HTMLImageElement | null>(null);
   const [imgReady, setImgReady] = useState(false);
 
   // Kort "lagret"-tilbakemelding som forsvinner etter 1.5s
@@ -500,8 +501,11 @@ function Workplane({
   useEffect(() => {
     let cancelled = false;
     setImgReady(false);
+    analysisImgRef.current = null;
+
+    // Visningsbilde: lastes UTEN crossOrigin for å garantere at bildet alltid vises
+    // (canvas blir forurenset, men det er OK for visning).
     const img = new Image();
-    img.crossOrigin = 'anonymous';
     img.onload = () => {
       if (cancelled) return;
       imgRef.current = img;
@@ -517,6 +521,21 @@ function Workplane({
       imgRef.current = img;
       setImgReady(true);
     }
+
+    // Analysebilde: lastes MED crossOrigin så getImageData kan brukes i auto-fit.
+    // Hvis serveren ikke støtter CORS, feiler dette — da bruker auto-fit standard boks.
+    const analysisImg = new Image();
+    analysisImg.crossOrigin = 'anonymous';
+    analysisImg.onload = () => {
+      if (cancelled) return;
+      analysisImgRef.current = analysisImg;
+    };
+    analysisImg.onerror = () => {
+      if (cancelled) return;
+      analysisImgRef.current = null;
+    };
+    analysisImg.src = submission.image_url;
+
     return () => { cancelled = true; };
   }, [submission.image_url]);
 
@@ -571,18 +590,28 @@ function Workplane({
   const autoFitBox = (cx: number, cy: number) => {
     const canvas = canvasRef.current;
     if (!canvas) return null;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return null;
     const W = canvas.width;
     const H = canvas.height;
     const defaultSize = Math.max(20, W / 40);
     const defaultBox = { x: cx - defaultSize / 2, y: cy - defaultSize / 2, width: defaultSize, height: defaultSize };
 
+    // Bruk analysebildet (lastet med crossOrigin) på en midlertidig canvas,
+    // slik at getImageData ikke kaster SecurityError pga forurenset visningscanvas.
+    const analysisImg = analysisImgRef.current;
+    if (!analysisImg || !analysisImg.complete || analysisImg.naturalWidth === 0) {
+      return defaultBox;
+    }
+    const tmpCanvas = document.createElement('canvas');
+    tmpCanvas.width = analysisImg.naturalWidth;
+    tmpCanvas.height = analysisImg.naturalHeight;
+    const tmpCtx = tmpCanvas.getContext('2d');
+    if (!tmpCtx) return defaultBox;
+    tmpCtx.drawImage(analysisImg, 0, 0);
+
     let imgData: Uint8ClampedArray;
     try {
-      imgData = ctx.getImageData(0, 0, W, H).data;
+      imgData = tmpCtx.getImageData(0, 0, tmpCanvas.width, tmpCanvas.height).data;
     } catch {
-      // Canvas er forurenset (CORS) — kan ikke lese piksler. Fall tilbake til standard boks.
       return defaultBox;
     }
 
