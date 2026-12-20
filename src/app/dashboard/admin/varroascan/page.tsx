@@ -187,6 +187,7 @@ export default function VarroaScanAdminPage() {
   if (current) {
     return (
       <Workplane
+        key={current.id}
         submission={current}
         onBack={() => { setCurrent(null); loadList(); }}
         onUpdate={(s) => setCurrent(s)}
@@ -500,6 +501,7 @@ function Workplane({
     let cancelled = false;
     setImgReady(false);
     const img = new Image();
+    img.crossOrigin = 'anonymous';
     img.onload = () => {
       if (cancelled) return;
       imgRef.current = img;
@@ -573,7 +575,16 @@ function Workplane({
     if (!ctx) return null;
     const W = canvas.width;
     const H = canvas.height;
-    const imgData = ctx.getImageData(0, 0, W, H).data;
+    const defaultSize = Math.max(20, W / 40);
+    const defaultBox = { x: cx - defaultSize / 2, y: cy - defaultSize / 2, width: defaultSize, height: defaultSize };
+
+    let imgData: Uint8ClampedArray;
+    try {
+      imgData = ctx.getImageData(0, 0, W, H).data;
+    } catch {
+      // Canvas er forurenset (CORS) — kan ikke lese piksler. Fall tilbake til standard boks.
+      return defaultBox;
+    }
 
     // En piksel er "midd-farget" hvis den er mørk og rødaktig (brun/rød midd),
     // eller veldig mørk (nesten svart midd).
@@ -587,10 +598,9 @@ function Workplane({
       return lum < 130 && (r > b + 10 || lum < 70);
     };
 
-    const defaultSize = Math.max(20, W / 40);
     if (!isMite(Math.floor(cx), Math.floor(cy))) {
       // Klikket på bakgrunn — bruk standard liten boks sentrert i klikk.
-      return { x: cx - defaultSize / 2, y: cy - defaultSize / 2, width: defaultSize, height: defaultSize };
+      return defaultBox;
     }
 
     // Region-growing (flood fill) fra klikkpunktet for å finne hele midden.
