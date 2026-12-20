@@ -601,8 +601,9 @@ function Workplane({
       return defaultBox;
     }
 
-    // En piksel er "midd-farget" hvis den er mørk og rødaktig (brun/rød midd),
-    // eller veldig mørk (nesten svart midd).
+    // En piksel er "midd-farget": mørk, klart rød-brun (rød-kanal betydelig
+    // høyere enn grønn og blå). Dette unngår å treffe smuss, skygger og
+    // lysere partikler.
     const isMite = (x: number, y: number) => {
       if (x < 0 || y < 0 || x >= W || y >= H) return false;
       const i = (y * W + x) * 4;
@@ -610,7 +611,7 @@ function Workplane({
       const g = imgData[i + 1];
       const b = imgData[i + 2];
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      return lum < 130 && (r > b + 10 || lum < 70);
+      return lum < 110 && r > b + 20 && r > g + 8;
     };
 
     if (!isMite(Math.floor(cx), Math.floor(cy))) {
@@ -618,12 +619,14 @@ function Workplane({
       return defaultBox;
     }
 
+    // Maks-størrelse på boks: en enkelt midd tar aldri mer enn ~5% av bildet.
+    const maxDim = Math.max(40, Math.min(W, H) * 0.05);
+
     // Region-growing (flood fill) fra klikkpunktet for å finne hele midden.
     let minX = cx, maxX = cx, minY = cy, maxY = cy;
     const stack: Array<[number, number]> = [[Math.floor(cx), Math.floor(cy)]];
     const visited = new Set<string>();
     visited.add(`${Math.floor(cx)},${Math.floor(cy)}`);
-    const maxDim = Math.max(W, H) * 0.15; // stopp hvis boksen blir > 15% av bildet
 
     while (stack.length > 0) {
       const [x, y] = stack.pop()!;
@@ -631,6 +634,7 @@ function Workplane({
       if (x > maxX) maxX = x;
       if (y < minY) minY = y;
       if (y > maxY) maxY = y;
+      // Stopp hvis boksen blir for stor (unngår å spise flere midd/smuss).
       if (maxX - minX > maxDim || maxY - minY > maxDim) break;
 
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
@@ -643,11 +647,11 @@ function Workplane({
       }
     }
 
-    // Legg til margin (25%) for bein, følehorn og kanten av kroppen.
+    // Legg til margin (15%) for bein, følehorn og kanten av kroppen.
     const boxW = maxX - minX;
     const boxH = maxY - minY;
-    const padX = Math.max(3, boxW * 0.25);
-    const padY = Math.max(3, boxH * 0.25);
+    const padX = Math.max(3, boxW * 0.15);
+    const padY = Math.max(3, boxH * 0.15);
     minX = Math.max(0, Math.floor(minX - padX));
     minY = Math.max(0, Math.floor(minY - padY));
     maxX = Math.min(W - 1, Math.ceil(maxX + padX));
