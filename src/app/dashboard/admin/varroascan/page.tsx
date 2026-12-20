@@ -267,6 +267,7 @@ export default function VarroaScanAdminPage() {
                 <th className="text-left px-4 py-3">Kilde</th>
                 <th className="text-left px-4 py-3">Status</th>
                 <th className="text-left px-4 py-3">Midd (AI)</th>
+                <th className="text-left px-4 py-3">Midd (deg)</th>
                 <th className="text-left px-4 py-3">Kvalitet</th>
                 <th className="text-left px-4 py-3">Opprettet</th>
                 <th className="text-right px-4 py-3">Handling</th>
@@ -275,7 +276,7 @@ export default function VarroaScanAdminPage() {
             <tbody>
               {submissions.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-gray-400">
+                  <td colSpan={8} className="px-4 py-8 text-center text-gray-400">
                     Ingen innsendinger med dette filteret.
                   </td>
                 </tr>
@@ -302,6 +303,9 @@ export default function VarroaScanAdminPage() {
                       </span>
                     </td>
                     <td className="px-4 py-3 font-bold text-gray-900">{s.ai_mite_count}</td>
+                    <td className="px-4 py-3 font-bold text-purple-700">
+                      {s.manual_mite_count ?? '—'}
+                    </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1">
                         <div className="w-16 h-2 bg-gray-200 rounded-full overflow-hidden">
@@ -680,11 +684,12 @@ function Workplane({
       }
     }
 
-    // Legg til margin (10%) for bein, følehorn og kanten av kroppen.
+    // Legg til margin (15%) for bein, følehorn, kanten av kroppen og
+    // eventuell bøss/miljø rundt midd (modellen trenger denne konteksten).
     const boxW = maxX - minX;
     const boxH = maxY - minY;
-    const padX = Math.max(2, boxW * 0.1);
-    const padY = Math.max(2, boxH * 0.1);
+    const padX = Math.max(3, boxW * 0.15);
+    const padY = Math.max(3, boxH * 0.15);
     minX = Math.max(0, Math.floor(minX - padX));
     minY = Math.max(0, Math.floor(minY - padY));
     maxX = Math.min(W - 1, Math.ceil(maxX + padX));
