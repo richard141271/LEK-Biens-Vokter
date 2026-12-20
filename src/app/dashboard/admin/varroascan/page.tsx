@@ -427,7 +427,6 @@ function Workplane({
   );
 
   const imgRef = useRef<HTMLImageElement | null>(null);
-  const analysisImgRef = useRef<HTMLImageElement | null>(null);
   const [imgReady, setImgReady] = useState(false);
 
   // Kort "lagret"-tilbakemelding som forsvinner etter 1.5s
@@ -498,13 +497,14 @@ function Workplane({
   const drawRef = useRef(draw);
   useEffect(() => { drawRef.current = draw; }, [draw]);
 
+  // Bruk same-origin bilde-proxy slik at canvas ikke blir forurenset (CORS),
+  // og getImageData kan brukes for auto-fit av bokser.
+  const proxiedImageUrl = `/api/varroa/image-proxy?url=${encodeURIComponent(submission.image_url)}`;
+
   useEffect(() => {
     let cancelled = false;
     setImgReady(false);
-    analysisImgRef.current = null;
 
-    // Visningsbilde: lastes UTEN crossOrigin for å garantere at bildet alltid vises
-    // (canvas blir forurenset, men det er OK for visning).
     const img = new Image();
     img.onload = () => {
       if (cancelled) return;
@@ -516,28 +516,14 @@ function Workplane({
       if (cancelled) return;
       console.warn('VarroaScan: kunne ikke laste bilde', submission.image_url);
     };
-    img.src = submission.image_url;
+    img.src = proxiedImageUrl;
     if (img.complete && img.naturalWidth > 0) {
       imgRef.current = img;
       setImgReady(true);
     }
 
-    // Analysebilde: lastes MED crossOrigin så getImageData kan brukes i auto-fit.
-    // Hvis serveren ikke støtter CORS, feiler dette — da bruker auto-fit standard boks.
-    const analysisImg = new Image();
-    analysisImg.crossOrigin = 'anonymous';
-    analysisImg.onload = () => {
-      if (cancelled) return;
-      analysisImgRef.current = analysisImg;
-    };
-    analysisImg.onerror = () => {
-      if (cancelled) return;
-      analysisImgRef.current = null;
-    };
-    analysisImg.src = submission.image_url;
-
     return () => { cancelled = true; };
-  }, [submission.image_url]);
+  }, [proxiedImageUrl, submission.image_url]);
 
   useEffect(() => {
     if (imgReady) draw();
@@ -595,18 +581,18 @@ function Workplane({
     const defaultSize = Math.max(20, W / 40);
     const defaultBox = { x: cx - defaultSize / 2, y: cy - defaultSize / 2, width: defaultSize, height: defaultSize };
 
-    // Bruk analysebildet (lastet med crossOrigin) på en midlertidig canvas,
-    // slik at getImageData ikke kaster SecurityError pga forurenset visningscanvas.
-    const analysisImg = analysisImgRef.current;
-    if (!analysisImg || !analysisImg.complete || analysisImg.naturalWidth === 0) {
+    // Bruk visningsbildet (same-origin via proxy) på en midlertidig canvas
+    // slik at getImageData kan lese pikselfarger for auto-fit.
+    const sourceImg = imgRef.current;
+    if (!sourceImg || !sourceImg.complete || sourceImg.naturalWidth === 0) {
       return defaultBox;
     }
     const tmpCanvas = document.createElement('canvas');
-    tmpCanvas.width = analysisImg.naturalWidth;
-    tmpCanvas.height = analysisImg.naturalHeight;
+    tmpCanvas.width = sourceImg.naturalWidth;
+    tmpCanvas.height = sourceImg.naturalHeight;
     const tmpCtx = tmpCanvas.getContext('2d');
     if (!tmpCtx) return defaultBox;
-    tmpCtx.drawImage(analysisImg, 0, 0);
+    tmpCtx.drawImage(sourceImg, 0, 0);
 
     let imgData: Uint8ClampedArray;
     try {
@@ -773,9 +759,11 @@ function Workplane({
     onNext();
   };
 
+  // AI-sjekk: lagre merkinger først slik at re-analyze sammenligner mot riktig antall
   const approve = async () => {
     setReAnalyzing(true);
     setReAnalyzeResult(null);
+    await save({});
     const res = await fetch(`/api/varroa/submissions/${submission.id}/re-analyze`, { method: 'POST' });
     const data = await res.json();
     setReAnalyzing(false);
@@ -829,9 +817,11 @@ function Workplane({
     setAddingReference(false);
   };
 
+  // Kjør AI-sjekk: lagre merkinger først, så sammenlign med ny AI-analyse
   const reAnalyze = async () => {
     setReAnalyzing(true);
     setReAnalyzeResult(null);
+    await save({});
     const res = await fetch(`/api/varroa/submissions/${submission.id}/re-analyze`, { method: 'POST' });
     const data = await res.json();
     setReAnalyzing(false);
