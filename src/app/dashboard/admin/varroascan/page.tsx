@@ -636,9 +636,10 @@ function Workplane({
       const g = imgData[i + 1];
       const b = imgData[i + 2];
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
-      // Løsere lum-grense (150) og slakkere fargetone — kantene er ikke
-      // like mørke/røde som kjernen, men fremdeles mørkere enn bakgrunnen.
-      return lum < 150 && (r - g > 10 || r - b > 15);
+      // Strammere enn før: BEGGE fargetone-betingelsene må være oppfylt
+      // (ikke OR), slik at bare rød-brun kant-piksler passerer — ikke
+      // tilfeldige mørke piksler i støy/bøss.
+      return lum < 135 && r - g > 14 && r - b > 18;
     };
 
     // Maks-størrelse: en enkelt midd tar sjelden mer enn ~6% av bildet,
@@ -684,9 +685,9 @@ function Workplane({
           if (isMiteLoose(x1, y)) hits++;
         }
       }
-      // Med løst kriterium holder 15% på kanten — kantene til en rund
-      // midd er smale, men fremdeles synlige.
-      return total > 0 && hits / total >= 0.15;
+      // Med strammere løst kriterium trenger vi 20% på kanten — holder
+      // boksen tett på miden uten å ta med nabo-midd eller støypartikler.
+      return total > 0 && hits / total >= 0.20;
     };
 
     // Voks en boks fra et startpunkt ved å sjekke om nye kanter har
