@@ -610,7 +610,8 @@ function Workplane({
       return { x: cx - s / 2, y: cy - s / 2, width: s, height: s };
     }
 
-    // En piksel er "midd-farget": mørk, klart rød-brun.
+    // En piksel er "midd-farget" (strengt): mørk, klart rød-brun.
+    // Brukes for å finne senter og kjerne av miden.
     //   r - g > 20  (skiller ut gult smuss som har høy grønn-kanal)
     //   r - b > 25  (skiller ut blågrå bakgrunn)
     //   lum < 110   (skiller ut lyse partikler)
@@ -624,8 +625,25 @@ function Workplane({
       return lum < 110 && r - g > 20 && r - b > 25;
     };
 
-    // Maks-størrelse: en enkelt midd tar aldri mer enn ~4% av bildet.
-    const maxDim = Math.max(35, Math.min(W, H) * 0.04);
+    // Løst midd-kriterium: brukes kun for kant-sjekk under boks-vekst.
+    // Midens kanter er ofte lysere (anti-aliasing, refleksjon) og har
+    // svakere rød-tone enn kjernen. Et løst kriterium sikrer at boksen
+    // vokser helt ut til midens visuelle kant, ikke bare den mørke kjernen.
+    const isMiteLoose = (x: number, y: number) => {
+      if (x < 0 || y < 0 || x >= W || y >= H) return false;
+      const i = (y * W + x) * 4;
+      const r = imgData[i];
+      const g = imgData[i + 1];
+      const b = imgData[i + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      // Løsere lum-grense (150) og slakkere fargetone — kantene er ikke
+      // like mørke/røde som kjernen, men fremdeles mørkere enn bakgrunnen.
+      return lum < 150 && (r - g > 10 || r - b > 15);
+    };
+
+    // Maks-størrelse: en enkelt midd tar sjelden mer enn ~6% av bildet,
+    // men nærbilder kan ha store midd, så vi lar den gå litt høyere.
+    const maxDim = Math.max(40, Math.min(W, H) * 0.06);
 
     // Søk i en liten radius rundt (px,py) etter nærmeste midd-piksel.
     // Dette løser problemet med små midd der klikke-pikslene av og til
@@ -648,6 +666,8 @@ function Workplane({
     };
 
     // Sjekker om en kant (rad/kolonne) har tilstrekkelig med midd-farget.
+    // Bruker det løse kriteriet (isMiteLoose) slik at boksen vokser helt
+    // ut til midens visuelle kant, ikke bare den mørke kjernen.
     const borderIsMite = (
       x1: number, y1: number, x2: number, y2: number,
     ) => {
@@ -656,15 +676,17 @@ function Workplane({
       if (y1 === y2) {
         for (let x = x1; x <= x2; x++) {
           total++;
-          if (isMite(x, y1)) hits++;
+          if (isMiteLoose(x, y1)) hits++;
         }
       } else {
         for (let y = y1; y <= y2; y++) {
           total++;
-          if (isMite(x1, y)) hits++;
+          if (isMiteLoose(x1, y)) hits++;
         }
       }
-      return total > 0 && hits / total >= 0.25;
+      // Med løst kriterium holder 15% på kanten — kantene til en rund
+      // midd er smale, men fremdeles synlige.
+      return total > 0 && hits / total >= 0.15;
     };
 
     // Voks en boks fra et startpunkt ved å sjekke om nye kanter har
@@ -855,15 +877,13 @@ function Workplane({
     onNext(submission.id);
   };
 
-  // AI-sjekk: lagre merkinger først slik at re-analyze sammenligner mot riktig antall
+  // Klar for kontroll: merk at merkingen er ferdig og send videre til
+  // kvalitetskontroll (status 'review'). Dette er et eget steg — atskilt
+  // fra AI-sjekk, som kun er et hjelpemiddel under merking.
   const approve = async () => {
-    setReAnalyzing(true);
-    setReAnalyzeResult(null);
-    await save({});
-    const res = await fetch(`/api/varroa/submissions/${submission.id}/re-analyze`, { method: 'POST' });
-    const data = await res.json();
-    setReAnalyzing(false);
-    setReAnalyzeResult(data);
+    await save({ status: 'review' });
+    flash('Klar for kontroll!');
+    onNext(submission.id);
   };
 
   // Godkjenn: lagre status + last neste bilde (ikke tilbake til liste)
