@@ -87,6 +87,7 @@ export default function VarroaScanAdminPage() {
   const [filter, setFilter] = useState<string>('');
   const [current, setCurrent] = useState<Submission | null>(null);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
+  const [nextMsg, setNextMsg] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [references, setReferences] = useState<Array<{ id: string; image_url: string; image_path: string; created_at: string }>>([]);
   const [showReferences, setShowReferences] = useState(false);
@@ -139,6 +140,9 @@ export default function VarroaScanAdminPage() {
     const data = await res.json();
     if (data.submission) {
       setCurrent(data.submission);
+    } else {
+      setNextMsg('Ingen flere innsendinger');
+      setTimeout(() => setNextMsg((cur) => (cur === 'Ingen flere innsendinger' ? null : cur)), 2000);
     }
   };
 
@@ -258,6 +262,7 @@ export default function VarroaScanAdminPage() {
             <UploadCloud className="w-5 h-5" /> Eksporter til Roboflow ({counts.ready_for_training || 0})
           </button>
           {exportMsg && <span className="text-sm text-gray-600">{exportMsg}</span>}
+          {nextMsg && <span className="text-sm text-amber-600 font-bold">{nextMsg}</span>}
         </div>
 
         {/* Liste */}
@@ -422,7 +427,6 @@ function Workplane({
   const [saveFlash, setSaveFlash] = useState<string | null>(null);
   const [deleteStep, setDeleteStep] = useState<0 | 1 | 2>(0); // 0=ingen, 1=første bekreftelse, 2=andre bekreftelse
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
-  const [panState, setPanState] = useState<{ startX: number; startY: number; scrollLeft: number; scrollTop: number } | null>(null);
   const [drawing, setDrawing] = useState<{ x: number; y: number } | null>(null);
   // Kombi-modus: sporer om vi holder nede musen og om det har blitt en dra (vs klikk)
   const [comboDown, setComboDown] = useState<{ x: number; y: number; moved: boolean } | null>(null);
@@ -561,7 +565,7 @@ function Workplane({
   };
 
   // Konverter museposisjon til canvas-koordinater (i naturlig oppløsning)
-  const toCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const toCanvasCoords = (e: { clientX: number; clientY: number }) => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
@@ -845,7 +849,7 @@ function Workplane({
     }
   };
 
-  const handleCanvasMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleCanvasMouseUp = (e: { clientX: number; clientY: number }) => {
     if (tool === 'draw' && drawing) {
       const { x: x2, y: y2 } = toCanvasCoords(e);
       const x = Math.min(drawing.x, x2);
@@ -886,28 +890,48 @@ function Workplane({
 
   const handleCanvasMouseLeave = () => {
     setMousePos(null);
-    setComboDown(null);
-    setDrawing(null);
+    // Ikke tøm comboDown/drawing: hvis brukeren drar utenfor canvas, skal
+    // tegningen fullføres når musen slippes (fanges av document-mouseup).
   };
+
+  // Document-level mouseup: fanger opp når brukeren slipper musen utenfor
+  // canvas (f.eks. under en dra). Bruker ref slik at alltid nyeste handler brukes.
+  const handleMouseUpRef = useRef(handleCanvasMouseUp);
+  useEffect(() => { handleMouseUpRef.current = handleCanvasMouseUp; });
+  useEffect(() => {
+    if (!drawing && !comboDown) return;
+    const onDocMouseUp = (e: MouseEvent) =>
+      handleMouseUpRef.current({ clientX: e.clientX, clientY: e.clientY });
+    document.addEventListener('mouseup', onDocMouseUp);
+    return () => document.removeEventListener('mouseup', onDocMouseUp);
+  }, [drawing, comboDown]);
 
   const save = async (updates: Partial<Submission>) => {
     setSaving(true);
-    const res = await fetch(`/api/varroa/submissions/${submission.id}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        manual_annotations: manual,
-        manual_mite_count: manual.length,
-        comment,
-        quality_note: qualityNote || null,
-        flagged_for_training: flagged,
-        ...updates,
-      }),
-    });
-    const data = await res.json();
-    if (data.submission) onUpdate(data.submission);
-    setSaving(false);
-    return data;
+    try {
+      const res = await fetch(`/api/varroa/submissions/${submission.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          manual_annotations: manual,
+          manual_mite_count: manual.length,
+          comment,
+          quality_note: qualityNote || null,
+          flagged_for_training: flagged,
+          ...updates,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, error: data?.error || `Lagring feilet (${res.status})`, data };
+      }
+      if (data.submission) onUpdate(data.submission);
+      return { ok: true, data };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Nettverksfeil', data: null };
+    } finally {
+      setSaving(false);
+    }
   };
 
   // Lagre kladd: lagre + last neste bilde (automatisk flyt)
@@ -917,7 +941,11 @@ function Workplane({
       setConfirmDraftOnApproved(true);
       return;
     }
-    await save({ status: 'draft' });
+    const result = await save({ status: 'draft' });
+    if (!result.ok) {
+      flash(result.error || 'Kunne ikke lagre');
+      return;
+    }
     flash('Lagret!');
     onNext(submission.id);
   };
@@ -925,7 +953,11 @@ function Workplane({
   // Brukeren bekreftet å lagre godkjent bilde som kladd
   const confirmSaveDraft = async () => {
     setConfirmDraftOnApproved(false);
-    await save({ status: 'draft' });
+    const result = await save({ status: 'draft' });
+    if (!result.ok) {
+      flash(result.error || 'Kunne ikke lagre');
+      return;
+    }
     flash('Lagret som kladd!');
     onNext(submission.id);
   };
@@ -933,24 +965,47 @@ function Workplane({
   // Klar for kontroll: merk at merkingen er ferdig og send videre til
   // kvalitetskontroll (status 'review'). Dette er et eget steg — atskilt
   // fra AI-sjekk, som kun er et hjelpemiddel under merking.
-  const approve = async () => {
-    await save({ status: 'review' });
+  const sendToReview = async () => {
+    const result = await save({ status: 'review' });
+    if (!result.ok) {
+      flash(result.error || 'Kunne ikke lagre');
+      return;
+    }
     flash('Klar for kontroll!');
     onNext(submission.id);
   };
 
   // Godkjenn: lagre status + last neste bilde (ikke tilbake til liste)
   const confirmApprove = async () => {
-    await save({ status: flagged ? 'ready_for_training' : 'approved' });
+    const result = await save({ status: flagged ? 'ready_for_training' : 'approved' });
+    if (!result.ok) {
+      flash(result.error || 'Kunne ikke lagre');
+      return;
+    }
     flash('Godkjent!');
-    onNext();
+    onNext(submission.id);
   };
 
   // Arkiver (dårlig bilde): sett status archived + last neste
   const archiveSubmission = async () => {
-    await save({ status: 'archived' });
+    const result = await save({ status: 'archived' });
+    if (!result.ok) {
+      flash(result.error || 'Kunne ikke arkivere');
+      return;
+    }
     flash('Arkivert — hentet neste bilde');
-    onNext();
+    onNext(submission.id);
+  };
+
+  // Marker bildet direkte som klart for trening (utenom review/godkjenn-flyten).
+  const markReadyForTraining = async () => {
+    const result = await save({ status: 'ready_for_training', flagged_for_training: true });
+    if (!result.ok) {
+      flash(result.error || 'Kunne ikke markere');
+      return;
+    }
+    flash('Markert klar for trening!');
+    onNext(submission.id);
   };
 
   // Slett permanent (med dobbel bekreftelse)
@@ -990,7 +1045,12 @@ function Workplane({
   const reAnalyze = async () => {
     setReAnalyzing(true);
     setReAnalyzeResult(null);
-    await save({});
+    const saveResult = await save({});
+    if (!saveResult.ok) {
+      setReAnalyzing(false);
+      setReAnalyzeResult({ error: saveResult.error || 'Kunne ikke lagre før AI-sjekk' });
+      return;
+    }
     const res = await fetch(`/api/varroa/submissions/${submission.id}/re-analyze`, { method: 'POST' });
     const data = await res.json();
     setReAnalyzing(false);
@@ -1162,7 +1222,11 @@ function Workplane({
           </div>
 
           {/* Digital kontroll result */}
-          {reAnalyzeResult && (
+          {reAnalyzeResult?.error ? (
+            <div className="mt-3 p-3 bg-red-950/50 border border-red-800 rounded-lg text-sm text-red-300">
+              {reAnalyzeResult.error}
+            </div>
+          ) : reAnalyzeResult && (
             <div className="mt-3 p-3 bg-blue-950/50 border border-blue-800 rounded-lg text-sm">
               <div className="font-bold text-blue-300 mb-2">Digital kontroll (AI-sjekk)</div>
               <div className="grid grid-cols-2 gap-2 text-xs">
@@ -1171,8 +1235,11 @@ function Workplane({
                 <div className="text-amber-300">Du merket, AI ikke: <span className="font-bold">{reAnalyzeResult.diff?.addedByAdmin || 0}</span></div>
                 <div className="text-red-300">AI merket, du ikke: <span className="font-bold">{reAnalyzeResult.diff?.missedByAi || 0}</span></div>
               </div>
-              <button onClick={confirmApprove} className="mt-2 px-4 py-2 bg-green-600 rounded font-bold text-sm">
-                Bekreft og godkjenn
+              <button
+                onClick={() => setReAnalyzeResult(null)}
+                className="mt-2 px-4 py-2 bg-gray-600 rounded font-bold text-sm hover:bg-gray-500"
+              >
+                Lukk
               </button>
             </div>
           )}
@@ -1241,20 +1308,30 @@ function Workplane({
               Kjør AI-sjekk
             </button>
             <button
-              onClick={approve}
-              className="w-full px-4 py-2.5 bg-cyan-700 rounded font-bold text-sm hover:bg-cyan-600"
+              onClick={sendToReview}
+              disabled={saving}
+              className="w-full px-4 py-2.5 bg-cyan-700 rounded font-bold text-sm hover:bg-cyan-600 disabled:opacity-50"
             >
               Klar for kontroll
             </button>
             <button
               onClick={confirmApprove}
-              className="w-full px-4 py-2.5 bg-green-600 rounded font-bold text-sm hover:bg-green-500 flex items-center justify-center gap-2"
+              disabled={saving}
+              className="w-full px-4 py-2.5 bg-green-600 rounded font-bold text-sm hover:bg-green-500 flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <CheckCircle className="w-4 h-4" /> Godkjenn → neste
             </button>
             <button
+              onClick={markReadyForTraining}
+              disabled={saving}
+              className="w-full px-4 py-2.5 bg-purple-700 rounded font-bold text-sm hover:bg-purple-600 disabled:opacity-50"
+            >
+              Marker klar for trening → neste
+            </button>
+            <button
               onClick={archiveSubmission}
-              className="w-full px-4 py-2.5 bg-gray-700 text-gray-300 rounded font-bold text-sm hover:bg-gray-600 flex items-center justify-center gap-2"
+              disabled={saving}
+              className="w-full px-4 py-2.5 bg-gray-700 text-gray-300 rounded font-bold text-sm hover:bg-gray-600 flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Archive className="w-4 h-4" /> Arkiver (dårlig bilde) → neste
             </button>

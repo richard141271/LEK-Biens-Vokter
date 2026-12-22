@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
  *
  * Response:
  *   { count, countLow, countHigh, boxes, modelVersion, qualityScore,
- *     manualCount, diff: { addedByAdmin, missedByAi, removedByAdmin } }
+ *     manualCount, diff: { addedByAdmin, missedByAi } }
  */
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -94,7 +94,6 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   const diff = {
     addedByAdmin: manual.length - matchedManual.size, // admin merket, AI ikke
     missedByAi: newBoxes.length - matchedAi.size, // AI merket, admin ikke (falsk positiv eller admin glemte)
-    removedByAdmin: newBoxes.length - matchedAi.size, // AI merket, admin fjernet
   };
 
   return NextResponse.json(
