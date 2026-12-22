@@ -52,6 +52,7 @@ type Submission = {
 const STATUS_META: Record<string, { label: string; color: string }> = {
   new: { label: 'Ny', color: 'bg-gray-100 text-gray-700' },
   in_progress: { label: 'Under arbeid', color: 'bg-amber-100 text-amber-800' },
+  draft: { label: 'Kladd', color: 'bg-orange-100 text-orange-800' },
   review: { label: 'Venter på kontroll', color: 'bg-blue-100 text-blue-800' },
   approved: { label: 'Godkjent', color: 'bg-green-100 text-green-800' },
   ready_for_training: { label: 'Klar for trening', color: 'bg-purple-100 text-purple-800' },
@@ -472,7 +473,7 @@ function Workplane({
     }
 
     // Krysshjelp: tynne linjer gjennom musepekerens posisjon
-    if (showCrosshair && mousePos && (tool === 'auto' || tool === 'draw')) {
+    if (showCrosshair && mousePos && (tool === 'auto' || tool === 'draw' || tool === 'combo')) {
       ctx.strokeStyle = 'rgba(255, 255, 0, 0.6)';
       ctx.lineWidth = Math.max(1, img.naturalWidth / 1000);
       ctx.beginPath();
@@ -488,19 +489,23 @@ function Workplane({
       ctx.fill();
     }
 
-    // Stiplet forhåndsvisning mens man drar i Tegn-modus (som Roboflow)
-    if (tool === 'draw' && drawing && mousePos) {
-      const x = Math.min(drawing.x, mousePos.x);
-      const y = Math.min(drawing.y, mousePos.y);
-      const w = Math.abs(mousePos.x - drawing.x);
-      const h = Math.abs(mousePos.y - drawing.y);
+    // Stiplet forhåndsvisning mens man drar i Tegn- eller Kombi-modus
+    // I Kombi-modus vises bare når brukeren faktisk drar (ikke klikk)
+    const showDrawPreview = tool === 'draw'
+      ? drawing && mousePos
+      : tool === 'combo' && comboDown?.moved && drawing && mousePos;
+    if (showDrawPreview) {
+      const x = Math.min(drawing!.x, mousePos!.x);
+      const y = Math.min(drawing!.y, mousePos!.y);
+      const w = Math.abs(mousePos!.x - drawing!.x);
+      const h = Math.abs(mousePos!.y - drawing!.y);
       ctx.strokeStyle = 'rgba(59, 130, 246, 0.9)';
       ctx.lineWidth = Math.max(2, img.naturalWidth / 500);
       ctx.setLineDash([Math.max(4, img.naturalWidth / 160), Math.max(4, img.naturalWidth / 160)]);
       ctx.strokeRect(x, y, w, h);
       ctx.setLineDash([]);
     }
-  }, [manual, showAi, submission.ai_annotations, showCrosshair, mousePos, tool, drawing]);
+  }, [manual, showAi, submission.ai_annotations, showCrosshair, mousePos, tool, drawing, comboDown]);
 
   const drawRef = useRef(draw);
   useEffect(() => { drawRef.current = draw; }, [draw]);
