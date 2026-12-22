@@ -732,27 +732,32 @@ function Workplane({
       return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
     };
 
-    // Finn massesenteret av alle midd-piksler i en boks.
-    const centerOfMass = (box: { x: number; y: number; width: number; height: number }) => {
-      let sumX = 0;
-      let sumY = 0;
+    // Finn utstrekningen (bounding box) av alle løse midd-piksler i et område.
+    // Dette er mer robust enn å vokse symmetrisk fra et punkt, spesielt for
+    // små midd: vi finner direkte hvor miden slutter og starter, og boksen
+    // sentrerer seg automatisk.
+    const findMiteBounds = (area: { x: number; y: number; width: number; height: number }) => {
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
       let count = 0;
-      for (let y = box.y; y <= box.y + box.height; y++) {
-        for (let x = box.x; x <= box.x + box.width; x++) {
-          if (isMite(x, y)) {
-            sumX += x;
-            sumY += y;
+      for (let y = Math.max(0, area.y); y <= Math.min(H - 1, area.y + area.height); y++) {
+        for (let x = Math.max(0, area.x); x <= Math.min(W - 1, area.x + area.width); x++) {
+          if (isMiteLoose(x, y)) {
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
             count++;
           }
         }
       }
-      if (count === 0) {
-        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-      }
-      return { x: sumX / count, y: sumY / count };
+      if (count === 0) return null;
+      return { x: minX, y: minY, width: maxX - minX, height: maxY - minY, count };
     };
 
-    // Steg 1: finn et midd-piksel nær klikkpunktet.
+    // Steg 1: finn et midd-piksel nær klikkpunktet (strengt kriterium).
     const start = findMiteNear(cx, cy, 5);
     if (!start) {
       // Ingen midd nærme — bruk en liten standardboks.
@@ -760,24 +765,33 @@ function Workplane({
       return { x: cx - s / 2, y: cy - s / 2, width: s, height: s };
     }
 
-    // Steg 2: første vekst fra startpunktet.
+    // Steg 2: forhåndsvoks for å finne det generelle området.
     const box1 = growFromPoint(start.x, start.y);
 
-    // Steg 3: regn ut massesenteret og voks på nytt derfra.
-    // Dette sikrer at boksen sentrerer på miden selv om klikke-
-    // punktet var på kanten (tidligere vokste boksen bare inn i miden).
-    const com = centerOfMass(box1);
-    const comStart = findMiteNear(com.x, com.y, 3) || com;
-    const box2 = growFromPoint(comStart.x, comStart.y);
+    // Steg 3: utvid området med 50% og finn bounding box av ALLE løse
+    // midd-piksler der. Dette sentrerer boksen på miden uavhengig av hvor
+    // brukeren kliket, og fungerer like bra for små og store midd.
+    const expandX = Math.max(5, box1.width * 0.5);
+    const expandY = Math.max(5, box1.height * 0.5);
+    const searchArea = {
+      x: Math.max(0, box1.x - expandX),
+      y: Math.max(0, box1.y - expandY),
+      width: Math.min(W - 1, box1.x + box1.width + expandX) - Math.max(0, box1.x - expandX),
+      height: Math.min(H - 1, box1.y + box1.height + expandY) - Math.max(0, box1.y - expandY),
+    };
+    const bounds = findMiteBounds(searchArea);
+
+    // Hvis vi ikke fant løse piksler (skjer sjelden), bruk box1 som fallback.
+    const base = bounds || box1;
 
     // Legg til margin (15%) for bein, følehorn, kanten av kroppen og
     // eventuell bøss/miljø rundt midd (modellen trenger denne konteksten).
-    const padX = Math.max(3, box2.width * 0.15);
-    const padY = Math.max(3, box2.height * 0.15);
-    const fx = Math.max(0, Math.floor(box2.x - padX));
-    const fy = Math.max(0, Math.floor(box2.y - padY));
-    const fw = Math.min(W - 1, Math.ceil(box2.x + box2.width + padX)) - fx;
-    const fh = Math.min(H - 1, Math.ceil(box2.y + box2.height + padY)) - fy;
+    const padX = Math.max(3, base.width * 0.15);
+    const padY = Math.max(3, base.height * 0.15);
+    const fx = Math.max(0, Math.floor(base.x - padX));
+    const fy = Math.max(0, Math.floor(base.y - padY));
+    const fw = Math.min(W - 1, Math.ceil(base.x + base.width + padX)) - fx;
+    const fh = Math.min(H - 1, Math.ceil(base.y + base.height + padY)) - fy;
 
     return { x: fx, y: fy, width: fw, height: fh };
   };
