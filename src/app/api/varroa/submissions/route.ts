@@ -24,6 +24,7 @@ async function requireAdmin() {
 const VALID_STATUSES = new Set([
   "new",
   "in_progress",
+  "draft",
   "review",
   "approved",
   "ready_for_training",
