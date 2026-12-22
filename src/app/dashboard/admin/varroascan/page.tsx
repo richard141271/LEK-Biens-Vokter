@@ -18,7 +18,6 @@ import {
   ZoomIn,
   ZoomOut,
   Square,
-  Hand,
   Target,
   Eye,
   EyeOff,
@@ -75,7 +74,7 @@ function getSource(imagePath: string): SourceKey {
   return 'standalone';
 }
 
-type Tool = 'auto' | 'draw' | 'pan';
+type Tool = 'auto' | 'draw' | 'combo';
 
 export default function VarroaScanAdminPage() {
   const supabase = useMemo(() => createClient(), []);
@@ -402,7 +401,7 @@ function Workplane({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [tool, setTool] = useState<Tool>('auto');
+  const [tool, setTool] = useState<Tool>('combo');
   const [zoom, setZoom] = useState(1);
   const [showAi, setShowAi] = useState(false);
   const [comment, setComment] = useState(submission.comment || '');
@@ -424,6 +423,9 @@ function Workplane({
   const [naturalSize, setNaturalSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [panState, setPanState] = useState<{ startX: number; startY: number; scrollLeft: number; scrollTop: number } | null>(null);
   const [drawing, setDrawing] = useState<{ x: number; y: number } | null>(null);
+  // Kombi-modus: sporer om vi holder nede musen og om det har blitt en dra (vs klikk)
+  const [comboDown, setComboDown] = useState<{ x: number; y: number; moved: boolean } | null>(null);
+  const [confirmDraftOnApproved, setConfirmDraftOnApproved] = useState(false);
 
   // manual_annotations starter som en kopi av ai_annotations hvis tom.
   const [manual, setManual] = useState<Submission['manual_annotations']>(
@@ -639,7 +641,7 @@ function Workplane({
       // Strammere enn før: BEGGE fargetone-betingelsene må være oppfylt
       // (ikke OR), slik at bare rød-brun kant-piksler passerer — ikke
       // tilfeldige mørke piksler i støy/bøss.
-      return lum < 135 && r - g > 14 && r - b > 18;
+      return lum < 130 && r - g > 15 && r - b > 20;
     };
 
     // Maks-størrelse: en enkelt midd tar sjelden mer enn ~6% av bildet,
@@ -797,20 +799,16 @@ function Workplane({
 
   const handleCanvasMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (e.button === 2) return; // høyreklikk håndteres av contextmenu
-    if (tool === 'pan') {
-      const container = containerRef.current;
-      if (!container) return;
-      setPanState({
-        startX: e.clientX,
-        startY: e.clientY,
-        scrollLeft: container.scrollLeft,
-        scrollTop: container.scrollTop,
-      });
+    if (tool === 'draw') {
+      const { x, y } = toCanvasCoords(e);
+      setDrawing({ x, y });
       return;
     }
-    if (tool !== 'draw') return;
-    const { x, y } = toCanvasCoords(e);
-    setDrawing({ x, y });
+    if (tool === 'combo') {
+      const { x, y } = toCanvasCoords(e);
+      setComboDown({ x, y, moved: false });
+      setDrawing({ x, y });
+    }
   };
 
   const handleCanvasMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -818,37 +816,59 @@ function Workplane({
     const { x, y } = toCanvasCoords(e);
     setMousePos({ x, y });
 
-    if (tool === 'pan' && panState) {
-      const container = containerRef.current;
-      if (!container) return;
-      const dx = e.clientX - panState.startX;
-      const dy = e.clientY - panState.startY;
-      container.scrollLeft = panState.scrollLeft - dx;
-      container.scrollTop = panState.scrollTop - dy;
+    if (tool === 'combo' && comboDown) {
+      const dx = x - comboDown.x;
+      const dy = y - comboDown.y;
+      // Hvis musa har flyttet seg > 5px, er det en dra (tegn), ikke et klikk
+      if (!comboDown.moved && Math.hypot(dx, dy) > 5) {
+        setComboDown((c) => (c ? { ...c, moved: true } : c));
+      }
     }
   };
 
   const handleCanvasMouseUp = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (panState) {
-      setPanState(null);
+    if (tool === 'draw' && drawing) {
+      const { x: x2, y: y2 } = toCanvasCoords(e);
+      const x = Math.min(drawing.x, x2);
+      const y = Math.min(drawing.y, y2);
+      const w = Math.abs(x2 - drawing.x);
+      const h = Math.abs(y2 - drawing.y);
+      if (w > 5 && h > 5) {
+        pushHistory();
+        setManual((m) => [...m, { x, y, width: w, height: h, source: 'manual' }]);
+      }
+      setDrawing(null);
       return;
     }
-    if (tool !== 'draw' || !drawing) return;
-    const { x: x2, y: y2 } = toCanvasCoords(e);
-    const x = Math.min(drawing.x, x2);
-    const y = Math.min(drawing.y, y2);
-    const w = Math.abs(x2 - drawing.x);
-    const h = Math.abs(y2 - drawing.y);
-    if (w > 5 && h > 5) {
-      pushHistory();
-      setManual((m) => [...m, { x, y, width: w, height: h, source: 'manual' }]);
+    if (tool === 'combo' && comboDown && drawing) {
+      const { x: x2, y: y2 } = toCanvasCoords(e);
+      if (comboDown.moved) {
+        // Dra -> tegn boks
+        const x = Math.min(drawing.x, x2);
+        const y = Math.min(drawing.y, y2);
+        const w = Math.abs(x2 - drawing.x);
+        const h = Math.abs(y2 - drawing.y);
+        if (w > 5 && h > 5) {
+          pushHistory();
+          setManual((m) => [...m, { x, y, width: w, height: h, source: 'manual' }]);
+        }
+      } else {
+        // Riktig klikk -> auto-fit boks
+        const box = autoFitBox(comboDown.x, comboDown.y);
+        if (box) {
+          pushHistory();
+          setManual((m) => [...m, { ...box, source: 'manual' as const }]);
+        }
+      }
+      setDrawing(null);
+      setComboDown(null);
     }
-    setDrawing(null);
   };
 
   const handleCanvasMouseLeave = () => {
     setMousePos(null);
-    setPanState(null);
+    setComboDown(null);
+    setDrawing(null);
   };
 
   const save = async (updates: Partial<Submission>) => {
@@ -872,9 +892,22 @@ function Workplane({
   };
 
   // Lagre kladd: lagre + last neste bilde (automatisk flyt)
+  // Hvis bildet allerede er godkjent, be om bekreftelse først.
   const saveDraft = async () => {
+    if (submission.status === 'approved') {
+      setConfirmDraftOnApproved(true);
+      return;
+    }
     await save({ status: 'draft' });
     flash('Lagret!');
+    onNext(submission.id);
+  };
+
+  // Brukeren bekreftet å lagre godkjent bilde som kladd
+  const confirmSaveDraft = async () => {
+    setConfirmDraftOnApproved(false);
+    await save({ status: 'draft' });
+    flash('Lagret som kladd!');
     onNext(submission.id);
   };
 
@@ -1026,10 +1059,11 @@ function Workplane({
                 <Square className="w-4 h-4" /> Tegn
               </button>
               <button
-                onClick={() => setTool('pan')}
-                className={`px-3 py-1.5 rounded text-xs font-bold flex items-center gap-1 ${tool === 'pan' ? 'bg-amber-500 text-black' : 'text-gray-300'}`}
+                onClick={() => setTool('combo')}
+                className={`px-3 py-1.5 rounded text-xs font-bold flex items-center gap-1 ${tool === 'combo' ? 'bg-amber-500 text-black' : 'text-gray-300'}`}
+                title="Klikk = auto-fit boks, hold + dra = tegn boks"
               >
-                <Hand className="w-4 h-4" /> Pan
+                <Sparkles className="w-4 h-4" /> Kombi
               </button>
             </div>
             <button onClick={undo} className="px-3 py-1.5 bg-gray-800 rounded text-xs hover:bg-gray-700" title="Angre siste (c)">Angre siste</button>
@@ -1074,7 +1108,7 @@ function Workplane({
           <div
             ref={containerRef}
             className="flex-1 min-h-0 overflow-auto bg-black/50 rounded-lg p-2 relative"
-            style={{ cursor: tool === 'pan' ? (panState ? 'grabbing' : 'grab') : tool === 'draw' ? 'crosshair' : 'pointer' }}
+            style={{ cursor: tool === 'draw' ? 'crosshair' : 'pointer' }}
           >
             <canvas
               ref={canvasRef}
@@ -1089,7 +1123,7 @@ function Workplane({
                 height: naturalSize.h * zoom,
                 maxWidth: 'none',
                 maxHeight: 'none',
-                cursor: tool === 'pan' ? (panState ? 'grabbing' : 'grab') : tool === 'draw' ? 'crosshair' : 'pointer',
+                cursor: tool === 'draw' ? 'crosshair' : 'pointer',
               }}
             />
             {!imgReady && (
@@ -1332,10 +1366,38 @@ function Workplane({
               <div className="border-t border-gray-700 pt-3 mt-3 space-y-2 text-xs text-gray-400">
                 <p><strong className="text-gray-300">Auto-verktøy:</strong> klikk for å plassere en ferdig størrelse boks.</p>
                 <p><strong className="text-gray-300">Tegn-verktøy:</strong> dra for å tegne en tilpasset boks.</p>
-                <p><strong className="text-gray-300">Pan-verktøy:</strong> dra for å rulle bildet (fungerer også med scroll).</p>
+                <p><strong className="text-gray-300">Kombi-verktøy:</strong> klikk = auto-fit boks, hold + dra = tegn boks. Ruller bildet med trackpad/musevisning.</p>
                 <p><strong className="text-gray-300">Høyreklikk en boks:</strong> fjerner den enkeltboksen (falsk positiv).</p>
                 <p><strong className="text-gray-300">Krysshjelp:</strong> viser guidelinjer gjennom musepekeren for nøyaktig plassering.</p>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bekreftelse: lagre godkjent bilde som kladd */}
+      {confirmDraftOnApproved && (
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4" onClick={() => setConfirmDraftOnApproved(false)}>
+          <div className="bg-gray-900 border border-gray-700 rounded-xl p-6 max-w-md w-full" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-lg font-bold text-amber-400 mb-3">Dette bildet er allerede godkjent</h2>
+            <p className="text-sm text-gray-300 mb-5">
+              Er du sikker på at du vil lagre dette bildet som kladd? Statusen endres fra
+              <span className="font-bold text-green-400"> Godkjent </span>
+              til <span className="font-bold text-amber-400">Kladd</span>.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={() => setConfirmDraftOnApproved(false)}
+                className="flex-1 px-4 py-2.5 bg-gray-700 rounded font-bold text-sm hover:bg-gray-600"
+              >
+                Avbryt
+              </button>
+              <button
+                onClick={confirmSaveDraft}
+                className="flex-1 px-4 py-2.5 bg-amber-600 rounded font-bold text-sm hover:bg-amber-500"
+              >
+                Ja, lagre som kladd
+              </button>
             </div>
           </div>
         </div>
