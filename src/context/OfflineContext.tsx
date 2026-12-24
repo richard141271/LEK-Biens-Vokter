@@ -1,7 +1,7 @@
 
 'use client';
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { 
  OfflineInspection, 
@@ -244,6 +244,34 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
  }
  }, [isSyncing, supabase]);
 
+ // Hold referanse til nyeste sync slik at intervaller/oppstart ikke
+ // avhenger av at `sync`-funksjonen rekreeres (den avhenger av isSyncing).
+ const syncRef = useRef(sync);
+ useEffect(() => { syncRef.current = sync; }, [sync]);
+
+ // Kjør sync ved oppstart hvis appen allerede er online.
+ // `online`-eventet fyrer kun ved offline→online-overgang, så uten dette
+ // blir ventende endringer aldri synkronisert hvis appen åpnes online.
+ // En liten forsinkelse gir Supabase-sesjonen tid til å hydrere.
+ useEffect(() => {
+ if (!navigator.onLine) return;
+ const t = setTimeout(() => syncRef.current(), 1000);
+ return () => clearTimeout(t);
+ }, []);
+
+ // Periodisk nyforsøk: hvis det finnes ventende endringer og appen er
+ // online, prøv å synkronisere hvert 30. sekund. Dette dekker tilfeller
+ // hvor et element feilet (f.eks. midlertidig nettverksfeil) og
+ // `online`-eventet ikke fyrer på nytt.
+ useEffect(() => {
+ if (isOffline || pendingCount === 0) return;
+ const id = setInterval(() => {
+ if (!navigator.onLine) return;
+ syncRef.current();
+ }, 30000);
+ return () => clearInterval(id);
+ }, [isOffline, pendingCount]);
+
  // Network listeners
  useEffect(() => {
  const handleOnline = () => {
@@ -299,11 +327,28 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
  )}
  {/* Visual Indicator for Pending Sync (when online but pending exists) */}
  {!isOffline && pendingCount > 0 && (
- <div className="fixed bottom-20 left-4 right-4 md:left-auto md:right-8 md:bottom-8 z-50 bg-blue-600 text-white px-4 py-3 rounded-lg shadow-lg flex items-center justify-between animate-in slide-in-from-bottom-5">
+ <div className="fixed bottom-20 left-4 right-4 md:left-auto md:right-8 md:bottom-8 z-50 bg-blue-600 text-white px-4 py-3 rounded-lg shadow-lg flex items-center justify-between gap-3 animate-in slide-in-from-bottom-5">
  <div className="flex items-center gap-2">
+ {isSyncing ? (
+ <>
  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
- <span className="text-sm font-medium">Synkroniserer {pendingCount} endringer...</span>
+ <span className="text-sm font-medium">Synkroniserer {pendingCount} endring{pendingCount === 1 ? '' : 'er'}...</span>
+ </>
+ ) : (
+ <>
+ <div className="w-2 h-2 rounded-full bg-amber-300 animate-pulse" />
+ <span className="text-sm font-medium">{pendingCount} endring{pendingCount === 1 ? '' : 'er'} venter på synkronisering</span>
+ </>
+ )}
  </div>
+ {!isSyncing && (
+ <button
+ onClick={() => sync()}
+ className="text-xs font-bold bg-white/20 hover:bg-white/30 px-3 py-1.5 rounded whitespace-nowrap"
+ >
+ Prøv igjen
+ </button>
+ )}
  </div>
  )}
  </OfflineContext.Provider>
