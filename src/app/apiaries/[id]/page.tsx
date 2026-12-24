@@ -1,6 +1,7 @@
 'use client';
 
 import { createClient } from '@/utils/supabase/client';
+import { stripImageUrlsFromNotes } from '@/utils/inspection-notes';
 import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Archive, Truck, Trash2, X, Check, ClipboardList, Edit, QrCode, Calendar, UserPlus, FileText, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
@@ -125,8 +126,6 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
   // Mass Inspection Form
   const [massInspectionData, setMassInspectionData] = useState({
     queen_seen: false,
-    queen_color: '',
-    queen_year: '',
     eggs_seen: false,
     honey_stores: 'middels',
     temperament: 'rolig',
@@ -1599,8 +1598,6 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                 inspection_date: today,
                 time: hhmm,
                 queen_seen: massInspectionData.queen_seen,
-                queen_color: massInspectionData.queen_color || null,
-                queen_year: massInspectionData.queen_year ? parseInt(massInspectionData.queen_year, 10) : null,
                 eggs_seen: massInspectionData.eggs_seen,
                 status: 'OK',
                 brood_condition: 'normal',
@@ -1715,8 +1712,6 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
         // Reset forms
         setMassInspectionData({
             queen_seen: false,
-            queen_color: '',
-            queen_year: '',
             eggs_seen: false,
             honey_stores: 'middels',
             temperament: 'rolig',
@@ -3329,35 +3324,6 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                     </label>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-sm font-bold text-gray-700 mb-1">Dronningfarge</label>
-                      <select
-                        value={massInspectionData.queen_color}
-                        onChange={e => setMassInspectionData({ ...massInspectionData, queen_color: e.target.value })}
-                        className="w-full border border-gray-300 rounded-lg p-2.5"
-                      >
-                        <option value="">Ukjent</option>
-                        <option value="Hvit">Hvit</option>
-                        <option value="Gul">Gul</option>
-                        <option value="Rød">Rød</option>
-                        <option value="Grønn">Grønn</option>
-                        <option value="Blå">Blå</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-bold text-gray-700 mb-1">Årgang</label>
-                      <input
-                        type="number"
-                        inputMode="numeric"
-                        value={massInspectionData.queen_year}
-                        onChange={e => setMassInspectionData({ ...massInspectionData, queen_year: e.target.value })}
-                        className="w-full border border-gray-300 rounded-lg p-2.5"
-                        placeholder="f.eks. 2025"
-                      />
-                    </div>
-                  </div>
-
                   <div>
                     <label className="block text-sm font-bold text-gray-700 mb-1">Felles handlinger</label>
                     <div className="flex gap-2 flex-wrap">
@@ -3400,7 +3366,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                   </div>
 
                   <div>
-                    <label className="block text-sm font-bold text-gray-700 mb-1">Lynne</label>
+                    <label className="block text-sm font-bold text-gray-700 mb-1">Temperament</label>
                     <select
                       value={massInspectionData.temperament}
                       onChange={e => setMassInspectionData({ ...massInspectionData, temperament: e.target.value })}
@@ -3866,7 +3832,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                                                     {lastInsp.queen_seen && <span className="text-[10px] bg-green-50 text-green-700 px-1 rounded">Dronning</span>}
                                                     {lastInsp.eggs_seen && <span className="text-[10px] bg-green-50 text-green-700 px-1 rounded">Egg</span>}
                                                 </div>
-                                                {lastInsp.notes && <div className="text-gray-600 italic mt-1 line-clamp-3">{lastInsp.notes}</div>}
+                                                {lastInsp.notes && <div className="text-gray-600 italic mt-1 line-clamp-3">{stripImageUrlsFromNotes(lastInsp.notes)}</div>}
                                             </div>
                                         ) : '-'}
                                     </td>
@@ -3925,7 +3891,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                                             {insp.queen_seen && <span className="bg-green-100 text-green-800 px-1 rounded text-[10px] font-bold">Dronning</span>}
                                             {insp.eggs_seen && <span className="bg-green-100 text-green-800 px-1 rounded text-[10px] font-bold">Egg</span>}
                                          </div>
-                                         <div className="truncate text-gray-600">{insp.notes || '-'}</div>
+                                         <div className="truncate text-gray-600">{stripImageUrlsFromNotes(insp.notes) || '-'}</div>
                                       </div>
                                    </div>
                                 ))}

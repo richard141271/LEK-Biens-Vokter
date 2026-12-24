@@ -1,6 +1,7 @@
 'use client';
 
 import { createClient, getUserWithSessionFallback, withTimeout } from '@/utils/supabase/client';
+import { stripImageUrlsFromNotes } from '@/utils/inspection-notes';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, Filter, Box, MapPin, Calendar, ArrowRight, Printer } from 'lucide-react';
@@ -51,10 +52,8 @@ export default function AllHivesPage() {
   // Mass Inspection Form
   const [massInspectionData, setMassInspectionData] = useState({
     queen_seen: false,
-    queen_color: '',
-    queen_year: '',
     eggs_seen: false,
-    honey_stores: 'middels', // Changed from food_status to honey_stores
+    honey_stores: 'middels',
     temperament: 'rolig',
     notes: '',
     actions: [] as string[],
@@ -513,8 +512,6 @@ export default function AllHivesPage() {
                 inspection_date: today,
                 time: hhmm,
                 queen_seen: massInspectionData.queen_seen,
-                queen_color: massInspectionData.queen_color || null,
-                queen_year: massInspectionData.queen_year ? parseInt(massInspectionData.queen_year, 10) : null,
                 eggs_seen: massInspectionData.eggs_seen,
                 status: 'OK',
                 brood_condition: 'normal',
@@ -631,8 +628,6 @@ export default function AllHivesPage() {
         // Reset forms
         setMassInspectionData({
             queen_seen: false,
-            queen_color: '',
-            queen_year: '',
             eggs_seen: false,
             honey_stores: 'middels',
             temperament: 'rolig',
@@ -753,7 +748,7 @@ export default function AllHivesPage() {
                                         {lastInsp.queen_seen && <span className="text-[10px] bg-green-50 text-green-700 px-1 rounded">Dronning</span>}
                                         {lastInsp.eggs_seen && <span className="text-[10px] bg-green-50 text-green-700 px-1 rounded">Egg</span>}
                                     </div>
-                                    {lastInsp.notes && <div className="text-gray-600 italic mt-1 line-clamp-3">{lastInsp.notes}</div>}
+                                    {lastInsp.notes && <div className="text-gray-600 italic mt-1 line-clamp-3">{stripImageUrlsFromNotes(lastInsp.notes)}</div>}
                                 </div>
                             ) : '-'}
                         </td>
@@ -894,7 +889,7 @@ export default function AllHivesPage() {
                                                             <tr key={insp.id} className="border-b border-gray-200">
                                                                 <td className="py-1 align-top">{new Date(insp.inspection_date).toLocaleDateString()}</td>
                                                                 <td className="py-1 align-top">{insp.status}</td>
-                                                                <td className="py-1 align-top italic text-gray-600 line-clamp-1">{String(insp.notes || '').replace(/\[\[LEK_UTFORT_AV:[^\]]+\]\](?:\r?\n)?/, '') || '-'}</td>
+                                                                <td className="py-1 align-top italic text-gray-600 line-clamp-1">{stripImageUrlsFromNotes(String(insp.notes || '').replace(/\[\[LEK_UTFORT_AV:[^\]]+\]\](?:\r?\n)?/, '')) || '-'}</td>
                                                                 <td className="py-1 align-top text-[10px]">
                                                                     {insp.queen_seen && <span className="mr-1">👑</span>}
                                                                     {insp.eggs_seen && <span className="mr-1">🥚</span>}
@@ -937,7 +932,7 @@ export default function AllHivesPage() {
                                                         <div className="mt-2 border-t border-black pt-2 break-inside-avoid">
                                                             <h3 className="font-bold mb-1 text-xs">NOTATER:</h3>
                                                             <div className="min-h-[4rem] p-2 border border-gray-300 rounded bg-gray-50 text-sm whitespace-pre-wrap">
-                                                                {lastInsp?.notes || ''}
+                                                                {stripImageUrlsFromNotes(lastInsp?.notes || '') || ''}
                                                             </div>
                                                         </div>
                                                     )}
@@ -1395,35 +1390,6 @@ export default function AllHivesPage() {
                         </label>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-sm font-medium mb-1">Dronningfarge</label>
-                        <select
-                          value={massInspectionData.queen_color}
-                          onChange={e => setMassInspectionData({ ...massInspectionData, queen_color: e.target.value })}
-                          className="w-full p-2 border rounded-lg"
-                        >
-                          <option value="">Ukjent</option>
-                          <option value="Hvit">Hvit</option>
-                          <option value="Gul">Gul</option>
-                          <option value="Rød">Rød</option>
-                          <option value="Grønn">Grønn</option>
-                          <option value="Blå">Blå</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium mb-1">Årgang</label>
-                        <input
-                          type="number"
-                          inputMode="numeric"
-                          value={massInspectionData.queen_year}
-                          onChange={e => setMassInspectionData({ ...massInspectionData, queen_year: e.target.value })}
-                          className="w-full p-2 border rounded-lg"
-                          placeholder="f.eks. 2025"
-                        />
-                      </div>
-                    </div>
-
                     <div>
                       <label className="block text-sm font-medium mb-2">Felles handlinger</label>
                       <div className="flex gap-2 flex-wrap">
@@ -1466,7 +1432,7 @@ export default function AllHivesPage() {
                     </div>
 
                     <div>
-                      <label className="block text-sm font-medium mb-1">Lynne</label>
+                      <label className="block text-sm font-medium mb-1">Temperament</label>
                       <select
                         value={massInspectionData.temperament}
                         onChange={e => setMassInspectionData({ ...massInspectionData, temperament: e.target.value })}

@@ -503,6 +503,11 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       const r = a.meta?.varroaResult ? `${a.meta.varroaResult} midd` : '';
       return `${base} (${[m, r].filter(Boolean).join(', ')})`;
     }
+    if (a.id === 'VARROA_TREATED' && (a.meta?.varroaMethod || a.meta?.varroaResult)) {
+      const m = a.meta?.varroaMethod ? `${a.meta.varroaMethod}` : '';
+      const r = a.meta?.varroaResult ? `${a.meta.varroaResult}` : '';
+      return `${base} (${[m, r].filter(Boolean).join(', ')})`;
+    }
     return base;
   };
 
@@ -1924,7 +1929,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       // 4) Kall AI-motoren — vi sender kun URL-en (lite JSON-forespørsel).
       //    Sender også imagePath slik at analysen blir lagret i
       //    varroa_submissions og dukker opp i admin.
-      const result = await scanVarroaImage(imageUrl, varroaPath);
+      const result = await scanVarroaImage(imageUrl, varroaPath, parseFloat(broodFrames || '0') || null);
       setVarroaScan(result);
 
       // 5) Annoter bildet (tegn bokser) og last opp det annoterte bildet.
@@ -2005,6 +2010,9 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     if (isDemoActive) return;
     const isTwoQueen = Boolean((hive as any)?.two_queen_drift);
 
+    // Hent bruker (trengs for user_id)
+    const currentUser = await getUserWithSessionFallback(supabase);
+
     // Offline: queue once
     if (isOffline) {
       if (offlineQueuedRef.current) return;
@@ -2027,6 +2035,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
             inspection: {
               id: opIdRef.current,
               hive_id: id,
+              user_id: String((hive as any)?.user_id || currentUser?.id || ''),
               inspection_date: date,
               time: time,
               ...(isTwoQueen ? { queen_side: queenSide } : {}),
@@ -2083,8 +2092,11 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       const isDeadStatus = String(status || '').trim().toLowerCase() === 'død';
       const hiveStatusToSave = isDeadStatus ? 'Død' : status;
 
+      const userId = String((hive as any)?.user_id || currentUser?.id || '');
+
       const payload: any = {
         hive_id: id,
+        user_id: userId,
         inspection_date: date,
         time: time,
         ...(isTwoQueen && queenSideDbSupported !== false ? { queen_side: queenSide } : {}),
@@ -2106,27 +2118,43 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
       const currentId = inspectionIdRef.current;
       if (currentId) {
-        const { error } = await supabase.from('inspections').update(payload).eq('id', currentId);
-        if (error) throw error;
+        // Update: prøv opp til 3 ganger ved midlertidige feil
+        let updateError: any = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const { error } = await supabase.from('inspections').update(payload).eq('id', currentId);
+          if (!error) { updateError = null; break; }
+          updateError = error;
+          await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+        }
+        if (updateError) throw updateError;
       } else {
-        const { data, error } = await supabase
-          .from('inspections')
-          .insert({ id: opIdRef.current, ...payload })
-          .select('id')
-          .single();
-        if (error) throw error;
-        if (data?.id) {
-          inspectionIdRef.current = data.id;
-          setInspectionId(data.id);
-          // Oppdater kube status + siste inspeksjon ved første lagring
-          await supabase
-            .from('hives')
-            .update({ status: hiveStatusToSave, last_inspection_date: date })
-            .eq('id', id);
+        // Insert: prøv opp til 4 ganger (som original submitInspection)
+        let insertError: any = null;
+        let insertedId: string | null = null;
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const { data, error } = await supabase
+            .from('inspections')
+            .insert({ id: opIdRef.current, ...payload })
+            .select('id')
+            .single();
+          if (!error) { insertError = null; insertedId = data?.id || null; break; }
+          insertError = error;
+          // Hvis id allerede finnes (race), bruk den
+          if (String(error?.message || '').includes('duplicate') || String(error?.code || '') === '23505') {
+            insertedId = opIdRef.current;
+            insertError = null;
+            break;
+          }
+          await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+        }
+        if (insertError) throw insertError;
+        if (insertedId) {
+          inspectionIdRef.current = insertedId;
+          setInspectionId(insertedId);
         }
       }
-      // Oppdater kube-status ved hver lagring (siden den kan endres)
-      await supabase.from('hives').update({ status: hiveStatusToSave }).eq('id', id);
+      // Oppdater kube-status (kun ved første lagring + når status endres)
+      await supabase.from('hives').update({ status: hiveStatusToSave, last_inspection_date: date }).eq('id', id);
 
       setSaveStatus('saved');
       setLastCommand('Lagret');
@@ -2797,7 +2825,20 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
             <h1 className="text-xl font-bold text-gray-900">
               Ny Inspeksjon {hive?.hive_number ? <span className="text-honey-600"> {hive.hive_number}</span> : ''}
             </h1>
-            <p className="text-sm text-gray-500">{hive?.name || 'Laster...'}</p>
+            <p className="text-sm text-gray-500">
+              {hive?.name || hive?.hive_number || 'Kube'}
+              {saveStatus === 'saving' && <span className="ml-2 text-gray-400">· Lagrer...</span>}
+              {saveStatus === 'saved' && <span className="ml-2 text-green-600">· Lagret</span>}
+              {saveStatus === 'error' && (
+                <button
+                  type="button"
+                  onClick={() => void persistInspection()}
+                  className="ml-2 text-red-600 underline"
+                >
+                  · Feil — prøv igjen
+                </button>
+              )}
+            </p>
           </div>
         </div>
         
@@ -3662,77 +3703,6 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
               </div>
             )}
 
-            {isPerformed('FRAMES_ADDED') && (
-              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Antall rammer satt inn</label>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={performedActions.find((a) => a.id === 'FRAMES_ADDED')?.meta?.framesCount || ''}
-                  onChange={(e) => setPerformedMeta('FRAMES_ADDED', { framesCount: e.target.value })}
-                  placeholder="0"
-                  className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
-                />
-                <p className="text-[11px] text-amber-700 mt-1.5">💡 Husk å oppdatere Bistyrke (rammer med yngel).</p>
-              </div>
-            )}
-
-            {isPerformed('FRAMES_REMOVED') && (
-              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Antall rammer fjernet</label>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={performedActions.find((a) => a.id === 'FRAMES_REMOVED')?.meta?.framesCount || ''}
-                  onChange={(e) => setPerformedMeta('FRAMES_REMOVED', { framesCount: e.target.value })}
-                  placeholder="0"
-                  className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
-                />
-                <p className="text-[11px] text-amber-700 mt-1.5">💡 Husk å oppdatere Bistyrke (rammer med yngel).</p>
-              </div>
-            )}
-
-            {isPerformed('QUEEN_CELLS_REMOVED') && (
-              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Antall dronningceller fjernet</label>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={performedActions.find((a) => a.id === 'QUEEN_CELLS_REMOVED')?.meta?.queenCellsCount || ''}
-                  onChange={(e) => setPerformedMeta('QUEEN_CELLS_REMOVED', { queenCellsCount: e.target.value })}
-                  placeholder="0"
-                  className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
-                />
-              </div>
-            )}
-
-            {isPerformed('VARROA_TEST_DONE') && (
-              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50 space-y-2">
-                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Varroatest</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={performedActions.find((a) => a.id === 'VARROA_TEST_DONE')?.meta?.varroaMethod || ''}
-                    onChange={(e) => setPerformedMeta('VARROA_TEST_DONE', { varroaMethod: e.target.value })}
-                    className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
-                  >
-                    <option value="">Metode</option>
-                    <option value="Sukkerstøv">Sukkerstøv</option>
-                    <option value="Washen">Washen</option>
-                    <option value="Limlim">Limlim</option>
-                    <option value="Annet">Annet</option>
-                  </select>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    value={performedActions.find((a) => a.id === 'VARROA_TEST_DONE')?.meta?.varroaResult || ''}
-                    onChange={(e) => setPerformedMeta('VARROA_TEST_DONE', { varroaResult: e.target.value })}
-                    placeholder="Antall midd"
-                    className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
-                  />
-                </div>
-              </div>
-            )}
-
             <div className="flex items-center justify-between">
               <button
                 type="button"
@@ -3785,38 +3755,120 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                 })}
               </div>
             )}
+
+            {/* Sub-info for actions — vises UNDER alle handlingsknapper */}
+            {isPerformed('FRAMES_ADDED') && (
+              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Antall rammer satt inn</label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={
+                    performedActions.find((a) => a.id === 'FRAMES_ADDED')?.meta?.framesCount ||
+                    (() => {
+                      const bf = parseFloat(broodFrames || '0') || 0;
+                      const suggested = Math.max(1, Math.round(10 - bf));
+                      return String(suggested);
+                    })()
+                  }
+                  onChange={(e) => setPerformedMeta('FRAMES_ADDED', { framesCount: e.target.value })}
+                  placeholder="0"
+                  className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+                />
+                <p className="text-[11px] text-amber-700 mt-1.5">💡 Husk å oppdatere Bistyrke (rammer med yngel).</p>
+              </div>
+            )}
+
+            {isPerformed('FRAMES_REMOVED') && (
+              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Antall rammer fjernet</label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={performedActions.find((a) => a.id === 'FRAMES_REMOVED')?.meta?.framesCount || '1'}
+                  onChange={(e) => setPerformedMeta('FRAMES_REMOVED', { framesCount: e.target.value })}
+                  placeholder="0"
+                  className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+                />
+                <p className="text-[11px] text-amber-700 mt-1.5">💡 Husk å oppdatere Bistyrke (rammer med yngel).</p>
+              </div>
+            )}
+
+            {isPerformed('QUEEN_CELLS_REMOVED') && (
+              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Antall dronningceller fjernet</label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={performedActions.find((a) => a.id === 'QUEEN_CELLS_REMOVED')?.meta?.queenCellsCount || ''}
+                  onChange={(e) => setPerformedMeta('QUEEN_CELLS_REMOVED', { queenCellsCount: e.target.value })}
+                  placeholder="0"
+                  className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+                />
+              </div>
+            )}
+
+            {isPerformed('VARROA_TEST_DONE') && (
+              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50 space-y-2">
+                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Varroatest</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={performedActions.find((a) => a.id === 'VARROA_TEST_DONE')?.meta?.varroaMethod || 'Sukkerstøv'}
+                    onChange={(e) => setPerformedMeta('VARROA_TEST_DONE', { varroaMethod: e.target.value })}
+                    className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+                  >
+                    <option value="">Metode</option>
+                    <option value="Sukkerstøv">Sukkerstøv</option>
+                    <option value="Washen">Washen</option>
+                    <option value="Limlim">Limlim</option>
+                    <option value="Annet">Annet</option>
+                  </select>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    value={performedActions.find((a) => a.id === 'VARROA_TEST_DONE')?.meta?.varroaResult || ''}
+                    onChange={(e) => setPerformedMeta('VARROA_TEST_DONE', { varroaResult: e.target.value })}
+                    placeholder="Antall midd"
+                    className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+                  />
+                </div>
+              </div>
+            )}
+
+            {isPerformed('VARROA_TREATED') && (
+              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50 space-y-2">
+                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Varroabehandling</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={performedActions.find((a) => a.id === 'VARROA_TREATED')?.meta?.varroaMethod || ''}
+                    onChange={(e) => setPerformedMeta('VARROA_TREATED', { varroaMethod: e.target.value })}
+                    className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+                  >
+                    <option value="">Metode</option>
+                    <option value="Amitraz">Amitraz (ApiVar/Bayan)</option>
+                    <option value="Bayer">Bayer (Perizin)</option>
+                    <option value="Oxalsyre">Oxalsyre</option>
+                    <option value="Myreas">Myreas</option>
+                    <option value="Termisk">Termisk (røyking)</option>
+                    <option value="Annet">Annet</option>
+                  </select>
+                  <select
+                    value={performedActions.find((a) => a.id === 'VARROA_TREATED')?.meta?.varroaResult || ''}
+                    onChange={(e) => setPerformedMeta('VARROA_TREATED', { varroaResult: e.target.value })}
+                    className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+                  >
+                    <option value="">Resultat</option>
+                    <option value="Effektiv">Effektiv</option>
+                    <option value="Delvis effektiv">Delvis effektiv</option>
+                    <option value="Mistenkt">Mistenkt</option>
+                    <option value="Vent">Vent</option>
+                  </select>
+                </div>
+                <p className="text-[11px] text-amber-700">💡 Etter behandling bør det gjøres en ny varroatest for å måle effekten.</p>
+              </div>
+            )}
           </div>
 
-          {/* Auto-save status */}
-          <div className="flex items-center justify-center gap-2 py-3 text-sm">
-            {saveStatus === 'saving' && (
-              <span className="text-gray-500 flex items-center gap-1.5">
-                <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                </svg>
-                Lagrer...
-              </span>
-            )}
-            {saveStatus === 'saved' && (
-              <span className="text-green-600 flex items-center gap-1.5">
-                <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.704 5.29a1 1 0 010 1.42l-7.5 7.5a1 1 0 01-1.42 0l-3.5-3.5a1 1 0 011.42-1.42l2.79 2.79 6.79-6.79a1 1 0 011.42 0z" clipRule="evenodd" /></svg>
-                Lagret
-              </span>
-            )}
-            {saveStatus === 'error' && (
-              <button
-                type="button"
-                onClick={() => void persistInspection()}
-                className="text-red-600 flex items-center gap-1.5 underline"
-              >
-                Feil ved lagring — klikk for å prøve igjen
-              </button>
-            )}
-            {saveStatus === 'idle' && (
-              <span className="text-gray-400">Endringer lagres automatisk</span>
-            )}
-          </div>
         </form>
 
         {zoomImageSrc && (

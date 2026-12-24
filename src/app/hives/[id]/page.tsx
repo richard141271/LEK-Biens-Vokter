@@ -165,6 +165,20 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
     if (actionsMatch?.[0]) cleanNotes = cleanNotes.replace(actionsMatch[0], '');
     if (voiceLogMatch?.[0]) cleanNotes = cleanNotes.replace(voiceLogMatch[0], '');
 
+    // Fjern bilde-URL-linjer ("Bilde 2: https://...") — bildene vises separat
+    cleanNotes = cleanNotes
+      .split('\n')
+      .filter((line) => {
+        const trimmed = line.trim();
+        // Skipp linjer som kun inneholder "Bilde N: <url>" eller bare en URL
+        if (/^Bilde\s+\d+:\s*https?:\/\//i.test(trimmed)) return false;
+        if (/^https?:\/\/[^\s]+$/.test(trimmed)) return false;
+        return true;
+      })
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+
     let voiceLog: Array<{ ts: number; text: string }> = [];
     if (voiceLogMatch?.[1]) {
       try {
