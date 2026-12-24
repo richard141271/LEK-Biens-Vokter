@@ -3,12 +3,13 @@
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, MapPin, Truck, Calendar, Activity, X, Check, Printer, ChevronDown, ChevronUp, History, AlertTriangle, Trash2, Image as ImageIcon, Pencil, Plus } from 'lucide-react';
+import { ArrowLeft, MapPin, Truck, Calendar, Activity, X, Check, Printer, ChevronDown, ChevronUp, History, AlertTriangle, Trash2, Image as ImageIcon, Pencil, Plus, Zap } from 'lucide-react';
 import Link from 'next/link';
 import { Warehouse, Store } from 'lucide-react';
 import { useOffline } from '@/context/OfflineContext';
 import { resolveAccess, getUserRole } from '@/lib/access';
 import { computeRisk } from '@/lib/varroa';
+import QuickInspectionModal from '@/components/QuickInspectionModal';
 
 export default function HiveDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const [hive, setHive] = useState<any>(null);
@@ -24,6 +25,7 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
   const { isOffline, saveInspection } = useOffline();
 
   const [offlineInspectionOpen, setOfflineInspectionOpen] = useState(false);
+  const [quickInspectionOpen, setQuickInspectionOpen] = useState(false);
   const [offlineSubmitting, setOfflineSubmitting] = useState(false);
   const [offlineDate, setOfflineDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [offlineTime, setOfflineTime] = useState(() => new Date().toTimeString().slice(0, 5));
@@ -1247,6 +1249,15 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
             </Link>
           )}
 
+          {/* Hurtig inspeksjon */}
+          <button
+            onClick={() => setQuickInspectionOpen(true)}
+            className="p-4 bg-honey-50 border-2 border-honey-300 rounded-xl shadow-sm flex flex-col items-center justify-center gap-2 hover:bg-honey-100 transition-colors"
+          >
+            <Zap className="w-8 h-8 text-honey-600" />
+            <span className="font-medium text-honey-800">Hurtig inspeksjon</span>
+          </button>
+
           <button
             onClick={() => setIsSplitModalOpen(true)}
             disabled={isOffline}
@@ -1754,6 +1765,7 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                     ? (performedActionsFromColumn as any)
                     : (performedActionsFromNotes as any);
                 const rawNotes = String(inspection?.notes || '');
+                const isSicknessReport = rawNotes.includes('[SYKDOMSMELDING]');
 
                 return (
                   <div 
@@ -1811,6 +1823,8 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                     {/* Expanded Details */}
                     <div className={`${expandedInspectionId === inspection.id ? 'block' : 'hidden'} px-4 pb-4 pt-0 bg-gray-50 border-t border-gray-100`}>
                       <div className="grid grid-cols-2 gap-4 mt-4 text-sm">
+                        {!isSicknessReport && (
+                          <>
                         <div>
                           <span className="block text-xs font-bold text-gray-500 uppercase">Dronning</span>
                           <span className={inspection.queen_seen ? 'text-green-600 font-bold' : 'text-gray-400'}>
@@ -1842,10 +1856,14 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                           <span className="block text-xs font-bold text-gray-500 uppercase">Årgang</span>
                           <span className="text-gray-800">{inspection.queen_year || '-'}</span>
                         </div>
+                          </>
+                        )}
                         <div>
                           <span className="block text-xs font-bold text-gray-500 uppercase">Gemytt</span>
                           <span className="capitalize">{inspection.temperament}</span>
                         </div>
+                        {!isSicknessReport && (
+                          <>
                          <div>
                           <span className="block text-xs font-bold text-gray-500 uppercase">Yngel</span>
                           <span className="capitalize">{inspection.brood_condition}</span>
@@ -1858,14 +1876,16 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                           <span className="block text-xs font-bold text-gray-500 uppercase">Temperatur</span>
                           <span>{inspection.temperature ? `${inspection.temperature}°C` : '-'}</span>
                         </div>
+                          </>
+                        )}
                       </div>
-                      {Array.isArray(inspection.actions) && inspection.actions.length > 0 && (
+                      {!isSicknessReport && Array.isArray(inspection.actions) && inspection.actions.length > 0 && (
                         <div className="mt-4 bg-white p-3 rounded border border-gray-200">
                           <span className="block text-xs font-bold text-gray-500 uppercase mb-1">Handlinger</span>
                           <p className="text-gray-800">{inspection.actions.join(', ')}</p>
                         </div>
                       )}
-                      {performedActions.length > 0 && (
+                      {!isSicknessReport && performedActions.length > 0 && (
                         <div className="mt-4 bg-white p-3 rounded border border-gray-200">
                           <span className="block text-xs font-bold text-gray-500 uppercase mb-1">Hva er utført i dag?</span>
                           <p className="text-gray-800">{performedActions.map(performedActionLabel).join(', ')}</p>
@@ -2506,6 +2526,16 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
             </div>
         </div>
       )}
+
+      {/* Hurtiginspeksjon */}
+      <QuickInspectionModal
+        isOpen={quickInspectionOpen}
+        onClose={() => setQuickInspectionOpen(false)}
+        hive={hive}
+        onSuccess={() => {
+          fetchHiveDetails();
+        }}
+      />
     </div>
   );
 }

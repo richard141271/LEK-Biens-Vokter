@@ -456,6 +456,9 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const [showSicknessModal, setShowSicknessModal] = useState(false);
   const [sicknessMode, setSicknessMode] = useState<'mattilsyn' | 'internal'>('mattilsyn');
   const [showSicknessChoice, setShowSicknessChoice] = useState(false);
+  // Felt som er låst av sykemeldingen (én kilde til sannhet).
+  // Når sykemelding er utfylt, kan ikke disse feltene endres i inspeksjonen.
+  const [sicknessLockedFields, setSicknessLockedFields] = useState<Set<string>>(new Set());
 
   type PerformedAction = {
     id: string;
@@ -528,6 +531,133 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       prev.map((a) => (a.id === id ? { ...a, meta: { ...(a.meta || {}), ...(meta || {}) } } : a))
     );
   };
+
+  /**
+   * Renders sub-info (extra fields) for a performed action.
+   * Returns null if the action has no sub-info or isn't selected.
+   * Used inline, directly below the action button.
+   */
+  const renderActionSubInfo = (actionId: string) => {
+    if (!isPerformed(actionId)) return null;
+
+    if (actionId === 'FRAMES_ADDED') {
+      const suggested = Math.max(1, Math.round(10 - (parseFloat(broodFrames || '0') || 0)));
+      return (
+        <div className="col-span-2 border border-gray-200 rounded-lg p-3 bg-gray-50">
+          <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Antall rammer satt inn</label>
+          <input
+            type="number"
+            inputMode="numeric"
+            value={performedActions.find((a) => a.id === 'FRAMES_ADDED')?.meta?.framesCount || String(suggested)}
+            onChange={(e) => setPerformedMeta('FRAMES_ADDED', { framesCount: e.target.value })}
+            placeholder="0"
+            className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+          />
+          <p className="text-[11px] text-amber-700 mt-1.5">💡 Husk å oppdatere Bistyrke (rammer med yngel).</p>
+        </div>
+      );
+    }
+
+    if (actionId === 'FRAMES_REMOVED') {
+      return (
+        <div className="col-span-2 border border-gray-200 rounded-lg p-3 bg-gray-50">
+          <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Antall rammer fjernet</label>
+          <input
+            type="number"
+            inputMode="numeric"
+            value={performedActions.find((a) => a.id === 'FRAMES_REMOVED')?.meta?.framesCount || '1'}
+            onChange={(e) => setPerformedMeta('FRAMES_REMOVED', { framesCount: e.target.value })}
+            placeholder="0"
+            className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+          />
+          <p className="text-[11px] text-amber-700 mt-1.5">💡 Husk å oppdatere Bistyrke (rammer med yngel).</p>
+        </div>
+      );
+    }
+
+    if (actionId === 'QUEEN_CELLS_REMOVED') {
+      return (
+        <div className="col-span-2 border border-gray-200 rounded-lg p-3 bg-gray-50">
+          <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Antall dronningceller fjernet</label>
+          <input
+            type="number"
+            inputMode="numeric"
+            value={performedActions.find((a) => a.id === 'QUEEN_CELLS_REMOVED')?.meta?.queenCellsCount || ''}
+            onChange={(e) => setPerformedMeta('QUEEN_CELLS_REMOVED', { queenCellsCount: e.target.value })}
+            placeholder="0"
+            className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+          />
+        </div>
+      );
+    }
+
+    if (actionId === 'VARROA_TEST_DONE') {
+      return (
+        <div className="col-span-2 border border-gray-200 rounded-lg p-3 bg-gray-50 space-y-2">
+          <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Varroatest</label>
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              value={performedActions.find((a) => a.id === 'VARROA_TEST_DONE')?.meta?.varroaMethod || 'Sukkerstøv'}
+              onChange={(e) => setPerformedMeta('VARROA_TEST_DONE', { varroaMethod: e.target.value })}
+              className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+            >
+              <option value="">Metode</option>
+              <option value="Sukkerstøv">Sukkerstøv</option>
+              <option value="Washen">Washen</option>
+              <option value="Limlim">Limlim</option>
+              <option value="Annet">Annet</option>
+            </select>
+            <input
+              type="number"
+              inputMode="numeric"
+              value={performedActions.find((a) => a.id === 'VARROA_TEST_DONE')?.meta?.varroaResult || ''}
+              onChange={(e) => setPerformedMeta('VARROA_TEST_DONE', { varroaResult: e.target.value })}
+              placeholder="Antall midd"
+              className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+            />
+          </div>
+        </div>
+      );
+    }
+
+    if (actionId === 'VARROA_TREATED') {
+      return (
+        <div className="col-span-2 border border-gray-200 rounded-lg p-3 bg-gray-50 space-y-2">
+          <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Varroabehandling</label>
+          <div className="grid grid-cols-2 gap-2">
+            <select
+              value={performedActions.find((a) => a.id === 'VARROA_TREATED')?.meta?.varroaMethod || ''}
+              onChange={(e) => setPerformedMeta('VARROA_TREATED', { varroaMethod: e.target.value })}
+              className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+            >
+              <option value="">Metode</option>
+              <option value="Amitraz">Amitraz (ApiVar/Bayan)</option>
+              <option value="Bayer">Bayer (Perizin)</option>
+              <option value="Oxalsyre">Oxalsyre</option>
+              <option value="Myreas">Myreas</option>
+              <option value="Termisk">Termisk (røyking)</option>
+              <option value="Annet">Annet</option>
+            </select>
+            <select
+              value={performedActions.find((a) => a.id === 'VARROA_TREATED')?.meta?.varroaResult || ''}
+              onChange={(e) => setPerformedMeta('VARROA_TREATED', { varroaResult: e.target.value })}
+              className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+            >
+              <option value="">Resultat</option>
+              <option value="Effektiv">Effektiv</option>
+              <option value="Delvis effektiv">Delvis effektiv</option>
+              <option value="Mistenkt">Mistenkt</option>
+              <option value="Vent">Vent</option>
+            </select>
+          </div>
+          <p className="text-[11px] text-amber-700">💡 Etter behandling bør det gjøres en ny varroatest for å måle effekten.</p>
+        </div>
+      );
+    }
+
+    return null;
+  };
+
 
   useEffect(() => {
     voice2EnabledRef.current = voice2Enabled;
@@ -3245,16 +3375,25 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
             
             <div id="field-status" className="sticky top-16 z-20 -mx-4 px-4 py-3 bg-gray-50 border-b border-gray-200">
               <label className="block text-sm font-medium text-gray-700 mb-2">Kubestatus</label>
-              <select 
-                value={status} 
+              <select
+                value={status}
+                disabled={sicknessLockedFields.has('status')}
                 onChange={e => {
+                  if (sicknessLockedFields.has('status')) {
+                    alert('KAN IKKE ENDRES — Status er satt i sykemeldingen.');
+                    return;
+                  }
                   markTouched('status');
                   setStatus(e.target.value);
                   if (e.target.value === 'Sykdom' || e.target.value === 'Varroa mistanke') {
                     setShowSicknessChoice(true);
                   }
                 }}
-                className="w-full p-3 bg-white border border-gray-200 rounded-lg font-medium text-gray-900"
+                className={`w-full p-3 border border-gray-200 rounded-lg font-medium ${
+                  sicknessLockedFields.has('status')
+                    ? 'bg-gray-100 text-gray-500 cursor-not-allowed'
+                    : 'bg-white text-gray-900'
+                }`}
               >
                 <option value="OK">OK</option>
                 <option value="Sterk">Sterk</option>
@@ -3264,6 +3403,9 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                 <option value="Sykdom">Sykdom</option>
                 <option value="Død">Død</option>
               </select>
+              {sicknessLockedFields.has('status') && (
+                <p className="text-[11px] text-amber-700 mt-1">🔒 Satt i sykemeldingen — kan ikke endres her</p>
+              )}
             </div>
 
             <div className="space-y-4">
@@ -3394,18 +3536,30 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
             <div id="field-temperament">
               <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Gemytt</label>
-              <select 
-                value={temperament} 
+              <select
+                value={temperament}
+                disabled={sicknessLockedFields.has('temperament')}
                 onChange={e => {
+                  if (sicknessLockedFields.has('temperament')) {
+                    alert('KAN IKKE ENDRES — Gemytt er satt i sykemeldingen.');
+                    return;
+                  }
                   markTouched('temperament');
                   setTemperament(e.target.value);
                 }}
-                className="w-full p-2 bg-gray-50 border border-gray-200 rounded-lg text-sm"
+                className={`w-full p-2 border border-gray-200 rounded-lg text-sm ${
+                  sicknessLockedFields.has('temperament')
+                    ? 'bg-gray-100 text-gray-500 cursor-not-allowed'
+                    : 'bg-gray-50'
+                }`}
               >
                 <option value="rolig">Rolig</option>
                 <option value="urolig">Urolig</option>
                 <option value="aggressiv">Aggressiv</option>
               </select>
+              {sicknessLockedFields.has('temperament') && (
+                <p className="text-[11px] text-amber-700 mt-1">🔒 Satt i sykemeldingen — kan ikke endres her</p>
+              )}
             </div>
           </div>
 
@@ -3655,53 +3809,54 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                   const selected = isPerformed(d.id);
                   const recommend = d.id === 'FEED_GIVEN' && honeyStores === 'lite';
                   return (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => togglePerformedAction(d.id)}
-                      className={`w-full text-left px-3 py-2.5 rounded-lg border font-semibold text-sm transition-colors active:scale-[0.99] ${
-                        selected
-                          ? 'bg-gray-900 text-white border-gray-900'
-                          : recommend
-                            ? 'bg-yellow-50 text-gray-900 border-yellow-300'
-                            : 'bg-white text-gray-900 border-gray-300 hover:bg-gray-50'
-                      }`}
-                    >
-                      {d.label}
-                    </button>
+                    <div key={d.id} className="contents">
+                      <button
+                        type="button"
+                        onClick={() => togglePerformedAction(d.id)}
+                        className={`w-full text-left px-3 py-2.5 rounded-lg border font-semibold text-sm transition-colors active:scale-[0.99] ${
+                          selected
+                            ? 'bg-gray-900 text-white border-gray-900'
+                            : recommend
+                              ? 'bg-yellow-50 text-gray-900 border-yellow-300'
+                              : 'bg-white text-gray-900 border-gray-300 hover:bg-gray-50'
+                        }`}
+                      >
+                        {d.label}
+                      </button>
+                      {d.id === 'FEED_GIVEN' && isPerformed('FEED_GIVEN') && (
+                        <div className="col-span-2 border border-gray-200 rounded-lg p-3 bg-gray-50 space-y-2">
+                          <div className="text-xs font-bold text-gray-700 uppercase">Type fôr</div>
+                          <div className="grid grid-cols-3 gap-2">
+                            {[
+                              { id: 'nodfor' as const, label: 'Nødfôr' },
+                              { id: 'sukkerlake' as const, label: 'Sukkerlake' },
+                              { id: 'annet' as const, label: 'Annet' },
+                            ].map((opt) => {
+                              const current = performedActions.find((a) => a.id === 'FEED_GIVEN')?.meta?.feedType;
+                              const sel = current === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  onClick={() => setPerformedMeta('FEED_GIVEN', { feedType: opt.id })}
+                                  className={`px-3 py-2 rounded-lg border text-sm font-semibold ${
+                                    sel
+                                      ? 'bg-gray-900 text-white border-gray-900'
+                                      : 'bg-white text-gray-900 border-gray-300 hover:bg-gray-50'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                      {renderActionSubInfo(d.id)}
+                    </div>
                   );
                 })}
             </div>
-
-            {isPerformed('FEED_GIVEN') && (
-              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50 space-y-2">
-                <div className="text-xs font-bold text-gray-700 uppercase">Type fôr</div>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: 'nodfor' as const, label: 'Nødfôr' },
-                    { id: 'sukkerlake' as const, label: 'Sukkerlake' },
-                    { id: 'annet' as const, label: 'Annet' },
-                  ].map((opt) => {
-                    const current = performedActions.find((a) => a.id === 'FEED_GIVEN')?.meta?.feedType;
-                    const selected = current === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setPerformedMeta('FEED_GIVEN', { feedType: opt.id })}
-                        className={`px-3 py-2 rounded-lg border text-sm font-semibold ${
-                          selected
-                            ? 'bg-gray-900 text-white border-gray-900'
-                            : 'bg-white text-gray-900 border-gray-300 hover:bg-gray-50'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
 
             <div className="flex items-center justify-between">
               <button
@@ -3735,136 +3890,26 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                         {items.map((d) => {
                           const selected = isPerformed(d.id);
                           return (
-                            <button
-                              key={d.id}
-                              type="button"
-                              onClick={() => togglePerformedAction(d.id)}
-                              className={`w-full text-left px-3 py-2.5 rounded-lg border font-semibold text-sm transition-colors active:scale-[0.99] ${
-                                selected
-                                  ? 'bg-gray-900 text-white border-gray-900'
-                                  : 'bg-white text-gray-900 border-gray-300 hover:bg-gray-50'
-                              }`}
-                            >
-                              {d.label}
-                            </button>
+                            <div key={d.id} className="contents">
+                              <button
+                                type="button"
+                                onClick={() => togglePerformedAction(d.id)}
+                                className={`w-full text-left px-3 py-2.5 rounded-lg border font-semibold text-sm transition-colors active:scale-[0.99] ${
+                                  selected
+                                    ? 'bg-gray-900 text-white border-gray-900'
+                                    : 'bg-white text-gray-900 border-gray-300 hover:bg-gray-50'
+                                }`}
+                              >
+                                {d.label}
+                              </button>
+                              {renderActionSubInfo(d.id)}
+                            </div>
                           );
                         })}
                       </div>
                     </div>
                   );
                 })}
-              </div>
-            )}
-
-            {/* Sub-info for actions — vises UNDER alle handlingsknapper */}
-            {isPerformed('FRAMES_ADDED') && (
-              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Antall rammer satt inn</label>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={
-                    performedActions.find((a) => a.id === 'FRAMES_ADDED')?.meta?.framesCount ||
-                    (() => {
-                      const bf = parseFloat(broodFrames || '0') || 0;
-                      const suggested = Math.max(1, Math.round(10 - bf));
-                      return String(suggested);
-                    })()
-                  }
-                  onChange={(e) => setPerformedMeta('FRAMES_ADDED', { framesCount: e.target.value })}
-                  placeholder="0"
-                  className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
-                />
-                <p className="text-[11px] text-amber-700 mt-1.5">💡 Husk å oppdatere Bistyrke (rammer med yngel).</p>
-              </div>
-            )}
-
-            {isPerformed('FRAMES_REMOVED') && (
-              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Antall rammer fjernet</label>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={performedActions.find((a) => a.id === 'FRAMES_REMOVED')?.meta?.framesCount || '1'}
-                  onChange={(e) => setPerformedMeta('FRAMES_REMOVED', { framesCount: e.target.value })}
-                  placeholder="0"
-                  className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
-                />
-                <p className="text-[11px] text-amber-700 mt-1.5">💡 Husk å oppdatere Bistyrke (rammer med yngel).</p>
-              </div>
-            )}
-
-            {isPerformed('QUEEN_CELLS_REMOVED') && (
-              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Antall dronningceller fjernet</label>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={performedActions.find((a) => a.id === 'QUEEN_CELLS_REMOVED')?.meta?.queenCellsCount || ''}
-                  onChange={(e) => setPerformedMeta('QUEEN_CELLS_REMOVED', { queenCellsCount: e.target.value })}
-                  placeholder="0"
-                  className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
-                />
-              </div>
-            )}
-
-            {isPerformed('VARROA_TEST_DONE') && (
-              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50 space-y-2">
-                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Varroatest</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={performedActions.find((a) => a.id === 'VARROA_TEST_DONE')?.meta?.varroaMethod || 'Sukkerstøv'}
-                    onChange={(e) => setPerformedMeta('VARROA_TEST_DONE', { varroaMethod: e.target.value })}
-                    className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
-                  >
-                    <option value="">Metode</option>
-                    <option value="Sukkerstøv">Sukkerstøv</option>
-                    <option value="Washen">Washen</option>
-                    <option value="Limlim">Limlim</option>
-                    <option value="Annet">Annet</option>
-                  </select>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    value={performedActions.find((a) => a.id === 'VARROA_TEST_DONE')?.meta?.varroaResult || ''}
-                    onChange={(e) => setPerformedMeta('VARROA_TEST_DONE', { varroaResult: e.target.value })}
-                    placeholder="Antall midd"
-                    className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
-                  />
-                </div>
-              </div>
-            )}
-
-            {isPerformed('VARROA_TREATED') && (
-              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50 space-y-2">
-                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Varroabehandling</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <select
-                    value={performedActions.find((a) => a.id === 'VARROA_TREATED')?.meta?.varroaMethod || ''}
-                    onChange={(e) => setPerformedMeta('VARROA_TREATED', { varroaMethod: e.target.value })}
-                    className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
-                  >
-                    <option value="">Metode</option>
-                    <option value="Amitraz">Amitraz (ApiVar/Bayan)</option>
-                    <option value="Bayer">Bayer (Perizin)</option>
-                    <option value="Oxalsyre">Oxalsyre</option>
-                    <option value="Myreas">Myreas</option>
-                    <option value="Termisk">Termisk (røyking)</option>
-                    <option value="Annet">Annet</option>
-                  </select>
-                  <select
-                    value={performedActions.find((a) => a.id === 'VARROA_TREATED')?.meta?.varroaResult || ''}
-                    onChange={(e) => setPerformedMeta('VARROA_TREATED', { varroaResult: e.target.value })}
-                    className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
-                  >
-                    <option value="">Resultat</option>
-                    <option value="Effektiv">Effektiv</option>
-                    <option value="Delvis effektiv">Delvis effektiv</option>
-                    <option value="Mistenkt">Mistenkt</option>
-                    <option value="Vent">Vent</option>
-                  </select>
-                </div>
-                <p className="text-[11px] text-amber-700">💡 Etter behandling bør det gjøres en ny varroatest for å måle effekten.</p>
               </div>
             )}
           </div>
@@ -3989,6 +4034,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         }}
         onSyncInspection={({ temperament: syncedTemperament, status: syncedStatus, notesAppend }) => {
           // Én kilde til sannhet: synkroniser delte felt tilbake til inspeksjonen
+          // og lås dem slik at de ikke kan endres i inspeksjonen etterpå.
           setTemperament(syncedTemperament);
           markTouched('temperament');
           if (syncedStatus) {
@@ -3998,6 +4044,13 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           if (notesAppend) {
             setNotes((prev) => (prev ? `${prev}\n\n${notesAppend}` : notesAppend));
           }
+          // Lås felt som er satt av sykemeldingen
+          setSicknessLockedFields((prev) => {
+            const next = new Set(prev);
+            next.add('temperament');
+            if (syncedStatus) next.add('status');
+            return next;
+          });
         }}
         onSuccess={() => setShowSicknessModal(false)}
       />

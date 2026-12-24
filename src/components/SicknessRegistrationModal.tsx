@@ -52,6 +52,12 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  description: '',
  sharedWithMattilsynet: false
  });
+ // Sporer om felter ble forhåndsutfylt fra inspeksjonen (én kilde til sannhet).
+ // Hvis brukeren endrer dem, advares om at dette også endrer inspeksjonen.
+ const [prefilledFromInspection, setPrefilledFromInspection] = useState<{ behavior: boolean; diseaseType: boolean }>({
+   behavior: false,
+   diseaseType: false,
+ });
  const [sicknessImages, setSicknessImages] = useState<File[]>([]);
  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
  const [previewError, setPreviewError] = useState<string | null>(null);
@@ -120,6 +126,10 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
            ? 'Varroa'
            : prev.diseaseType,
      }));
+     setPrefilledFromInspection({
+       behavior: true,
+       diseaseType: String(inspectionContext.status || '').toLowerCase().includes('varroa'),
+     });
      return;
    }
 
@@ -233,6 +243,7 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  setPreviewError(null);
  setVarroaImageUrl(null);
  setAwaitingConfirm(false);
+ setPrefilledFromInspection({ behavior: false, diseaseType: false });
  setSicknessData({
  hiveId: '',
  varroaCount: '',
@@ -490,7 +501,16 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  </label>
  <select
  value={sicknessData.behavior}
- onChange={(e) => setSicknessData({...sicknessData, behavior: e.target.value})}
+ onChange={(e) => {
+   if (prefilledFromInspection.behavior) {
+     const ok = confirm(
+       'Du endrer nå opplysninger som vil bli endret i inspeksjonsskjemaet.\n\nVil du endre?\n\nVelger du "Avbryt" beholdes verdien fra inspeksjonen.'
+     );
+     if (!ok) return;
+     setPrefilledFromInspection((p) => ({ ...p, behavior: false }));
+   }
+   setSicknessData({...sicknessData, behavior: e.target.value});
+ }}
  className="w-full p-3 border border-gray-200 rounded-xl bg-white"
  >
  <option value="Normal">Normal</option>
@@ -503,7 +523,16 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  <label className="block text-sm font-medium text-gray-700 mb-1">Mistenkt sykdom</label>
  <select
  value={sicknessData.diseaseType}
- onChange={(e) => setSicknessData({...sicknessData, diseaseType: e.target.value})}
+ onChange={(e) => {
+   if (prefilledFromInspection.diseaseType) {
+     const ok = confirm(
+       'Du endrer nå opplysninger som vil bli endret i inspeksjonsskjemaet.\n\nVil du endre?\n\nVelger du "Avbryt" beholdes verdien fra inspeksjonen.'
+     );
+     if (!ok) return;
+     setPrefilledFromInspection((p) => ({ ...p, diseaseType: false }));
+   }
+   setSicknessData({...sicknessData, diseaseType: e.target.value});
+ }}
  className="w-full p-3 border border-gray-200 rounded-xl bg-white"
  >
  <option value="Annet / Vet ikke">Annet / Vet ikke</option>
