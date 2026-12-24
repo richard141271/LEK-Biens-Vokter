@@ -21,6 +21,9 @@ export default function AccountContextBanner() {
   const [activeOwnerName, setActiveOwnerName] = useState<string | null>(null);
   const [activeOwnerId, setActiveOwnerId] = useState<string | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  /** Sti for hvilken den siste validerte sjekken gjelder. Forhindrer at
+   *  banneret rendres med stale-state under navigasjon (flimmer). */
+  const [checkedPath, setCheckedPath] = useState<string | null>(null);
 
   const isProtectedPath = useMemo(() => {
     // Banneret skal kun vises på sider som faktisk laster data for
@@ -37,10 +40,16 @@ export default function AccountContextBanner() {
     let cancelled = false;
 
     const check = async () => {
+      // Nullstill umiddelbart for å unngå stale-render under navigasjon.
+      setActiveOwnerId(null);
+      setActiveOwnerName(null);
+      setCheckedPath(null);
+
       try {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) {
           if (!cancelled) setCurrentUserId(null);
+          setCheckedPath(pathname);
           return;
         }
         if (!cancelled) setCurrentUserId(user.id);
@@ -56,6 +65,7 @@ export default function AccountContextBanner() {
             setActiveOwnerId(null);
             setActiveOwnerName(null);
           }
+          setCheckedPath(pathname);
           return;
         }
 
@@ -88,6 +98,7 @@ export default function AccountContextBanner() {
               setActiveOwnerId(null);
               setActiveOwnerName(null);
             }
+            setCheckedPath(pathname);
             return;
           }
         }
@@ -105,11 +116,13 @@ export default function AccountContextBanner() {
           const name = ownerProfile?.full_name || stored.slice(0, 8);
           setActiveOwnerName(name);
         }
+        setCheckedPath(pathname);
       } catch {
         if (!cancelled) {
           setActiveOwnerId(null);
           setActiveOwnerName(null);
         }
+        setCheckedPath(pathname);
       }
     };
 
@@ -131,6 +144,7 @@ export default function AccountContextBanner() {
   };
 
   if (!isProtectedPath) return null;
+  if (checkedPath !== pathname) return null;
   if (!activeOwnerId || !activeOwnerName) return null;
 
   return (

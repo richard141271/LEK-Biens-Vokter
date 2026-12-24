@@ -5,7 +5,7 @@ import { useEffect, useState, useRef, useCallback, use } from 'react';
 import { useInspectionCamera } from '@/hooks/useInspectionCamera';
 import { useInspectionAudio } from '@/hooks/useInspectionAudio';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Save, Calendar, Cloud, Thermometer, Info, ClipboardList, Image as ImageIcon, X, Camera, Bug, Sparkles } from 'lucide-react';
+import { ArrowLeft, Save, Calendar, Cloud, Thermometer, Info, ClipboardList, Image as ImageIcon, X, Camera, Bug, Sparkles, ChevronDown, ChevronUp, Pencil } from 'lucide-react';
 import { useOffline } from '@/context/OfflineContext';
 import { Voice2Engine } from '@/voice2/engine';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
@@ -433,6 +433,8 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const [queenColor, setQueenColor] = useState<string>('');
   const [queenYear, setQueenYear] = useState<string>('');
   const [eggsSeen, setEggsSeen] = useState<'' | 'ja' | 'nei'>('');
+  const [weatherExpanded, setWeatherExpanded] = useState(false);
+  const [queenDetailsExpanded, setQueenDetailsExpanded] = useState(false);
   type BroodAmount = 'lite' | 'normal' | 'mye';
   const [broodEgg, setBroodEgg] = useState<BroodAmount>('normal');
   const [broodLarvae, setBroodLarvae] = useState<BroodAmount>('normal');
@@ -2607,48 +2609,50 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                 <Camera className="w-6 h-6" />
             </button>
 
-            <button
-                disabled={!voice2Supported}
-                onClick={() => {
-                  const engine = voice2Ref.current;
-                  if (!engine || !voice2Supported) {
-                    setLastCommand('Handsfree-stemme er ikke tilgjengelig.');
-                    return;
-                  }
-                  if (voice2Enabled) {
+            <PilotGate feature="voice_inspection_beta" fallback={null}>
+              <button
+                  disabled={!voice2Supported}
+                  onClick={() => {
+                    const engine = voice2Ref.current;
+                    if (!engine || !voice2Supported) {
+                      setLastCommand('Handsfree-stemme er ikke tilgjengelig.');
+                      return;
+                    }
+                    if (voice2Enabled) {
+                      try {
+                        engine.stop();
+                      } catch {}
+                      setVoice2Enabled(false);
+                      setHandsfreeReady(false);
+                      setVoice2State('idle');
+                      return;
+                    }
+                    setHandsfreeReady(true);
+                    setVoice2Enabled(true);
                     try {
-                      engine.stop();
+                      engine.unlockFromGesture();
                     } catch {}
-                    setVoice2Enabled(false);
-                    setHandsfreeReady(false);
-                    setVoice2State('idle');
-                    return;
-                  }
-                  setHandsfreeReady(true);
-                  setVoice2Enabled(true);
-                  try {
-                    engine.unlockFromGesture();
-                  } catch {}
-                  try {
-                    engine.start();
-                  } catch {}
-                  void engine.speak('Klar.');
-                }}
-                className={`px-3 py-3 rounded-full transition-all font-bold text-xs tracking-wide ${
-                  !voice2Supported
-                    ? 'bg-gray-100 text-gray-300'
-                    : voice2Enabled
-                      ? voice2State === 'error'
-                        ? 'bg-red-600 text-white shadow-lg ring-2 ring-red-300'
-                        : voice2State === 'speaking'
-                          ? 'bg-honey-600 text-white shadow-lg ring-2 ring-honey-300'
-                          : 'bg-green-600 text-white shadow-lg ring-2 ring-green-300'
-                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-                title={voice2Enabled ? 'Handsfree (ny) av' : 'Handsfree (ny) på'}
-            >
-              V2
-            </button>
+                    try {
+                      engine.start();
+                    } catch {}
+                    void engine.speak('Klar.');
+                  }}
+                  className={`px-3 py-3 rounded-full transition-all font-bold text-xs tracking-wide ${
+                    !voice2Supported
+                      ? 'bg-gray-100 text-gray-300'
+                      : voice2Enabled
+                        ? voice2State === 'error'
+                          ? 'bg-red-600 text-white shadow-lg ring-2 ring-red-300'
+                          : voice2State === 'speaking'
+                            ? 'bg-honey-600 text-white shadow-lg ring-2 ring-honey-300'
+                            : 'bg-green-600 text-white shadow-lg ring-2 ring-green-300'
+                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  }`}
+                  title={voice2Enabled ? 'Handsfree (ny) av' : 'Handsfree (ny) på'}
+              >
+                V2
+              </button>
+            </PilotGate>
         </div>
       </header>
 
@@ -2697,72 +2701,92 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         <form onSubmit={handleSubmit} className="space-y-6 max-w-lg mx-auto">
           
           {/* Date & Weather */}
-          <div id="field-weather" className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm space-y-4">
-            <h3 className="font-semibold text-gray-900 flex items-center gap-2">
-              <Calendar className="w-4 h-4" /> Tid og Vær
-            </h3>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Dato</label>
-                <input 
-                  type="date" 
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className="w-full p-2 border border-gray-300 rounded-lg text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Klokkeslett</label>
-                <input 
-                  type="time" 
-                  value={time}
-                  onChange={(e) => setTime(e.target.value)}
-                  className="w-full p-2 border border-gray-300 rounded-lg text-sm"
-                />
-              </div>
-            </div>
-
-            <div className="bg-blue-50 p-3 rounded-lg flex items-center justify-between">
+          <div id="field-weather" className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setWeatherExpanded((v) => !v)}
+              className="w-full flex items-center justify-between text-left"
+            >
+              <h3 className="font-semibold text-gray-900 flex items-center gap-2">
+                <Calendar className="w-4 h-4" /> Tid og Vær
+              </h3>
               <div className="flex items-center gap-2">
-                <Thermometer className="w-5 h-5 text-blue-500" />
-                <div className="flex flex-col">
-                  <label className="text-xs font-bold text-blue-700 uppercase">Temperatur</label>
-                  {weatherLoading ? (
-                    <span className="text-xs text-blue-400">Henter...</span>
-                  ) : (
-                    <input 
-                      type="number" 
-                      value={temperature}
-                      onChange={(e) => setTemperature(e.target.value)}
-                      placeholder="0"
-                      className="bg-transparent border-none p-0 text-blue-900 font-bold w-24 focus:ring-0"
-                    />
-                  )}
-                </div>
-                <span className="text-blue-900 font-bold">°C</span>
+                <span className="text-sm text-gray-600">
+                  {date && new Date(date).toLocaleDateString('nb-NO', { day: '2-digit', month: '2-digit' })}
+                  {time ? ` · ${time}` : ''}
+                  {temperature ? ` · ${temperature}°C` : ''}
+                  {weather ? ` · ${weather}` : ''}
+                </span>
+                {weatherExpanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
               </div>
+            </button>
 
-              <div className="flex items-center gap-2">
-                <Cloud className="w-5 h-5 text-blue-500" />
-                 <div className="flex flex-col">
-                  <label className="text-xs font-bold text-blue-700 uppercase">Vær</label>
-                  {weatherPlace && (
-                    <span className="text-[10px] text-blue-600 leading-tight">{weatherPlace}</span>
-                  )}
-                  {weatherLoading ? (
-                    <span className="text-xs text-blue-400">Henter...</span>
-                  ) : (
-                    <input 
-                      type="text" 
-                      value={weather}
-                      onChange={(e) => setWeather(e.target.value)}
-                      placeholder="Sol"
-                      className="bg-transparent border-none p-0 text-blue-900 font-bold w-20 text-right focus:ring-0"
+            {weatherExpanded && (
+              <div className="mt-4 space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Dato</label>
+                    <input
+                      type="date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      className="w-full p-2 border border-gray-300 rounded-lg text-sm"
                     />
-                  )}
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Klokkeslett</label>
+                    <input
+                      type="time"
+                      value={time}
+                      onChange={(e) => setTime(e.target.value)}
+                      className="w-full p-2 border border-gray-300 rounded-lg text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="bg-blue-50 p-3 rounded-lg flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Thermometer className="w-5 h-5 text-blue-500" />
+                    <div className="flex flex-col">
+                      <label className="text-xs font-bold text-blue-700 uppercase">Temperatur</label>
+                      {weatherLoading ? (
+                        <span className="text-xs text-blue-400">Henter...</span>
+                      ) : (
+                        <input
+                          type="number"
+                          value={temperature}
+                          onChange={(e) => setTemperature(e.target.value)}
+                          placeholder="0"
+                          className="bg-transparent border-none p-0 text-blue-900 font-bold w-24 focus:ring-0"
+                        />
+                      )}
+                    </div>
+                    <span className="text-blue-900 font-bold">°C</span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Cloud className="w-5 h-5 text-blue-500" />
+                     <div className="flex flex-col">
+                      <label className="text-xs font-bold text-blue-700 uppercase">Vær</label>
+                      {weatherPlace && (
+                        <span className="text-[10px] text-blue-600 leading-tight">{weatherPlace}</span>
+                      )}
+                      {weatherLoading ? (
+                        <span className="text-xs text-blue-400">Henter...</span>
+                      ) : (
+                        <input
+                          type="text"
+                          value={weather}
+                          onChange={(e) => setWeather(e.target.value)}
+                          placeholder="Sol"
+                          className="bg-transparent border-none p-0 text-blue-900 font-bold w-20 text-right focus:ring-0"
+                        />
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* Queen & Eggs */}
@@ -2801,106 +2825,137 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                 )}
               </div>
             )}
-            
-            <div id="field-queenSeen" className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg">
-              <span className="text-gray-700">Dronning sett?</span>
-              <div className="flex items-center gap-2">
+
+            {/* Dronning — dobbelknapp: Sett / Ikke sett, default = Ikke kontrollert */}
+            <div id="field-queenSeen" className="p-2 rounded-lg">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-sm font-medium text-gray-700">Dronning</span>
+                {queenSeen === '' && (
+                  <span className="text-xs text-gray-400">Ikke kontrollert</span>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setQueenSeen('')}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold ${
-                    queenSeen === '' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-800'
+                  onClick={() => setQueenSeen(queenSeen === 'ja' ? '' : 'ja')}
+                  className={`py-2 rounded-lg text-sm font-semibold transition-colors ${
+                    queenSeen === 'ja'
+                      ? 'bg-green-600 text-white shadow-sm'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                   }`}
                 >
-                  Ikke valgt
+                  Sett
                 </button>
                 <button
                   type="button"
-                  onClick={() => setQueenSeen('ja')}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold ${
-                    queenSeen === 'ja' ? 'bg-honey-500 text-white' : 'bg-gray-100 text-gray-800'
+                  onClick={() => setQueenSeen(queenSeen === 'nei' ? '' : 'nei')}
+                  className={`py-2 rounded-lg text-sm font-semibold transition-colors ${
+                    queenSeen === 'nei'
+                      ? 'bg-red-600 text-white shadow-sm'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                   }`}
                 >
-                  Ja
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setQueenSeen('nei')}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold ${
-                    queenSeen === 'nei' ? 'bg-red-500 text-white' : 'bg-gray-100 text-gray-800'
-                  }`}
-                >
-                  Nei
+                  Ikke sett
                 </button>
               </div>
             </div>
 
-            <div id="field-eggsSeen" className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg">
-              <span className="text-gray-700">Egg sett?</span>
-              <div className="flex items-center gap-2">
+            {/* Egg — dobbelknapp */}
+            <div id="field-eggsSeen" className="p-2 rounded-lg">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-sm font-medium text-gray-700">Egg</span>
+                {eggsSeen === '' && (
+                  <span className="text-xs text-gray-400">Ikke kontrollert</span>
+                )}
+              </div>
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={() => setEggsSeen('')}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold ${
-                    eggsSeen === '' ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-800'
+                  onClick={() => setEggsSeen(eggsSeen === 'ja' ? '' : 'ja')}
+                  className={`py-2 rounded-lg text-sm font-semibold transition-colors ${
+                    eggsSeen === 'ja'
+                      ? 'bg-green-600 text-white shadow-sm'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                   }`}
                 >
-                  Ikke valgt
+                  Sett
                 </button>
                 <button
                   type="button"
-                  onClick={() => setEggsSeen('ja')}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold ${
-                    eggsSeen === 'ja' ? 'bg-honey-500 text-white' : 'bg-gray-100 text-gray-800'
+                  onClick={() => setEggsSeen(eggsSeen === 'nei' ? '' : 'nei')}
+                  className={`py-2 rounded-lg text-sm font-semibold transition-colors ${
+                    eggsSeen === 'nei'
+                      ? 'bg-red-600 text-white shadow-sm'
+                      : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                   }`}
                 >
-                  Ja
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setEggsSeen('nei')}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold ${
-                    eggsSeen === 'nei' ? 'bg-red-500 text-white' : 'bg-gray-100 text-gray-800'
-                  }`}
-                >
-                  Nei
+                  Ikke sett
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div id="field-queenColor">
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Dronningfarge</label>
-                <select
-                  value={queenColor}
-                  onChange={(e) => {
-                    markTouched('queenColor');
-                    setQueenColor(e.target.value);
-                  }}
-                  className="w-full p-2 bg-gray-50 border border-gray-200 rounded-lg text-sm"
-                >
-                  <option value="">Ukjent</option>
-                  <option value="Hvit">Hvit</option>
-                  <option value="Gul">Gul</option>
-                  <option value="Rød">Rød</option>
-                  <option value="Grønn">Grønn</option>
-                  <option value="Blå">Blå</option>
-                </select>
+            {/* Utledet: egg = ja → dronning finnes (selv om ikke sett) */}
+            {eggsSeen === 'ja' && queenSeen === '' && (
+              <div className="flex items-start gap-2 text-xs text-honey-800 bg-honey-50 border border-honey-200 rounded-lg px-3 py-2">
+                <Info className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                <span>Dronning tilstedeværende (utledet fra egg). Lagres som «ikke sett».</span>
               </div>
-              <div id="field-queenYear">
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Årgang</label>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={queenYear}
-                  onChange={(e) => {
-                    markTouched('queenYear');
-                    setQueenYear(e.target.value);
-                  }}
-                  placeholder="f.eks. 2025"
-                  className="w-full p-2 bg-gray-50 border border-gray-200 rounded-lg text-sm"
-                />
-              </div>
+            )}
+
+            {/* Dronningdetaljer — kollapserbart */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setQueenDetailsExpanded((v) => !v)}
+                className="w-full flex items-center justify-between text-left"
+              >
+                <span className="text-xs font-bold text-gray-500 uppercase">Dronningdetaljer</span>
+                <div className="flex items-center gap-2">
+                  {(queenColor || queenYear) && !queenDetailsExpanded && (
+                    <span className="text-xs text-gray-500">
+                      {queenColor || 'Ukjent farge'}{queenYear ? ` · ${queenYear}` : ''}
+                    </span>
+                  )}
+                  {queenDetailsExpanded ? <ChevronUp className="w-4 h-4 text-gray-400" /> : <ChevronDown className="w-4 h-4 text-gray-400" />}
+                </div>
+              </button>
+
+              {queenDetailsExpanded && (
+                <div className="mt-3 grid grid-cols-2 gap-4">
+                  <div id="field-queenColor">
+                    <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Dronningfarge</label>
+                    <select
+                      value={queenColor}
+                      onChange={(e) => {
+                        markTouched('queenColor');
+                        setQueenColor(e.target.value);
+                      }}
+                      className="w-full p-2 bg-gray-50 border border-gray-200 rounded-lg text-sm"
+                    >
+                      <option value="">Ukjent</option>
+                      <option value="Hvit">Hvit</option>
+                      <option value="Gul">Gul</option>
+                      <option value="Rød">Rød</option>
+                      <option value="Grønn">Grønn</option>
+                      <option value="Blå">Blå</option>
+                    </select>
+                  </div>
+                  <div id="field-queenYear">
+                    <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Årgang</label>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      value={queenYear}
+                      onChange={(e) => {
+                        markTouched('queenYear');
+                        setQueenYear(e.target.value);
+                      }}
+                      placeholder="f.eks. 2025"
+                      className="w-full p-2 bg-gray-50 border border-gray-200 rounded-lg text-sm"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

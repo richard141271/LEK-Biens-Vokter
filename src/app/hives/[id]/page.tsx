@@ -19,6 +19,7 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
   const [accessDenied, setAccessDenied] = useState<string | null>(null);
   const [expandedInspectionId, setExpandedInspectionId] = useState<string | null>(null);
   const [accountContextLabel, setAccountContextLabel] = useState<string>('');
+  const [statusExpanded, setStatusExpanded] = useState(false);
 
   const { isOffline, saveInspection } = useOffline();
 
@@ -1073,80 +1074,109 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
         
         {/* Status Card */}
         <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm print:border-black">
-          <div className="flex justify-between items-start mb-4">
+          <button
+            type="button"
+            onClick={() => setStatusExpanded((v) => !v)}
+            className="w-full flex justify-between items-start text-left print:hidden"
+          >
              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-honey-100 rounded-full flex items-center justify-center text-honey-600 print:hidden">
+                <div className="w-12 h-12 bg-honey-100 rounded-full flex items-center justify-center text-honey-600">
                   <Activity className="w-6 h-6" />
                 </div>
                 <div>
                   <h2 className="text-lg font-bold text-gray-900">Status: {hive.name}</h2>
-                  <div className="flex gap-2 mt-1">
+                  <div className="flex flex-wrap gap-2 mt-1 items-center">
                     <span className={`font-medium px-2 py-0.5 rounded-full text-sm border ${getStatusColor(hive)}`}>
                         {getStatusText(hive)}
                     </span>
-                    <button 
-                        onClick={handleActiveToggle}
+                    <button
+                        onClick={(e) => { e.stopPropagation(); handleActiveToggle(); }}
                         className={`font-medium px-2 py-0.5 rounded-full text-sm border transition-colors ${
-                            hive.active !== false // Default to true if undefined
-                                ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100' 
+                            hive.active !== false
+                                ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100'
                                 : 'bg-gray-100 text-gray-500 border-gray-200 hover:bg-gray-200'
                         }`}
                     >
                         {hive.active !== false ? 'Aktiv' : 'Avsluttet'}
                     </button>
+                    {!statusExpanded && (
+                      <span className="text-xs text-gray-400 font-medium">
+                        {hive.type === 'AVLEGGER' ? 'Avlegger' : 'Produksjon'}
+                        {hive.apiaries?.name ? ` · ${hive.apiaries.name}` : ''}
+                      </span>
+                    )}
                   </div>
                 </div>
              </div>
+             <div className="text-gray-400 mt-1">
+               {statusExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
+             </div>
+          </button>
+
+          {/* Aktiv-knapp (alltid tilgjengelig, selv i lukket tilstand for print) */}
+          <div className="hidden print:block mt-1">
+            <span className={`font-medium px-2 py-0.5 rounded-full text-sm border ${getStatusColor(hive)}`}>
+                {getStatusText(hive)}
+            </span>
+            <span className={`ml-2 font-medium px-2 py-0.5 rounded-full text-sm border ${
+                hive.active !== false ? 'bg-green-50 text-green-700 border-green-200' : 'bg-gray-100 text-gray-500 border-gray-200'
+            }`}>
+                {hive.active !== false ? 'Aktiv' : 'Avsluttet'}
+            </span>
           </div>
 
-          {/* Hive Type Selection */}
-          <div className="mb-4 bg-gray-50 p-3 rounded-lg border border-gray-100 print:hidden">
-            <span className="text-xs font-bold text-gray-500 uppercase block mb-2">Kubetype</span>
-            <div className="flex gap-4">
-                <label className="flex items-center gap-2 cursor-pointer">
-                    <input 
-                        type="radio" 
-                        name="hiveType" 
-                        checked={hive.type === 'PRODUKSJON' || !hive.type} // Default
-                        onChange={() => handleTypeChange('PRODUKSJON')}
-                        className="text-honey-600 focus:ring-honey-500"
+          {statusExpanded && (
+            <>
+              {/* Hive Type Selection */}
+              <div className="mt-4 bg-gray-50 p-3 rounded-lg border border-gray-100 print:hidden">
+                <span className="text-xs font-bold text-gray-500 uppercase block mb-2">Kubetype</span>
+                <div className="flex gap-4">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                            type="radio"
+                            name="hiveType"
+                            checked={hive.type === 'PRODUKSJON' || !hive.type}
+                            onChange={() => handleTypeChange('PRODUKSJON')}
+                            className="text-honey-600 focus:ring-honey-500"
+                        />
+                        <span className="text-sm font-medium text-gray-700">Produksjonskube</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                        <input
+                            type="radio"
+                            name="hiveType"
+                            checked={hive.type === 'AVLEGGER'}
+                            onChange={() => handleTypeChange('AVLEGGER')}
+                            className="text-honey-600 focus:ring-honey-500"
+                        />
+                        <span className="text-sm font-medium text-gray-700">Avlegger</span>
+                    </label>
+                </div>
+                <div className="mt-3">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={!!(hive as any)?.two_queen_drift}
+                      onChange={(e) => handleTwoQueenDriftChange(e.target.checked)}
+                      className="text-honey-600 focus:ring-honey-500"
                     />
-                    <span className="text-sm font-medium text-gray-700">Produksjonskube</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                    <input 
-                        type="radio" 
-                        name="hiveType" 
-                        checked={hive.type === 'AVLEGGER'}
-                        onChange={() => handleTypeChange('AVLEGGER')}
-                        className="text-honey-600 focus:ring-honey-500"
-                    />
-                    <span className="text-sm font-medium text-gray-700">Avlegger</span>
-                </label>
-            </div>
-            <div className="mt-3">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={!!(hive as any)?.two_queen_drift}
-                  onChange={(e) => handleTwoQueenDriftChange(e.target.checked)}
-                  className="text-honey-600 focus:ring-honey-500"
-                />
-                <span className="text-sm font-medium text-gray-700">To dronning drift</span>
-              </label>
-            </div>
-          </div>
-          
-          <div className="border-t border-gray-100 pt-4 print:border-gray-300">
-            <div className="flex items-start gap-3">
-              <MapPin className="w-5 h-5 text-gray-400 mt-0.5 print:hidden" />
-              <div>
-                <p className="text-sm font-medium text-gray-900">Nåværende lokasjon</p>
-                <p className="text-gray-600">{hive.apiaries?.name || 'Ukjent'}</p>
-                <p className="text-xs text-gray-500">{hive.apiaries?.location}</p>
+                    <span className="text-sm font-medium text-gray-700">To dronning drift</span>
+                  </label>
+                </div>
               </div>
-            </div>
-          </div>
+
+              <div className="mt-4 border-t border-gray-100 pt-4 print:border-gray-300">
+                <div className="flex items-start gap-3">
+                  <MapPin className="w-5 h-5 text-gray-400 mt-0.5 print:hidden" />
+                  <div>
+                    <p className="text-sm font-medium text-gray-900">Nåværende lokasjon</p>
+                    <p className="text-gray-600">{hive.apiaries?.name || 'Ukjent'}</p>
+                    <p className="text-xs text-gray-500">{hive.apiaries?.location}</p>
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Actions (Hidden on Print) */}
