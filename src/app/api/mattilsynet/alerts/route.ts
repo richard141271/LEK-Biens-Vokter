@@ -53,6 +53,7 @@ export async function GET() {
           )
         `)
         .eq('action', 'SYKDOM')
+        .eq('shared_with_mattilsynet', true)
         .order('created_at', { ascending: false });
 
       if (error) {

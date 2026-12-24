@@ -11,30 +11,24 @@ interface QuickInspectionModalProps {
   onSuccess?: () => void;
 }
 
-type QuickField =
-  | 'queen'
-  | 'brood'
-  | 'broodFrames'
-  | 'honey'
-  | 'status';
-
 export default function QuickInspectionModal({ isOpen, onClose, hive, onSuccess }: QuickInspectionModalProps) {
   const supabase = createClient();
   const [queenSeen, setQueenSeen] = useState<boolean | null>(null);
   const [broodCondition, setBroodCondition] = useState<'Bra' | 'Dårlig' | null>(null);
-  const [broodFrames, setBroodFrames] = useState<'STERK' | 'SVAK' | 'OK' | null>(null);
+  const [strength, setStrength] = useState<'STERK' | 'SVAK' | 'OK' | null>(null);
   const [honeyStores, setHoneyStores] = useState<'Bra' | 'Dårlig' | null>(null);
   const [status, setStatus] = useState<'OK' | 'Oppfølging' | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   if (!isOpen || !hive) return null;
 
-  const allSet = queenSeen !== null && broodCondition !== null && broodFrames !== null && honeyStores !== null && status !== null;
+  const allSet = queenSeen !== null && broodCondition !== null && strength !== null && honeyStores !== null && status !== null;
+  const filledCount = [queenSeen, broodCondition, strength, honeyStores, status].filter((v) => v !== null).length;
 
   const resetForm = () => {
     setQueenSeen(null);
     setBroodCondition(null);
-    setBroodFrames(null);
+    setStrength(null);
     setHoneyStores(null);
     setStatus(null);
   };
@@ -59,12 +53,12 @@ export default function QuickInspectionModal({ isOpen, onClose, hive, onSuccess 
           ? 'Egg:Normal;Larver:Normal;Yngel:Normal;Droner:Normal'
           : 'Egg:Lite;Larver:Lite;Yngel:Lite;Droner:Lite';
 
-      const broodFramesMap =
-        broodFrames === 'STERK' ? 10 : broodFrames === 'SVAK' ? 2 : 5;
-
       const honeyMap = honeyStores === 'Bra' ? 'mye' : 'lite';
-
       const statusMap = status === 'OK' ? 'OK' : 'Svak';
+
+      // Bistyrke lagres i notater (ingen egen kolonne i inspections)
+      const strengthLabel = strength === 'STERK' ? 'Sterk' : strength === 'SVAK' ? 'Svak' : 'OK';
+      const notes = `[Hurtiginspeksjon] Bistyrke: ${strengthLabel}`;
 
       const inspectionId = crypto.randomUUID();
 
@@ -77,11 +71,10 @@ export default function QuickInspectionModal({ isOpen, onClose, hive, onSuccess 
         queen_seen: queenSeen,
         eggs_seen: broodCondition === 'Bra',
         brood_condition: broodMap,
-        brood_frames: broodFramesMap,
         honey_stores: honeyMap,
         temperament: 'rolig',
         status: statusMap,
-        notes: '[Hurtiginspeksjon]',
+        notes,
         performed_actions: [],
       });
 
@@ -104,29 +97,24 @@ export default function QuickInspectionModal({ isOpen, onClose, hive, onSuccess 
     }
   };
 
-  // Store knapper (todelt / tredelt)
-  const renderSplitButton = (
-    field: QuickField,
-    label: string,
-    icon: React.ReactNode,
-    leftLabel: string,
-    rightLabel: string,
-    leftValue: any,
-    rightValue: any,
-    state: any,
-    setter: (v: any) => void,
-  ) => (
-    <div className="space-y-2">
-      <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
+  // Kompakt todelt knapp
+  const TwoBtn = ({
+    label, icon, leftLabel, rightLabel, leftVal, rightVal, state, setter,
+  }: {
+    label: string; icon: React.ReactNode; leftLabel: string; rightLabel: string;
+    leftVal: any; rightVal: any; state: any; setter: (v: any) => void;
+  }) => (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">
         {icon}
         {label}
       </div>
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={() => setter(leftValue)}
-          className={`py-4 rounded-xl border-2 font-bold text-lg transition-all ${
-            state === leftValue
+          onClick={() => setter(leftVal)}
+          className={`py-2.5 rounded-xl border-2 font-bold text-base transition-all ${
+            state === leftVal
               ? 'bg-green-600 text-white border-green-600'
               : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
           }`}
@@ -135,9 +123,9 @@ export default function QuickInspectionModal({ isOpen, onClose, hive, onSuccess 
         </button>
         <button
           type="button"
-          onClick={() => setter(rightValue)}
-          className={`py-4 rounded-xl border-2 font-bold text-lg transition-all ${
-            state === rightValue
+          onClick={() => setter(rightVal)}
+          className={`py-2.5 rounded-xl border-2 font-bold text-base transition-all ${
+            state === rightVal
               ? 'bg-red-600 text-white border-red-600'
               : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
           }`}
@@ -149,51 +137,49 @@ export default function QuickInspectionModal({ isOpen, onClose, hive, onSuccess 
   );
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-end md:items-center justify-center p-4 z-[100]">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-        <div className="sticky top-0 bg-white p-4 border-b border-gray-200 flex items-center justify-between rounded-t-2xl">
+    <div className="fixed inset-0 bg-black/60 flex items-end md:items-center justify-center p-2 z-[100]">
+      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-hidden flex flex-col">
+        {/* Header — kompakt */}
+        <div className="bg-white px-4 py-2.5 border-b border-gray-200 flex items-center justify-between shrink-0">
           <div>
-            <h2 className="text-lg font-bold text-gray-900">Hurtiginspeksjon</h2>
-            <p className="text-xs text-gray-500">
+            <h2 className="text-base font-bold text-gray-900">Hurtiginspeksjon</h2>
+            <p className="text-[11px] text-gray-500">
               {hive.hive_number || hive.name || 'Kube'} — 5 klikk, ferdig
             </p>
           </div>
-          <button onClick={handleClose} className="p-2 rounded-full hover:bg-gray-100" type="button">
+          <button onClick={handleClose} className="p-1.5 rounded-full hover:bg-gray-100" type="button">
             <X className="w-5 h-5 text-gray-600" />
           </button>
         </div>
 
-        <div className="p-4 space-y-4">
-          {/* 1. Dronning */}
-          {renderSplitButton(
-            'queen',
-            'Dronning',
-            <Crown className="w-4 h-4" />,
-            'Sett',
-            'Ikke sett',
-            true,
-            false,
-            queenSeen,
-            setQueenSeen,
-          )}
+        {/* Innhold — kompakt, ingen scroll */}
+        <div className="px-4 py-3 space-y-3 overflow-y-auto">
+          <TwoBtn
+            label="Dronning"
+            icon={<Crown className="w-3.5 h-3.5" />}
+            leftLabel="Sett"
+            rightLabel="Ikke sett"
+            leftVal={true}
+            rightVal={false}
+            state={queenSeen}
+            setter={setQueenSeen}
+          />
 
-          {/* 2. Egg/larver/yngel */}
-          {renderSplitButton(
-            'brood',
-            'Egg / larver / yngel',
-            <Bug className="w-4 h-4" />,
-            'Bra',
-            'Dårlig',
-            'Bra',
-            'Dårlig',
-            broodCondition,
-            setBroodCondition,
-          )}
+          <TwoBtn
+            label="Egg / larver / yngel"
+            icon={<Bug className="w-3.5 h-3.5" />}
+            leftLabel="Bra"
+            rightLabel="Dårlig"
+            leftVal="Bra"
+            rightVal="Dårlig"
+            state={broodCondition}
+            setter={setBroodCondition}
+          />
 
           {/* 3. Bistyrke (tredelt) */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
-              <Activity className="w-4 h-4" />
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">
+              <Activity className="w-3.5 h-3.5" />
               Bistyrke
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -201,9 +187,9 @@ export default function QuickInspectionModal({ isOpen, onClose, hive, onSuccess 
                 <button
                   key={val}
                   type="button"
-                  onClick={() => setBroodFrames(val)}
-                  className={`py-4 rounded-xl border-2 font-bold text-base transition-all ${
-                    broodFrames === val
+                  onClick={() => setStrength(val)}
+                  className={`py-2.5 rounded-xl border-2 font-bold text-sm transition-all ${
+                    strength === val
                       ? val === 'STERK'
                         ? 'bg-green-600 text-white border-green-600'
                         : val === 'SVAK'
@@ -218,62 +204,61 @@ export default function QuickInspectionModal({ isOpen, onClose, hive, onSuccess 
             </div>
           </div>
 
-          {/* 4. Mattilgang */}
-          {renderSplitButton(
-            'honey',
-            'Mattilgang',
-            <Droplet className="w-4 h-4" />,
-            'Bra',
-            'Dårlig',
-            'Bra',
-            'Dårlig',
-            honeyStores,
-            setHoneyStores,
-          )}
+          <TwoBtn
+            label="Mattilgang"
+            icon={<Droplet className="w-3.5 h-3.5" />}
+            leftLabel="Bra"
+            rightLabel="Dårlig"
+            leftVal="Bra"
+            rightVal="Dårlig"
+            state={honeyStores}
+            setter={setHoneyStores}
+          />
 
           {/* 5. Status */}
-          <div className="space-y-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-gray-700">
-              <CheckCircle className="w-4 h-4" />
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">
+              <CheckCircle className="w-3.5 h-3.5" />
               Status
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setStatus('OK')}
-                className={`py-4 rounded-xl border-2 font-bold text-lg transition-all flex items-center justify-center gap-2 ${
+                className={`py-2.5 rounded-xl border-2 font-bold text-base transition-all flex items-center justify-center gap-1.5 ${
                   status === 'OK'
                     ? 'bg-green-600 text-white border-green-600'
                     : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
                 }`}
               >
-                <CheckCircle className="w-5 h-5" />
+                <CheckCircle className="w-4 h-4" />
                 OK
               </button>
               <button
                 type="button"
                 onClick={() => setStatus('Oppfølging')}
-                className={`py-4 rounded-xl border-2 font-bold text-lg transition-all flex items-center justify-center gap-2 ${
+                className={`py-2.5 rounded-xl border-2 font-bold text-sm transition-all flex items-center justify-center gap-1.5 ${
                   status === 'Oppfølging'
                     ? 'bg-amber-500 text-white border-amber-500'
                     : 'bg-white text-gray-700 border-gray-200 hover:bg-gray-50'
                 }`}
               >
-                <AlertCircle className="w-5 h-5" />
-                Trenger oppfølging
+                <AlertCircle className="w-4 h-4" />
+                Oppfølging
               </button>
             </div>
           </div>
         </div>
 
-        <div className="sticky bottom-0 bg-white p-4 border-t border-gray-200 rounded-b-2xl">
+        {/* Lagre-knapp — alltid synlig */}
+        <div className="bg-white px-4 py-3 border-t border-gray-200 shrink-0">
           <button
             type="button"
             onClick={handleSubmit}
             disabled={!allSet || submitting}
             className="w-full py-3 bg-honey-600 text-white font-bold rounded-xl disabled:opacity-40 disabled:cursor-not-allowed hover:bg-honey-700 transition-colors"
           >
-            {submitting ? 'Lagrer...' : allSet ? 'Lagre hurtiginspeksjon' : `Velg alle felt (${[queenSeen, broodCondition, broodFrames, honeyStores, status].filter((v) => v !== null).length}/5)`}
+            {submitting ? 'Lagrer...' : allSet ? 'Lagre hurtiginspeksjon' : `Velg alle felt (${filledCount}/5)`}
           </button>
         </div>
       </div>

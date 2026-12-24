@@ -53,6 +53,7 @@ export async function GET() {
       .from('hive_logs')
       .select('*', { count: 'exact', head: true })
       .eq('action', 'SYKDOM')
+      .eq('shared_with_mattilsynet', true)
       .neq('admin_status', 'resolved');
 
     if (alertsError) {

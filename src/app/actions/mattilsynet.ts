@@ -56,6 +56,7 @@ export async function getMattilsynetDashboardData() {
           )
         `)
         .eq('action', 'SYKDOM')
+        .eq('shared_with_mattilsynet', true)
         .order('created_at', { ascending: false });
 
       if (alertError) {
@@ -435,6 +436,7 @@ export async function getAllAlerts() {
                 )
             `)
             .eq('action', 'SYKDOM')
+            .eq('shared_with_mattilsynet', true)
             .order('created_at', { ascending: false });
 
         if (error) return { error: error.message };

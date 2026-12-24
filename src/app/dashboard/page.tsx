@@ -750,6 +750,7 @@ export default function DashboardPage() {
                 .from('hive_logs')
                 .select('*, hives(apiaries(location))')
                 .eq('action', 'SYKDOM')
+                .eq('shared_with_mattilsynet', true)
                 .order('created_at', { ascending: false })
                 .limit(10),
               shouldFetchMissions

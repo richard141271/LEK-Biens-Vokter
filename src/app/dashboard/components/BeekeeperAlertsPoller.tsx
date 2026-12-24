@@ -75,11 +75,13 @@ export default function BeekeeperAlertsPoller() {
  if (!user) return;
 
  // Fetch recent UNRESOLVED neighbor alerts (SYKDOM)
+ // Viser KUN nabovarsler (ikke brukerens egne sykemeldinger)
  const { data: alerts } = await supabase
  .from('hive_logs')
  .select('*')
  .eq('action', 'SYKDOM')
  .eq('user_id', user.id) // Only alerts for me (created as neighbor alerts)
+ .like('details', 'NABOVARSEL%') // Kun nabovarsler, ikke egne meldinger
  .order('created_at', { ascending: false })
  .limit(1);
 

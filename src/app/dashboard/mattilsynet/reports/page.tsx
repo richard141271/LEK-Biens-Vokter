@@ -48,8 +48,8 @@ export default function ReportsPage() {
         const { count: beekeeperCount } = await supabase.from('profiles').select('*', { count: 'exact', head: true }).eq('role', 'beekeeper');
         const { count: apiaryCount } = await supabase.from('apiaries').select('*', { count: 'exact', head: true });
         const { count: hiveCount } = await supabase.from('hives').select('*', { count: 'exact', head: true });
-        const { count: activeSick } = await supabase.from('hive_logs').select('*', { count: 'exact', head: true }).eq('action', 'SYKDOM').eq('admin_status', 'pending');
-        const { count: resolvedSick } = await supabase.from('hive_logs').select('*', { count: 'exact', head: true }).eq('action', 'SYKDOM').eq('admin_status', 'resolved');
+        const { count: activeSick } = await supabase.from('hive_logs').select('*', { count: 'exact', head: true }).eq('action', 'SYKDOM').eq('shared_with_mattilsynet', true).eq('admin_status', 'pending');
+        const { count: resolvedSick } = await supabase.from('hive_logs').select('*', { count: 'exact', head: true }).eq('action', 'SYKDOM').eq('shared_with_mattilsynet', true).eq('admin_status', 'resolved');
         const { count: inspections } = await supabase.from('hive_logs').select('*', { count: 'exact', head: true }).eq('action', 'INSPEKSJON');
   
         setStats({
