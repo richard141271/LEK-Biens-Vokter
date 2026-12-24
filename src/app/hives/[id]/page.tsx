@@ -556,6 +556,31 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
         ]);
       } catch {}
 
+      // Opprett en "lett" inspeksjon på foreldrekuben så handlingen
+      // synes i historikken (én sannhet — ikke glemt).
+      try {
+        const today = new Date().toISOString().split('T')[0];
+        const time = new Date().toTimeString().split(' ')[0].substring(0, 5);
+        await supabase.from('inspections').insert({
+          hive_id: hive.id,
+          user_id: ownerId,
+          inspection_date: today,
+          time,
+          performed_actions: [{ id: 'SPLIT_MADE', meta: { childHive: createdHive.hive_number || createdHive.id } }],
+          notes: `Laget avlegger ${createdHive.hive_number || createdHive.id} (tavler: ${splitFramesCount}, dronning: ${queenText})`,
+          status: 'OK',
+        });
+      } catch {}
+
+      // Lagre split-kontekst slik at avleggerens første inspeksjon kan
+      // forhåndsutfylles. Fjernes etter første bruk.
+      try {
+        window.localStorage.setItem(
+          `lek_split_${createdHive.id}`,
+          JSON.stringify({ framesCount: splitFramesCount, queenChoice: splitQueenChoice, parent: hive.hive_number || hive.id }),
+        );
+      } catch {}
+
       setIsSplitModalOpen(false);
       setSplitFramesCount(3);
       setSplitQueenChoice('INGEN_DRONNING');

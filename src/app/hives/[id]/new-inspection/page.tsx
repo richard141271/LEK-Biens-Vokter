@@ -5,7 +5,7 @@ import { useEffect, useState, useRef, useCallback, use } from 'react';
 import { useInspectionCamera } from '@/hooks/useInspectionCamera';
 import { useInspectionAudio } from '@/hooks/useInspectionAudio';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Save, Calendar, Cloud, Thermometer, Info, ClipboardList, Image as ImageIcon, X, Camera, Bug, Sparkles, ChevronDown, ChevronUp, Pencil } from 'lucide-react';
+import { ArrowLeft, Calendar, Cloud, Thermometer, Info, ClipboardList, Image as ImageIcon, X, Camera, Bug, Sparkles, ChevronDown, ChevronUp, Pencil } from 'lucide-react';
 import { useOffline } from '@/context/OfflineContext';
 import { Voice2Engine } from '@/voice2/engine';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
@@ -19,6 +19,12 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Auto-save
+  const [inspectionId, setInspectionId] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const inspectionIdRef = useRef<string | null>(null);
+  const offlineQueuedRef = useRef(false);
+  const savingRef = useRef(false);
   const searchParams = useSearchParams();
   const autoVoice = searchParams.get('autoVoice');
   const isDemoParam = searchParams.get('demo') === '1';
@@ -448,11 +454,17 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const speechLogRef = useRef<Array<{ ts: number; text: string }>>([]);
   const [status, setStatus] = useState('OK');
   const [showSicknessModal, setShowSicknessModal] = useState(false);
+  const [sicknessMode, setSicknessMode] = useState<'mattilsyn' | 'internal'>('mattilsyn');
+  const [showSicknessChoice, setShowSicknessChoice] = useState(false);
 
   type PerformedAction = {
     id: string;
     meta?: {
       feedType?: 'nodfor' | 'sukkerlake' | 'annet';
+      framesCount?: string;
+      queenCellsCount?: string;
+      varroaMethod?: string;
+      varroaResult?: string;
     };
   };
 
@@ -461,7 +473,6 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     { id: 'VARROA_TREATED', label: 'Behandlet varroa', group: 'Varroa', quick: true },
     { id: 'SUPER_ADDED', label: 'Satt på skattekasse', group: 'Produksjon', quick: true },
     { id: 'HONEY_HARVESTED', label: 'Høstet honning', group: 'Produksjon', quick: true },
-    { id: 'QUEEN_REPLACED', label: 'Byttet dronning', group: 'Dronning', quick: true },
     { id: 'QUEEN_CELLS_REMOVED', label: 'Fjernet dronningceller', group: 'Dronning' },
     { id: 'SUPER_REMOVED', label: 'Fjernet skattekasse', group: 'Produksjon' },
     { id: 'FRAMES_ADDED', label: 'Satt inn rammer', group: 'Rammer' },
@@ -480,6 +491,17 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       if (t === 'nodfor') return `${base} (nødfôr)`;
       if (t === 'sukkerlake') return `${base} (sukkerlake)`;
       if (t === 'annet') return `${base} (annet)`;
+    }
+    if ((a.id === 'FRAMES_ADDED' || a.id === 'FRAMES_REMOVED') && a.meta?.framesCount) {
+      return `${base} (${a.meta.framesCount})`;
+    }
+    if (a.id === 'QUEEN_CELLS_REMOVED' && a.meta?.queenCellsCount) {
+      return `${base} (${a.meta.queenCellsCount})`;
+    }
+    if (a.id === 'VARROA_TEST_DONE' && (a.meta?.varroaMethod || a.meta?.varroaResult)) {
+      const m = a.meta?.varroaMethod ? `${a.meta.varroaMethod}` : '';
+      const r = a.meta?.varroaResult ? `${a.meta.varroaResult} midd` : '';
+      return `${base} (${[m, r].filter(Boolean).join(', ')})`;
     }
     return base;
   };
@@ -1569,14 +1591,13 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
             up === 'SVAK' ? 'Svak' :
             up === 'DØD' ? 'Død' :
             up === 'SYKDOM' ? 'Sykdom' :
-            up === 'BYTT_DRONNING' ? 'Bytt Dronning' :
-            up === 'MOTTATT_FOR' ? 'Mottatt fôr' :
-            up === 'SKIFTET_RAMMER' ? 'Skiftet rammer' :
             up === 'SVERMING' ? 'Sverming' :
             up === 'VARROA_MISTANKE' ? 'Varroa mistanke' :
-            up === 'BYTTET_VOKS' ? 'Byttet voks' :
-            up === 'AKTIV' ? 'OK' :
-            raw;
+            up === 'STERK' ? 'Sterk' :
+            up === 'AKTIV' || up === 'OK' ? 'OK' :
+            // Gamle handlings-statuser (byttet voks, mottatt fôr osv.) er ikke
+            // lenger gyldige statuser — mapper til OK.
+            'OK';
           setStatus(mapped);
         }
         const rawBrood = typeof latest?.brood_condition === 'string' ? String(latest.brood_condition) : '';
@@ -1613,6 +1634,19 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         if (!touchedRef.current.queenYear && typeof firstNonEmptyQueenYear === 'number') {
           setQueenYear(String(firstNonEmptyQueenYear));
         }
+
+        // Forhåndsutfyll fra split-kontekst (første inspeksjon på en ny avlegger)
+        try {
+          const splitRaw = window.localStorage.getItem(`lek_split_${id}`);
+          if (splitRaw) {
+            const split = JSON.parse(splitRaw);
+            if (split.queenChoice === 'PARRET_DRONNING') {
+              setQueenSeen('ja');
+            }
+            // Fjern konteksten slik at den bare brukes én gang
+            window.localStorage.removeItem(`lek_split_${id}`);
+          }
+        } catch {}
       } catch {}
     };
 
@@ -1960,6 +1994,178 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     const msg = String(error?.message || error?.error_description || error || '').toLowerCase();
     return msg.includes('bucket not found') || msg.includes('bucket') && msg.includes('not found');
   };
+
+  // Auto-save: persistent opId + image upload tracking
+  const opIdRef = useRef<string>(crypto.randomUUID());
+  const uploadedImageRef = useRef<{ file: File; url: string } | null>(null);
+
+  const persistInspection = async () => {
+    if (savingRef.current) return;
+    if (!hive) return;
+    if (isDemoActive) return;
+    const isTwoQueen = Boolean((hive as any)?.two_queen_drift);
+
+    // Offline: queue once
+    if (isOffline) {
+      if (offlineQueuedRef.current) return;
+      offlineQueuedRef.current = true;
+      try {
+        const queenSeenValue = queenSeen === 'ja' ? true : queenSeen === 'nei' ? false : null;
+        const eggsSeenValue = eggsSeen === 'ja' ? true : eggsSeen === 'nei' ? false : null;
+        const broodConditionToSave =
+          `egg:${broodEgg};larver:${broodLarvae};yngel:${broodYngel};droner:${broodDrones}` +
+          (String(broodFrames || '').trim() ? `;frames:${String(broodFrames).trim().replace(',', '.')}` : '');
+        const allFiles: File[] = [...(selectedImage ? [selectedImage] : []), ...(extraImages && extraImages.length > 0 ? extraImages : [])];
+        await saveInspection({
+          id: opIdRef.current,
+          hiveId: id,
+          action: 'FULL_INSPECTION',
+          details: `Inspeksjon utført (Offline).${isTwoQueen ? ` Dronning ${queenSide}.` : ''} Status: ${status}.`,
+          sharedWithMattilsynet: false,
+          images: allFiles.length > 0 ? allFiles.map((f) => ({ name: f.name, type: f.type, blob: f })) : undefined,
+          data: {
+            inspection: {
+              id: opIdRef.current,
+              hive_id: id,
+              inspection_date: date,
+              time: time,
+              ...(isTwoQueen ? { queen_side: queenSide } : {}),
+              queen_seen: queenSeenValue,
+              queen_color: queenColor || null,
+              queen_year: queenYear ? parseInt(queenYear, 10) : null,
+              eggs_seen: eggsSeenValue,
+              brood_condition: broodConditionToSave,
+              honey_stores: honeyStores,
+              temperament: temperament,
+              performed_actions: performedActions,
+              notes: notes,
+              status: status,
+              temperature: temperature ? parseFloat(temperature) : null,
+              weather: weather,
+              weather_place: weatherPlace || null,
+            },
+            hiveUpdate: { status: String(status || '').trim().toLowerCase() === 'død' ? 'Død' : status, last_inspection_date: date },
+          },
+        });
+        setSaveStatus('saved');
+        setLastCommand('Inspeksjon lagret offline');
+      } catch {
+        offlineQueuedRef.current = false;
+        setSaveStatus('error');
+      }
+      return;
+    }
+
+    savingRef.current = true;
+    setSaveStatus('saving');
+    try {
+      const queenSeenValue = queenSeen === 'ja' ? true : queenSeen === 'nei' ? false : null;
+      const eggsSeenValue = eggsSeen === 'ja' ? true : eggsSeen === 'nei' ? false : null;
+      const broodConditionToSave =
+        `egg:${broodEgg};larver:${broodLarvae};yngel:${broodYngel};droner:${broodDrones}` +
+        (String(broodFrames || '').trim() ? `;frames:${String(broodFrames).trim().replace(',', '.')}` : '');
+
+      // Upload image if present and changed
+      let imageUrl: string | null = null;
+      if (selectedImage) {
+        if (uploadedImageRef.current?.file === selectedImage) {
+          imageUrl = uploadedImageRef.current.url;
+        } else {
+          try {
+            imageUrl = await uploadImage(selectedImage, opIdRef.current, 1);
+            uploadedImageRef.current = { file: selectedImage, url: imageUrl };
+          } catch (e: any) {
+            if (!isBucketNotFoundError(e)) console.error('Bildeopplasting feilet:', e);
+          }
+        }
+      }
+
+      const isDeadStatus = String(status || '').trim().toLowerCase() === 'død';
+      const hiveStatusToSave = isDeadStatus ? 'Død' : status;
+
+      const payload: any = {
+        hive_id: id,
+        inspection_date: date,
+        time: time,
+        ...(isTwoQueen && queenSideDbSupported !== false ? { queen_side: queenSide } : {}),
+        queen_seen: queenSeenValue,
+        queen_color: queenColor || null,
+        queen_year: queenYear ? parseInt(queenYear, 10) : null,
+        eggs_seen: eggsSeenValue,
+        brood_condition: broodConditionToSave,
+        honey_stores: honeyStores,
+        temperament: temperament,
+        performed_actions: performedActions,
+        notes: notes,
+        status: status,
+        temperature: temperature ? parseFloat(temperature) : null,
+        weather: weather,
+        weather_place: weatherPlace || null,
+        image_url: imageUrl,
+      };
+
+      const currentId = inspectionIdRef.current;
+      if (currentId) {
+        const { error } = await supabase.from('inspections').update(payload).eq('id', currentId);
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase
+          .from('inspections')
+          .insert({ id: opIdRef.current, ...payload })
+          .select('id')
+          .single();
+        if (error) throw error;
+        if (data?.id) {
+          inspectionIdRef.current = data.id;
+          setInspectionId(data.id);
+          // Oppdater kube status + siste inspeksjon ved første lagring
+          await supabase
+            .from('hives')
+            .update({ status: hiveStatusToSave, last_inspection_date: date })
+            .eq('id', id);
+        }
+      }
+      // Oppdater kube-status ved hver lagring (siden den kan endres)
+      await supabase.from('hives').update({ status: hiveStatusToSave }).eq('id', id);
+
+      setSaveStatus('saved');
+      setLastCommand('Lagret');
+    } catch (error: any) {
+      setSaveStatus('error');
+      setLastCommand('Feil ved lagring');
+      console.error('Auto-save feil:', error);
+    } finally {
+      savingRef.current = false;
+    }
+  };
+
+  // Debounced auto-save: lagrer 1,5s etter siste endring
+  useEffect(() => {
+    if (loading || isDemoActive || !hive) return;
+    // Todronning drift bruker manuell lagring (side 1 → side 2)
+    if (Boolean((hive as any)?.two_queen_drift)) return;
+    const t = setTimeout(() => {
+      void persistInspection();
+    }, 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    status, queenSeen, queenColor, queenYear, eggsSeen, broodEgg, broodLarvae,
+    broodYngel, broodDrones, broodFrames, honeyStores, temperament, notes,
+    performedActions, date, time, temperature, weather, weatherPlace,
+    selectedImage, queenSide,
+  ]);
+
+  // Lagre før av navigasjon (flush siste endringer)
+  useEffect(() => {
+    const flush = () => {
+      if (savingRef.current) return;
+      // Gjør et siste synkront forsøk (best-effort)
+      void persistInspection();
+    };
+    window.addEventListener('beforeunload', flush);
+    return () => window.removeEventListener('beforeunload', flush);
+  }, []);
 
   const submitInspection = async () => {
     const opId = crypto.randomUUID();
@@ -2541,7 +2747,13 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await submitInspection();
+    // Todronning: bruk full lagringsflyt (side 1 → side 2)
+    if (Boolean((hive as any)?.two_queen_drift)) {
+      await submitInspection();
+    } else {
+      // Vanlig inspeksjon: flush auto-save
+      await persistInspection();
+    }
   };
 
   if (loading) return <div className="p-8 text-center">Laster...</div>;
@@ -2800,19 +3012,21 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setQueenSide(1)}
+                      onClick={() => { if (queenSide !== 1) void submitInspection(); }}
+                      disabled={submitting}
                       className={`px-3 py-1 rounded-lg text-xs font-semibold ${
                         queenSide === 1 ? 'bg-honey-500 text-white' : 'bg-white text-gray-800 border border-gray-200'
-                      }`}
+                      } disabled:opacity-50`}
                     >
                       Dronning 1
                     </button>
                     <button
                       type="button"
-                      onClick={() => setQueenSide(2)}
+                      onClick={() => { if (queenSide !== 2) void submitInspection(); }}
+                      disabled={submitting}
                       className={`px-3 py-1 rounded-lg text-xs font-semibold ${
                         queenSide === 2 ? 'bg-honey-500 text-white' : 'bg-white text-gray-800 border border-gray-200'
-                      }`}
+                      } disabled:opacity-50`}
                     >
                       Dronning 2
                     </button>
@@ -2823,6 +3037,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                     Databasen mangler kolonnen queen_side for todronning drift. Inspeksjonen lagres uten side 1/2 til du kjører SQL-migrasjonen i Supabase.
                   </div>
                 )}
+                <p className="text-[11px] text-gray-500">Klikk den andre dronningen for å lagre denne og bytte.</p>
               </div>
             )}
 
@@ -2921,38 +3136,62 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
               </button>
 
               {queenDetailsExpanded && (
-                <div className="mt-3 grid grid-cols-2 gap-4">
-                  <div id="field-queenColor">
-                    <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Dronningfarge</label>
-                    <select
-                      value={queenColor}
-                      onChange={(e) => {
-                        markTouched('queenColor');
-                        setQueenColor(e.target.value);
-                      }}
-                      className="w-full p-2 bg-gray-50 border border-gray-200 rounded-lg text-sm"
-                    >
-                      <option value="">Ukjent</option>
-                      <option value="Hvit">Hvit</option>
-                      <option value="Gul">Gul</option>
-                      <option value="Rød">Rød</option>
-                      <option value="Grønn">Grønn</option>
-                      <option value="Blå">Blå</option>
-                    </select>
-                  </div>
-                  <div id="field-queenYear">
-                    <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Årgang</label>
+                <div className="mt-3 space-y-4">
+                  {/* Byttet dronning — nullstiller dronningfelt */}
+                  <label className="flex items-center gap-2 cursor-pointer p-2 bg-gray-50 rounded-lg">
                     <input
-                      type="number"
-                      inputMode="numeric"
-                      value={queenYear}
+                      type="checkbox"
+                      checked={isPerformed('QUEEN_REPLACED')}
                       onChange={(e) => {
-                        markTouched('queenYear');
-                        setQueenYear(e.target.value);
+                        if (e.target.checked) {
+                          // Ny dronning = alle gamle dronningfelt er ugyldige
+                          setPerformedActions((prev) => [...prev.filter((a) => a.id !== 'QUEEN_REPLACED'), { id: 'QUEEN_REPLACED' }]);
+                          markTouched('queenColor'); setQueenColor('');
+                          markTouched('queenYear'); setQueenYear('');
+                          setQueenSeen('');
+                        } else {
+                          setPerformedActions((prev) => prev.filter((a) => a.id !== 'QUEEN_REPLACED'));
+                        }
                       }}
-                      placeholder="f.eks. 2025"
-                      className="w-full p-2 bg-gray-50 border border-gray-200 rounded-lg text-sm"
+                      className="text-honey-600 focus:ring-honey-500"
                     />
+                    <span className="text-sm font-medium text-gray-700">Byttet dronning</span>
+                    <span className="text-xs text-gray-400">(nullstiller farge/årgang)</span>
+                  </label>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div id="field-queenColor">
+                      <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Dronningfarge</label>
+                      <select
+                        value={queenColor}
+                        onChange={(e) => {
+                          markTouched('queenColor');
+                          setQueenColor(e.target.value);
+                        }}
+                        className="w-full p-2 bg-gray-50 border border-gray-200 rounded-lg text-sm"
+                      >
+                        <option value="">Ukjent</option>
+                        <option value="Hvit">Hvit</option>
+                        <option value="Gul">Gul</option>
+                        <option value="Rød">Rød</option>
+                        <option value="Grønn">Grønn</option>
+                        <option value="Blå">Blå</option>
+                      </select>
+                    </div>
+                    <div id="field-queenYear">
+                      <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Årgang</label>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        value={queenYear}
+                        onChange={(e) => {
+                          markTouched('queenYear');
+                          setQueenYear(e.target.value);
+                        }}
+                        placeholder="f.eks. 2025"
+                        className="w-full p-2 bg-gray-50 border border-gray-200 rounded-lg text-sm"
+                      />
+                    </div>
                   </div>
                 </div>
               )}
@@ -2963,36 +3202,23 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm space-y-4">
             <h3 className="font-semibold text-gray-900">Tilstand & Status</h3>
             
-            <div id="field-status">
+            <div id="field-status" className="sticky top-16 z-20 -mx-4 px-4 py-3 bg-gray-50 border-b border-gray-200">
               <label className="block text-sm font-medium text-gray-700 mb-2">Kubestatus</label>
               <select 
                 value={status} 
                 onChange={e => {
                   markTouched('status');
                   setStatus(e.target.value);
-                  // Når brukeren markerer kube som syk, tilby å sende
-                  // sykdomsmelding til Mattilsynet. Uansett ja/nei lagres
-                  // inspeksjonen med denne statusen — ja/nei gjelder kun
-                  // om det skal sendes en egen sykdomsrapport.
                   if (e.target.value === 'Sykdom' || e.target.value === 'Varroa mistanke') {
-                    const want = window.confirm(
-                      'Dette kan være meldepliktig sykdom. Vil du også sende en sykdomsrapport til Mattilsynet nå?\n\n' +
-                      'Ja = fyll ut sykdomsmelding (anbefalt).\n' +
-                      'Nei = bare lagre inspeksjonen med denne statusen.'
-                    );
-                    if (want) setShowSicknessModal(true);
+                    setShowSicknessChoice(true);
                   }
                 }}
-                className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg font-medium text-gray-900"
+                className="w-full p-3 bg-white border border-gray-200 rounded-lg font-medium text-gray-900"
               >
                 <option value="OK">OK</option>
                 <option value="Sterk">Sterk</option>
                 <option value="Svak">Svak</option>
-                <option value="Byttet voks">Byttet voks</option>
-                <option value="Mottatt fôr">Mottatt fôr</option>
-                <option value="Skiftet rammer">Skiftet rammer</option>
                 <option value="Sverming">Sverming</option>
-                <option value="Bytt Dronning">Bytt Dronning</option>
                 <option value="Varroa mistanke">Varroa mistanke</option>
                 <option value="Sykdom">Sykdom</option>
                 <option value="Død">Død</option>
@@ -3068,21 +3294,44 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
               <div id="field-broodFrames">
                 <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Bistyrke (rammer med yngel)</label>
-                <select
-                  value={broodFrames}
-                  onChange={(e) => {
-                    markTouched('broodFrames');
-                    setBroodFrames(e.target.value);
-                  }}
-                  className="w-full p-2 bg-gray-50 border border-gray-200 rounded-lg text-sm"
-                >
-                  <option value="">Ukjent</option>
-                  {Array.from({ length: 23 }, (_, i) => (i / 2).toFixed(1).replace('.0', '')).map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markTouched('broodFrames');
+                      const cur = parseFloat(broodFrames || '0') || 0;
+                      const next = Math.max(0, Math.round((cur - 0.5) * 10) / 10);
+                      setBroodFrames(next === 0 && !broodFrames ? '0' : String(next).replace('.0', ''));
+                    }}
+                    className="w-10 h-10 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-800 text-xl font-bold flex items-center justify-center"
+                  >
+                    −
+                  </button>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    step="0.5"
+                    value={broodFrames}
+                    onChange={(e) => {
+                      markTouched('broodFrames');
+                      setBroodFrames(e.target.value);
+                    }}
+                    placeholder="0"
+                    className="flex-1 p-2 bg-gray-50 border border-gray-200 rounded-lg text-sm text-center"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markTouched('broodFrames');
+                      const cur = parseFloat(broodFrames || '0') || 0;
+                      const next = Math.round((cur + 0.5) * 10) / 10;
+                      setBroodFrames(String(next).replace('.0', ''));
+                    }}
+                    className="w-10 h-10 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-800 text-xl font-bold flex items-center justify-center"
+                  >
+                    +
+                  </button>
+                </div>
               </div>
 
               <div id="field-honeyStores">
@@ -3117,124 +3366,6 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                 <option value="aggressiv">Aggressiv</option>
               </select>
             </div>
-          </div>
-
-          <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm space-y-3">
-            <h3 className="font-semibold text-gray-900 flex items-center gap-2">
-              <ClipboardList className="w-4 h-4" />
-              Hva er utført i dag?
-            </h3>
-            <div className="text-xs text-gray-500">
-              Valgt: {performedActions.length || 0}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              {performedActionDefs
-                .filter((d) => d.quick)
-                .map((d) => {
-                  const selected = isPerformed(d.id);
-                  const recommend = d.id === 'FEED_GIVEN' && honeyStores === 'lite';
-                  return (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => togglePerformedAction(d.id)}
-                      className={`w-full text-left px-3 py-2.5 rounded-lg border font-semibold text-sm transition-colors active:scale-[0.99] ${
-                        selected
-                          ? 'bg-gray-900 text-white border-gray-900'
-                          : recommend
-                            ? 'bg-yellow-50 text-gray-900 border-yellow-300'
-                            : 'bg-white text-gray-900 border-gray-300 hover:bg-gray-50'
-                      }`}
-                    >
-                      {d.label}
-                    </button>
-                  );
-                })}
-            </div>
-
-            {isPerformed('FEED_GIVEN') && (
-              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50 space-y-2">
-                <div className="text-xs font-bold text-gray-700 uppercase">Type fôr</div>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: 'nodfor' as const, label: 'Nødfôr' },
-                    { id: 'sukkerlake' as const, label: 'Sukkerlake' },
-                    { id: 'annet' as const, label: 'Annet' },
-                  ].map((opt) => {
-                    const current = performedActions.find((a) => a.id === 'FEED_GIVEN')?.meta?.feedType;
-                    const selected = current === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setPerformedMeta('FEED_GIVEN', { feedType: opt.id })}
-                        className={`px-3 py-2 rounded-lg border text-sm font-semibold ${
-                          selected
-                            ? 'bg-gray-900 text-white border-gray-900'
-                            : 'bg-white text-gray-900 border-gray-300 hover:bg-gray-50'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => setShowAllPerformedActions((v) => !v)}
-                className="text-sm font-semibold text-gray-900 underline underline-offset-2"
-              >
-                {showAllPerformedActions ? 'Skjul flere handlinger' : 'Vis flere handlinger'}
-              </button>
-              <button
-                type="button"
-                disabled={performedActions.length === 0}
-                onClick={() => setPerformedActions([])}
-                className={`text-sm font-semibold underline underline-offset-2 ${
-                  performedActions.length === 0 ? 'text-gray-300' : 'text-gray-600'
-                }`}
-              >
-                Nullstill
-              </button>
-            </div>
-
-            {showAllPerformedActions && (
-              <div className="space-y-3">
-                {Array.from(new Set(performedActionDefs.map((d) => d.group))).map((group) => {
-                  const items = performedActionDefs.filter((d) => d.group === group && !d.quick);
-                  if (items.length === 0) return null;
-                  return (
-                    <div key={group} className="space-y-2">
-                      <div className="text-xs font-bold text-gray-500 uppercase">{group}</div>
-                      <div className="grid grid-cols-2 gap-2">
-                        {items.map((d) => {
-                          const selected = isPerformed(d.id);
-                          return (
-                            <button
-                              key={d.id}
-                              type="button"
-                              onClick={() => togglePerformedAction(d.id)}
-                              className={`w-full text-left px-3 py-2.5 rounded-lg border font-semibold text-sm transition-colors active:scale-[0.99] ${
-                                selected
-                                  ? 'bg-gray-900 text-white border-gray-900'
-                                  : 'bg-white text-gray-900 border-gray-300 hover:bg-gray-50'
-                              }`}
-                            >
-                              {d.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
           </div>
 
           {/* Notes & Image */}
@@ -3467,16 +3598,225 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
             </div>
           </div>
 
-          {/* Submit */}
-          <button
-            id="field-save"
-            type="submit"
-            disabled={submitting}
-            className="w-full bg-honey-500 hover:bg-honey-600 text-white font-bold py-4 rounded-xl shadow-md flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50"
-          >
-            <Save className="w-5 h-5" />
-            {submitting ? 'Lagrer...' : 'Lagre inspeksjon'}
-          </button>
+          <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm space-y-3">
+            <h3 className="font-semibold text-gray-900 flex items-center gap-2">
+              <ClipboardList className="w-4 h-4" />
+              Hva er utført i dag?
+            </h3>
+            <div className="text-xs text-gray-500">
+              Valgt: {performedActions.length || 0}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {performedActionDefs
+                .filter((d) => d.quick)
+                .map((d) => {
+                  const selected = isPerformed(d.id);
+                  const recommend = d.id === 'FEED_GIVEN' && honeyStores === 'lite';
+                  return (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => togglePerformedAction(d.id)}
+                      className={`w-full text-left px-3 py-2.5 rounded-lg border font-semibold text-sm transition-colors active:scale-[0.99] ${
+                        selected
+                          ? 'bg-gray-900 text-white border-gray-900'
+                          : recommend
+                            ? 'bg-yellow-50 text-gray-900 border-yellow-300'
+                            : 'bg-white text-gray-900 border-gray-300 hover:bg-gray-50'
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  );
+                })}
+            </div>
+
+            {isPerformed('FEED_GIVEN') && (
+              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50 space-y-2">
+                <div className="text-xs font-bold text-gray-700 uppercase">Type fôr</div>
+                <div className="grid grid-cols-3 gap-2">
+                  {[
+                    { id: 'nodfor' as const, label: 'Nødfôr' },
+                    { id: 'sukkerlake' as const, label: 'Sukkerlake' },
+                    { id: 'annet' as const, label: 'Annet' },
+                  ].map((opt) => {
+                    const current = performedActions.find((a) => a.id === 'FEED_GIVEN')?.meta?.feedType;
+                    const selected = current === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setPerformedMeta('FEED_GIVEN', { feedType: opt.id })}
+                        className={`px-3 py-2 rounded-lg border text-sm font-semibold ${
+                          selected
+                            ? 'bg-gray-900 text-white border-gray-900'
+                            : 'bg-white text-gray-900 border-gray-300 hover:bg-gray-50'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {isPerformed('FRAMES_ADDED') && (
+              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Antall rammer satt inn</label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={performedActions.find((a) => a.id === 'FRAMES_ADDED')?.meta?.framesCount || ''}
+                  onChange={(e) => setPerformedMeta('FRAMES_ADDED', { framesCount: e.target.value })}
+                  placeholder="0"
+                  className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+                />
+                <p className="text-[11px] text-amber-700 mt-1.5">💡 Husk å oppdatere Bistyrke (rammer med yngel).</p>
+              </div>
+            )}
+
+            {isPerformed('FRAMES_REMOVED') && (
+              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Antall rammer fjernet</label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={performedActions.find((a) => a.id === 'FRAMES_REMOVED')?.meta?.framesCount || ''}
+                  onChange={(e) => setPerformedMeta('FRAMES_REMOVED', { framesCount: e.target.value })}
+                  placeholder="0"
+                  className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+                />
+                <p className="text-[11px] text-amber-700 mt-1.5">💡 Husk å oppdatere Bistyrke (rammer med yngel).</p>
+              </div>
+            )}
+
+            {isPerformed('QUEEN_CELLS_REMOVED') && (
+              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Antall dronningceller fjernet</label>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  value={performedActions.find((a) => a.id === 'QUEEN_CELLS_REMOVED')?.meta?.queenCellsCount || ''}
+                  onChange={(e) => setPerformedMeta('QUEEN_CELLS_REMOVED', { queenCellsCount: e.target.value })}
+                  placeholder="0"
+                  className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+                />
+              </div>
+            )}
+
+            {isPerformed('VARROA_TEST_DONE') && (
+              <div className="border border-gray-200 rounded-lg p-3 bg-gray-50 space-y-2">
+                <label className="text-xs font-bold text-gray-700 uppercase block mb-1">Varroatest</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={performedActions.find((a) => a.id === 'VARROA_TEST_DONE')?.meta?.varroaMethod || ''}
+                    onChange={(e) => setPerformedMeta('VARROA_TEST_DONE', { varroaMethod: e.target.value })}
+                    className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+                  >
+                    <option value="">Metode</option>
+                    <option value="Sukkerstøv">Sukkerstøv</option>
+                    <option value="Washen">Washen</option>
+                    <option value="Limlim">Limlim</option>
+                    <option value="Annet">Annet</option>
+                  </select>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    value={performedActions.find((a) => a.id === 'VARROA_TEST_DONE')?.meta?.varroaResult || ''}
+                    onChange={(e) => setPerformedMeta('VARROA_TEST_DONE', { varroaResult: e.target.value })}
+                    placeholder="Antall midd"
+                    className="w-full p-2 bg-white border border-gray-200 rounded-lg text-sm"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setShowAllPerformedActions((v) => !v)}
+                className="text-sm font-semibold text-gray-900 underline underline-offset-2"
+              >
+                {showAllPerformedActions ? 'Skjul flere handlinger' : 'Vis flere handlinger'}
+              </button>
+              <button
+                type="button"
+                disabled={performedActions.length === 0}
+                onClick={() => setPerformedActions([])}
+                className={`text-sm font-semibold underline underline-offset-2 ${
+                  performedActions.length === 0 ? 'text-gray-300' : 'text-gray-600'
+                }`}
+              >
+                Nullstill
+              </button>
+            </div>
+
+            {showAllPerformedActions && (
+              <div className="space-y-3">
+                {Array.from(new Set(performedActionDefs.map((d) => d.group))).map((group) => {
+                  const items = performedActionDefs.filter((d) => d.group === group && !d.quick);
+                  if (items.length === 0) return null;
+                  return (
+                    <div key={group} className="space-y-2">
+                      <div className="text-xs font-bold text-gray-500 uppercase">{group}</div>
+                      <div className="grid grid-cols-2 gap-2">
+                        {items.map((d) => {
+                          const selected = isPerformed(d.id);
+                          return (
+                            <button
+                              key={d.id}
+                              type="button"
+                              onClick={() => togglePerformedAction(d.id)}
+                              className={`w-full text-left px-3 py-2.5 rounded-lg border font-semibold text-sm transition-colors active:scale-[0.99] ${
+                                selected
+                                  ? 'bg-gray-900 text-white border-gray-900'
+                                  : 'bg-white text-gray-900 border-gray-300 hover:bg-gray-50'
+                              }`}
+                            >
+                              {d.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Auto-save status */}
+          <div className="flex items-center justify-center gap-2 py-3 text-sm">
+            {saveStatus === 'saving' && (
+              <span className="text-gray-500 flex items-center gap-1.5">
+                <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                Lagrer...
+              </span>
+            )}
+            {saveStatus === 'saved' && (
+              <span className="text-green-600 flex items-center gap-1.5">
+                <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor"><path fillRule="evenodd" d="M16.704 5.29a1 1 0 010 1.42l-7.5 7.5a1 1 0 01-1.42 0l-3.5-3.5a1 1 0 011.42-1.42l2.79 2.79 6.79-6.79a1 1 0 011.42 0z" clipRule="evenodd" /></svg>
+                Lagret
+              </span>
+            )}
+            {saveStatus === 'error' && (
+              <button
+                type="button"
+                onClick={() => void persistInspection()}
+                className="text-red-600 flex items-center gap-1.5 underline"
+              >
+                Feil ved lagring — klikk for å prøve igjen
+              </button>
+            )}
+            {saveStatus === 'idle' && (
+              <span className="text-gray-400">Endringer lagres automatisk</span>
+            )}
+          </div>
         </form>
 
         {zoomImageSrc && (
@@ -3534,10 +3874,58 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         )}
       </main>
 
+      {/* Sykdomsvalg: 3 alternativer */}
+      {showSicknessChoice && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-[80]">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+            <h3 className="text-lg font-bold text-gray-900 mb-1">Sykdom registrert</h3>
+            <p className="text-sm text-gray-600 mb-4">
+              Statusen er lagret. Vil du også opprette en sykdomsmelding?
+            </p>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => { setSicknessMode('mattilsyn'); setShowSicknessChoice(false); setShowSicknessModal(true); }}
+                className="w-full flex items-center justify-between px-4 py-3 bg-red-50 border border-red-200 rounded-xl hover:bg-red-100 text-left"
+              >
+                <div>
+                  <div className="font-semibold text-red-800">Meld til Mattilsynet</div>
+                  <div className="text-xs text-red-600">Offisiell melding + nabovarsel</div>
+                </div>
+                <span className="text-red-500">→</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setSicknessMode('internal'); setShowSicknessChoice(false); setShowSicknessModal(true); }}
+                className="w-full flex items-center justify-between px-4 py-3 bg-blue-50 border border-blue-200 rounded-xl hover:bg-blue-100 text-left"
+              >
+                <div>
+                  <div className="font-semibold text-blue-800">Lag intern sykemelding</div>
+                  <div className="text-xs text-blue-600">Kun i inspeksjonshistorikken</div>
+                </div>
+                <span className="text-blue-500">→</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowSicknessChoice(false)}
+                className="w-full flex items-center justify-between px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl hover:bg-gray-100 text-left"
+              >
+                <div>
+                  <div className="font-semibold text-gray-800">Bare behold som status</div>
+                  <div className="text-xs text-gray-500">Ingen sykdomsmelding</div>
+                </div>
+                <span className="text-gray-400">→</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Sykdomsmelding — åpnes når brukeren velger Sykdom/Varroa mistanke */}
       <SicknessRegistrationModal
         isOpen={showSicknessModal}
         onClose={() => setShowSicknessModal(false)}
+        mode={sicknessMode}
         allHives={hive ? [hive] : []}
         profile={null}
         initialHiveId={id}

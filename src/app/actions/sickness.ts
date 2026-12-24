@@ -13,6 +13,8 @@ interface SicknessReportData {
   description: string;
   imageUrls?: string[];
   aiDetails?: string;
+  /** 'mattilsyn' = sendes til Mattilsynet med nabovarsel. 'internal' = kun intern lagring. */
+  mode?: 'mattilsyn' | 'internal';
 }
 
 export async function getSignedUploadUrl(fileName: string) {
@@ -134,59 +136,61 @@ export async function submitSicknessReport(data: SicknessReportData) {
       `Beskrivelse: ${data.description}${imageString}${data.aiDetails || ''}` +
       (inspectionId ? `\nInspeksjon: ${inspectionId}` : '');
 
+    const isInternal = data.mode === 'internal';
+
     const { error: logError } = await adminClient.from('hive_logs').insert({
       hive_id: data.hiveId || null,
       user_id: hiveOwnerId,
       action: 'SYKDOM',
       details: data.hiveId ? details : `(Generell Rapport) ${details}`,
-      shared_with_mattilsynet: true,
+      shared_with_mattilsynet: !isInternal,
       created_at: new Date().toISOString()
     });
 
     if (logError) throw logError;
 
-    // Audit Log for verification
-    await adminClient.from('admin_logs').insert({
-        action: 'SICKNESS_REPORT_RECEIVED',
-        details: `Report from ${user.email} for Hive ${data.hiveId || 'Generell'} (${hiveNumber || 'n/a'}). Disease: ${data.diseaseType}`,
-        target_id: user.id
-    });
+    // Audit Log for verification (kun for ekte meldinger til Mattilsynet)
+    if (!isInternal) {
+      await adminClient.from('admin_logs').insert({
+          action: 'SICKNESS_REPORT_RECEIVED',
+          details: `Report from ${user.email} for Hive ${data.hiveId || 'Generell'} (${hiveNumber || 'n/a'}). Disease: ${data.diseaseType}`,
+          target_id: user.id
+      });
+    }
 
-    // 2. "Neighbor Alert" - Find other beekeepers
-    // Since we don't have lat/lon coordinates in the current 'location' string field,
-    // we will alert ALL other beekeepers for this pilot phase to ensure safety.
-    // In production, this should use PostGIS or lat/lon columns.
-    
-    const { data: otherBeekeepers, error: userError } = await adminClient
-        .from('profiles')
-        .select('id, full_name')
-        // .eq('role', 'beekeeper') // Removed to ensure all pilot users get alerts
-        .neq('id', user.id); // Exclude self
+    // 2. "Neighbor Alert" - kun når meldingen sendes til Mattilsynet
+    let neighborCount = 0;
+    if (!isInternal) {
+      const { data: otherBeekeepers, error: userError } = await adminClient
+          .from('profiles')
+          .select('id, full_name')
+          .neq('id', user.id);
 
-    if (userError) {
-        console.error("Failed to fetch neighbors for alert:", userError);
-    } else if (otherBeekeepers && otherBeekeepers.length > 0) {
-        // Create alert logs for neighbors
-        const alerts = otherBeekeepers.map(bk => ({
-            user_id: bk.id,
-            action: 'SYKDOM', // Using SYKDOM so it shows up in their dashboard alerts
-            details: `NABOVARSEL: Smitte (${data.diseaseType}) rapportert i ditt område. Sjekk dine kuber! \n(Dette er et automatisk varsel sendt til birøktere i pilot-gruppen)`,
-            created_at: new Date().toISOString(),
-            shared_with_mattilsynet: false // No need to spam Mattilsynet with the alerts
-        }));
+      if (userError) {
+          console.error("Failed to fetch neighbors for alert:", userError);
+      } else if (otherBeekeepers && otherBeekeepers.length > 0) {
+          const alerts = otherBeekeepers.map(bk => ({
+              user_id: bk.id,
+              action: 'SYKDOM',
+              details: `NABOVARSEL: Smitte (${data.diseaseType}) rapportert i ditt område. Sjekk dine kuber! \n(Dette er et automatisk varsel sendt til birøktere i pilot-gruppen)`,
+              created_at: new Date().toISOString(),
+              shared_with_mattilsynet: false
+          }));
 
-        const { error: alertError } = await adminClient
-            .from('hive_logs')
-            .insert(alerts);
-            
-        if (alertError) {
-            console.error("Failed to send neighbor alerts:", alertError);
-        }
+          const { error: alertError } = await adminClient
+              .from('hive_logs')
+              .insert(alerts);
+              
+          if (alertError) {
+              console.error("Failed to send neighbor alerts:", alertError);
+          }
+          neighborCount = otherBeekeepers.length;
+      }
     }
 
     return {
       success: true,
-      neighborCount: otherBeekeepers?.length || 0,
+      neighborCount,
       inspectionId,
       temperament,
       inspectionStatus,

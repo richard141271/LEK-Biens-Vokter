@@ -14,20 +14,14 @@ interface SicknessRegistrationModalProps {
  profile: any;
  onSuccess?: () => void;
  initialHiveId?: string;
- /**
-  * Kontekst fra en pågående (ulagret) inspeksjon. Hvis gitt, preutfylles
-  * feltene herfra i stedet for å hente siste lagrede inspeksjon.
-  */
+ /** 'mattilsyn' (default) sender til Mattilsynet med nabovarsel. 'internal' lagres kun internt. */
+ mode?: 'mattilsyn' | 'internal';
  inspectionContext?: {
    temperament: string;
    status: string;
    notes: string;
    varroaCount?: string;
  };
- /**
-  * Kalles når meldingen sendes, slik at foreldre-inspeksjonen kan synkronisere
-  * felt som matcher (temperament, status, notater). Sikrer én kilde til sannhet.
-  */
  onSyncInspection?: (data: {
    temperament: string;
    status: string;
@@ -38,7 +32,7 @@ interface SicknessRegistrationModalProps {
 import { submitSicknessReport } from '@/app/actions/sickness';
 import { temperamentToBehavior } from '@/lib/sickness';
 
-export default function SicknessRegistrationModal({ isOpen, onClose, allHives, profile, onSuccess, initialHiveId, inspectionContext, onSyncInspection }: SicknessRegistrationModalProps) {
+export default function SicknessRegistrationModal({ isOpen, onClose, allHives, profile, onSuccess, initialHiveId, mode = 'mattilsyn', inspectionContext, onSyncInspection }: SicknessRegistrationModalProps) {
  const supabase = createClient();
  const fileInputRef = useRef<HTMLInputElement>(null);
  
@@ -65,6 +59,8 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  // Bildet hentet fra siste VarroaScan (laget allerede i inspection-images-bucketen,
  // så det trenger ikke lastes opp på nytt — URL-en brukes direkte).
  const [varroaImageUrl, setVarroaImageUrl] = useState<string | null>(null);
+ // I mattilsyn-modus vises en bekreftelse før sending
+ const [awaitingConfirm, setAwaitingConfirm] = useState(false);
 
  // Søkebar kubevelger
  const [hiveSearch, setHiveSearch] = useState('');
@@ -236,6 +232,7 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  setPreviewUrls([]);
  setPreviewError(null);
  setVarroaImageUrl(null);
+ setAwaitingConfirm(false);
  setSicknessData({
  hiveId: '',
  varroaCount: '',
@@ -248,6 +245,12 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  };
 
  const handleSubmit = async () => {
+ // I mattilsyn-modus: bekreft først
+ if (mode === 'mattilsyn' && !awaitingConfirm) {
+   setAwaitingConfirm(true);
+   return;
+ }
+
  // Validate that at least one image is provided (egen opplasting ELLER hentet varroabilde)
  if (sicknessImages.length === 0 && !varroaImageUrl) {
  alert('Du må laste opp minst ett bilde før du kan sende rapporten. Dette er påkrevd for dokumentasjon.');
@@ -319,7 +322,8 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  mortality: sicknessData.mortality,
  description: sicknessData.description,
  imageUrls: imageUrls,
- aiDetails: aiDetails
+ aiDetails: aiDetails,
+ mode
  });
 
  if (!result.success) {
@@ -340,9 +344,13 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  ? `\n\n🤖 AI-Analyse (PoC):\nModellen gjenkjenner: ${aiResult.detected} (${aiResult.confidence}% sannsynlighet).`
  : "";
 
- const riskWarning = '\n\n⚠️ Mulig smitte: Følg ekstra godt med på andre kuber i området, og unngå flytting av tavler mellom kuber før situasjonen er avklart.';
+ const riskWarning = mode === 'internal'
+   ? ''
+   : '\n\n⚠️ Mulig smitte: Følg ekstra godt med på andre kuber i området, og unngå flytting av tavler mellom kuber før situasjonen er avklart.';
  
- const successMsg = `Melding sendt til Mattilsynet og Birøkter! 🚨${aiMsg}\n\nNabovarsel er sendt til ${result.neighborCount} birøktere i systemet (Pilot).${riskWarning}`;
+ const successMsg = mode === 'internal'
+   ? `Sykemelding lagret i inspeksjonen.${aiMsg}`
+   : `Melding sendt til Mattilsynet og Birøkter! 🚨${aiMsg}\n\nNabovarsel er sendt til ${result.neighborCount} birøktere i systemet (Pilot).${riskWarning}`;
  
  alert(successMsg);
  onClose();
@@ -355,7 +363,6 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  if (e instanceof Error) {
  msg = e.message;
  } else if (typeof e === 'object' && e !== null) {
- // Handle Supabase error objects
  msg = e.message || e.details || e.hint || JSON.stringify(e);
  } else if (typeof e === 'string') {
  msg = e;
@@ -363,6 +370,7 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
 
  alert(`Kunne ikke sende rapport.\n\nDetaljer: ${msg}`);
  } finally {
+ setAwaitingConfirm(false);
  setUploading(false);
  }
  };
@@ -378,12 +386,20 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  </button>
  
  <div className="flex items-center gap-3 mb-6">
- <div className="bg-red-100 p-3 rounded-full text-red-600">
+ <div className={`p-3 rounded-full ${mode === 'internal' ? 'bg-blue-100 text-blue-600' : 'bg-red-100 text-red-600'}`}>
  <Activity className="w-6 h-6" />
  </div>
  <div>
- <h2 className="text-xl font-bold text-gray-900">Meld sykdom / avvik</h2>
- <p className="text-xs text-gray-500">Sendes direkte til ansvarlig i Mattilsynet</p>
+ <h2 className="text-xl font-bold text-gray-900">
+   {mode === 'internal'
+     ? `Sykemelding${selectedHive?.hive_number ? ` for ${selectedHive.hive_number}` : ''}`
+     : 'Meld sykdom / avvik'}
+ </h2>
+ {mode === 'internal' ? (
+   <p className="text-xs text-gray-500">Lagres kun internt i inspeksjonshistorikken</p>
+ ) : (
+   <p className="text-xs text-gray-500">Sendes direkte til ansvarlig i Mattilsynet</p>
+ )}
  </div>
  </div>
 
@@ -660,19 +676,49 @@ export default function SicknessRegistrationModal({ isOpen, onClose, allHives, p
  />
  </div>
 
- {profile?.role !== 'beekeeper' && (
+ {profile?.role !== 'beekeeper' && mode === 'mattilsyn' && (
  <div className="bg-blue-50 p-3 rounded-lg flex gap-2 text-xs text-blue-800">
  <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
  <p>Mattilsynet vil vurdere bildet for å se om det krever utrykning eller er &quot;falsk alarm&quot;. Du hører fra oss!</p>
  </div>
  )}
 
+ {mode === 'mattilsyn' && awaitingConfirm && (
+ <div className="bg-amber-50 border border-amber-300 rounded-lg p-3 text-xs text-amber-900">
+   <p className="font-semibold mb-2">⚠️ Denne meldingen går til Mattilsynet. Er du sikker?</p>
+   <div className="flex gap-2">
+     <button
+       type="button"
+       onClick={() => setAwaitingConfirm(false)}
+       disabled={uploading}
+       className="flex-1 py-2 bg-gray-200 text-gray-700 rounded-lg font-medium hover:bg-gray-300 disabled:opacity-50"
+     >
+       Avbryt
+     </button>
+     <button
+       type="button"
+       onClick={handleSubmit}
+       disabled={uploading}
+       className="flex-1 py-2 bg-red-600 text-white rounded-lg font-medium hover:bg-red-700 disabled:opacity-50"
+     >
+       Ja, send
+     </button>
+   </div>
+ </div>
+ )}
+
  <button 
  onClick={handleSubmit}
- disabled={uploading}
- className="w-full bg-red-600 text-white font-bold py-3 rounded-xl hover:bg-red-700 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+ disabled={uploading || (mode === 'mattilsyn' && awaitingConfirm)}
+ className={`w-full font-bold py-3 rounded-xl shadow-lg disabled:opacity-50 disabled:cursor-not-allowed ${
+   mode === 'internal'
+     ? 'bg-blue-600 text-white hover:bg-blue-700'
+     : 'bg-red-600 text-white hover:bg-red-700'
+ }`}
  >
- {uploading ? 'Sender rapport...' : 'Send Rapport'}
+ {uploading
+   ? (mode === 'internal' ? 'Lagrer...' : 'Sender rapport...')
+   : (mode === 'internal' ? 'Lagre til inspeksjon' : 'Send Rapport')}
  </button>
  <button
  type="button"
