@@ -18,7 +18,12 @@ import type { VarroaRisk, VarroaRiskLevel, VarroaScanResult } from "./types";
  *
  * Tersklene gjelder for en normalstor koloni (~10 yngelrammer).
  * For mindre koloni (færlegger) skaleres tersklene ned, siden samme
- * midd-antall er proporsjonalt farligere.
+ * midd-antall er proporsjonalt farligere. For større kolonier skaleres opp.
+ *
+ * Faglig kilde: Terskler basert på praksis fra norsk birøkteropplæring
+ * (Mattilsynet / Norges Birøkterlag). Bunnbrett-metoden måler mid som fall
+ * ut over 24t. Over ~20 mid/24t regnes som behandlingsverdig i
+ * produksjonssesongen. Mer info: Mattilsynets veiledning for varroabehandling.
  */
 const BASE_THRESHOLDS: { max: number; level: VarroaRiskLevel; advice: string }[] = [
   { max: 3, level: "low", advice: "Lavt antall midd. Fortsett overvåking." },
@@ -41,34 +46,50 @@ export function estimateBeePopulation(broodFrames: number): number {
 }
 
 /**
- * Beregner risikonivå basert på antall midd, justert for bier-populasjon.
+ * Beregner risikonivå basert på antall midd, justert for bier-populasjon
+ * og liggetid.
  *
- * Tersklene er opprinnelig kalibrert for ~10 yngelrammer. For mindre
- * kolonier skaleres tersklene proporsjonalt ned.
+ * Tersklene er opprinnelig kalibrert for ~10 yngelrammer og 24 timer
+ * liggetid. For mindre kolonier skaleres tersklene proporsjonalt ned.
+ * Hvis exposureHours er oppgitt, normaliseres antallet til per 24t.
  *
  * @param count - antall midd funnet
  * @param broodFrames - bistyrke (yngelrammer), hvis kjent
+ * @param exposureHours - hvor lenge bunnbrettet har ligget (timer), hvis kjent
  */
-export function computeRisk(count: number, broodFrames?: number | null): VarroaRisk {
+export function computeRisk(
+  count: number,
+  broodFrames?: number | null,
+  exposureHours?: number | null,
+): VarroaRisk {
+  // Normaliser til per 24t dersom liggetid er kjent
+  let normalizedCount = count;
+  if (exposureHours && exposureHours > 0) {
+    normalizedCount = count / (exposureHours / 24);
+  }
+
   let thresholds = BASE_THRESHOLDS;
 
-  if (broodFrames && broodFrames > 0 && broodFrames < 10) {
-    // Skaler tersklene proporsjonalt med koloniens størrelse
+  if (broodFrames && broodFrames > 0) {
+    // Skaler tersklene proporsjonalt med koloniens størrelse.
+    // Tersklene er kalibrert for ~10 yngelrammer.
+    //   < 10 rammer → strengere tersler (mindre koloni, samme midd = verre)
+    //   > 10 rammer → løssere tersler (større koloni, tåler mer)
     const scale = broodFrames / 10;
     thresholds = BASE_THRESHOLDS.map((t) => ({
       ...t,
-      max: t.max === Infinity ? Infinity : Math.max(1, t.max * scale),
+      max: t.max === Infinity ? Infinity : Math.max(0.5, t.max * scale),
     }));
   }
 
-  const t = thresholds.find((r) => count <= r.max) ?? thresholds[thresholds.length - 1];
+  const t = thresholds.find((r) => normalizedCount <= r.max) ?? thresholds[thresholds.length - 1];
   const meta = RISK_META[t.level];
 
   // Tilpass advarsel basert på koloniens størrelse
   let advice = t.advice;
   if (broodFrames && broodFrames > 0) {
     const bees = estimateBeePopulation(broodFrames);
-    const ratio = bees > 0 ? (count / bees) * 1000 : 0;
+    const ratio = bees > 0 ? (normalizedCount / bees) * 1000 : 0;
     if (t.level === "high") {
       advice = `Behandling anbefales! Estimert ${bees.toLocaleString("nb-NO")} bier, ~${ratio.toFixed(1)} midd per 1000 bier. Dette er en AI-forutsigelse, ikke et medisinsk råd. Rådfør deg med kursvenn.`;
     } else if (t.level === "moderate") {
@@ -76,6 +97,8 @@ export function computeRisk(count: number, broodFrames?: number | null): VarroaR
     } else {
       advice = `Lavt antall midd. Estimert ${bees.toLocaleString("nb-NO")} bier. Fortsett overvåking.`;
     }
+  } else if (exposureHours && exposureHours > 0) {
+    advice = `${advice} (Normalisert til ${normalizedCount.toFixed(1)} midd per 24t, målt over ${exposureHours.toFixed(1)}t).`;
   }
 
   return { level: t.level, label: meta.label, color: meta.color, advice };
@@ -108,6 +131,8 @@ export function averageConfidence(
  *                    inspeksjonsflyten.
  * @param broodFrames - (valgfritt) bistyrke (yngelrammer) for å justere
  *                      risikovurderingen etter koloniens størrelse.
+ * @param exposureHours - (valgfritt) hvor lenge bunnbrettet har ligget (timer)
+ *                        for å normalisere midd-antallet til per 24t.
  * @returns `VarroaScanResult` med risiko og konfidens
  * @throws Error hvis API-et svarer med feil
  */
@@ -115,6 +140,7 @@ export async function scanVarroaImage(
   imageUrl: string,
   imagePath?: string,
   broodFrames?: number | null,
+  exposureHours?: number | null,
 ): Promise<VarroaScanResult> {
   const body: Record<string, string> = { imageUrl };
   if (imagePath) body.imagePath = imagePath;
@@ -146,7 +172,7 @@ export async function scanVarroaImage(
     boxes,
     modelVersion: String(data?.modelVersion ?? "ukjent"),
     confidence: averageConfidence(boxes),
-    risk: computeRisk(Number(data?.count ?? 0), broodFrames),
+    risk: computeRisk(Number(data?.count ?? 0), broodFrames, exposureHours),
     scannedAt: new Date().toISOString(),
   };
 }

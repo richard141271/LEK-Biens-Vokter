@@ -55,4 +55,26 @@ export type VarroaObservationInput = {
   treatmentContext?: Record<string, unknown> | null;
   observedAt?: string | null; // ISO; default = nå
   images?: string[] | null; // bilde-URL-er
+  // Bunnbrett-workflow
+  boardInsertedAt?: string | null; // når brettet ble satt inn
+  exposureDurationHours?: number | null; // hvor lenge brettet har ligget (timer)
+  caseId?: string | null; // hvilken bunnbrett-sak observasjonen tilhører
+};
+
+/**
+ * En bunnbrett-sak (case) — representerer én periode med bunnbrett
+ * i en kube, fra innsetting til avslutning.
+ */
+export type VarroaBoardCase = {
+  id: string;
+  hive_id: string;
+  apiary_id: string | null;
+  owner_id: string | null;
+  status: "active" | "completed" | "cancelled";
+  board_inserted_at: string;
+  bees_estimate: number | null;
+  brood_frames: number | null;
+  notes: string | null;
+  created_at: string;
+  completed_at: string | null;
 };

@@ -116,6 +116,9 @@ export async function recordVarroaObservation(
     p_treatment_context: input.treatmentContext ?? null,
     p_observed_at: input.observedAt ?? new Date().toISOString(),
     p_images: input.images ?? null,
+    p_board_inserted_at: input.boardInsertedAt ?? null,
+    p_exposure_duration_h: input.exposureDurationHours ?? null,
+    p_case_id: input.caseId ?? null,
   };
 
   const { data, error } = await supabase.rpc(

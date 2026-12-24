@@ -15,6 +15,7 @@ export type {
   VarroaRisk,
   VarroaRiskLevel,
   VarroaObservationInput,
+  VarroaBoardCase,
 } from "./types";
 
 export { scanVarroaImage, computeRisk, averageConfidence } from "./scanClient";

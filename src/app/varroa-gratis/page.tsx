@@ -41,6 +41,7 @@ export default function VarroaGratisPage() {
   const [result, setResult] = useState<ScanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [validationWarning, setValidationWarning] = useState<string | null>(null);
+  const [consent, setConsent] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = async (f: File) => {
@@ -147,12 +148,24 @@ export default function VarroaGratisPage() {
 
       <main className="p-4 max-w-3xl mx-auto space-y-6">
         {/* Informasjonsboks */}
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4">
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
           <p className="text-sm text-amber-900">
             <strong>LEK-VarroaScan™</strong> analyserer bunnbrett-bildet ditt med kunstig intelligens
             — helt gratis og uten innlogging. Bildet ditt brukes også til å forbedre modellen.
             Takk for at du bidrar! 🐝
           </p>
+          <label className="flex items-start gap-2 text-sm text-amber-900 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+              className="mt-0.5 w-4 h-4 rounded"
+            />
+            <span>
+              Jeg samtykker i at bildet mitt analyseres og lagres anonymt for å forbedre LEK-VarroaScan™.
+              Ingen personlige data knyttes til bildet.
+            </span>
+          </label>
         </div>
 
         {/* Opplaster */}
@@ -170,7 +183,8 @@ export default function VarroaGratisPage() {
             />
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-2 px-4 py-2 bg-gray-900 text-white rounded-lg font-bold hover:bg-black transition-colors"
+              disabled={!consent}
+              className="flex items-center gap-2 px-4 py-2 bg-gray-900 text-white rounded-lg font-bold hover:bg-black transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <UploadCloud className="w-5 h-5" />
               Velg bilde

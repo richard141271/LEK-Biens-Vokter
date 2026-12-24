@@ -2694,8 +2694,11 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
       // 1b. LEK-VarroaScan™ — skriv observasjon til hoveddatabasen (med full kube-kontekst)
       if (varroaScan) {
-        const observedAt = date && time ? `${date}T${time}:00` : undefined;
-        const broodFramesNum = broodFrames ? parseInt(String(broodFrames), 10) : null;
+        const { buildLocalDateTime } = await import('@/lib/task-dates');
+        const observedAt = date && time ? buildLocalDateTime(date, time) : undefined;
+        const broodFramesRaw = parseFloat(String(broodFrames || '0'));
+        // D4: broodFrames=0 betyr "ukjent" → null, ikke 0 (som ville skalert terskler feil)
+        const broodFramesNum = Number.isFinite(broodFramesRaw) && broodFramesRaw > 0 ? broodFramesRaw : null;
         const observationInput = {
           hiveId: id,
           apiaryId: String((hive as any)?.apiary_id || ''),

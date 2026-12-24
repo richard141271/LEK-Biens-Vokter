@@ -10,6 +10,7 @@ import { useOffline } from '@/context/OfflineContext';
 import { resolveAccess, getUserRole } from '@/lib/access';
 import { computeRisk } from '@/lib/varroa';
 import QuickInspectionModal from '@/components/QuickInspectionModal';
+import BottomBoardWorkflow from '@/components/BottomBoardWorkflow';
 
 export default function HiveDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const [hive, setHive] = useState<any>(null);
@@ -1258,6 +1259,9 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
             <span className="font-medium text-honey-800">Hurtig inspeksjon</span>
           </button>
 
+          {/* Bunnbrett-workflow (LEK-VarroaScan™) */}
+          {hive && <BottomBoardWorkflow hive={hive} />}
+
           <button
             onClick={() => setIsSplitModalOpen(true)}
             disabled={isOffline}
@@ -2040,10 +2044,35 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
             <h3 className="text-lg font-bold text-gray-900 mb-3 flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-amber-500" /> Varroa-historikk
             </h3>
+
+            {/* Enkel trend-graf (stolper) */}
+            {varroaObservations.length >= 2 && (
+              <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-4 mb-4">
+                <div className="text-xs font-semibold text-gray-500 uppercase mb-2">Trend (midd, siste {Math.min(10, varroaObservations.length)})</div>
+                <div className="flex items-end gap-1 h-24">
+                  {varroaObservations.slice(0, 10).reverse().map((obs: any) => {
+                    const count = Number(obs?.mite_count ?? 0);
+                    const maxCount = Math.max(...varroaObservations.slice(0, 10).map((o: any) => Number(o?.mite_count ?? 0)), 1);
+                    const height = Math.max(4, (count / maxCount) * 100);
+                    const risk = computeRisk(count, obs?.brood_frames ?? null, obs?.exposure_duration_h ?? null);
+                    const color = risk.level === 'high' ? 'bg-red-500' : risk.level === 'moderate' ? 'bg-amber-400' : 'bg-emerald-500';
+                    return (
+                      <div key={obs.id} className="flex-1 flex flex-col items-center gap-1">
+                        <div className={`w-full ${color} rounded-t`} style={{ height: `${height}%` }} title={`${count} midd`} />
+                        <div className="text-[9px] text-gray-400">
+                          {obs?.observed_at ? new Date(obs.observed_at).getDate() : ''}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="space-y-3">
               {varroaObservations.map((obs: any) => {
                 const miteCount = Number(obs?.mite_count ?? 0);
-                const risk = computeRisk(miteCount);
+                const risk = computeRisk(miteCount, obs?.brood_frames ?? null, obs?.exposure_duration_h ?? null);
                 const obsDate = obs?.observed_at || obs?.created_at;
                 const images: string[] = Array.isArray(obs?.images)
                   ? (obs.images as any[]).map((x: any) => String(x?.url || x || '')).filter(Boolean)

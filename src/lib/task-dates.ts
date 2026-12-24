@@ -14,6 +14,51 @@ export function toDateOnly(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
+/**
+ * Bygg en lokal ISO-tidsstempel (med timezone-offset) fra en datostreng
+ * (YYYY-MM-DD) og en tidstreng (HH:MM). Viktig for å unngå at Postgres
+ * timestamptz tolker tiden som UTC og skyver den med timeforskjellen.
+ *
+ * Eksempel: dato '2026-06-15', tid '14:30' i Norge (+02:00) →
+ * '2026-06-15T14:30:00+02:00'
+ */
+export function buildLocalDateTime(date: string, time: string): string {
+  // new Date() med 'YYYY-MM-DDTHH:MM' tolkes som lokal tid
+  const d = new Date(`${date}T${time}:00`);
+  // toISOString gir UTC; vi vil ha lokal offset
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const tzOffset = -d.getTimezoneOffset();
+  const sign = tzOffset >= 0 ? '+' : '-';
+  const offHours = pad(Math.floor(Math.abs(tzOffset) / 60));
+  const offMinutes = pad(Math.abs(tzOffset) % 60);
+  return `${date}T${time}:00${sign}${offHours}:${offMinutes}`;
+}
+
+/**
+ * Returnerer ISO-tidsstempel for "nå" med lokal offset (ikke UTC).
+ */
+export function nowLocalIso(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const tzOffset = -d.getTimezoneOffset();
+  const sign = tzOffset >= 0 ? '+' : '-';
+  const offHours = pad(Math.floor(Math.abs(tzOffset) / 60));
+  const offMinutes = pad(Math.abs(tzOffset) % 60);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${sign}${offHours}:${offMinutes}`;
+}
+
+/**
+ * Returnerer årstiden for en gitt dato (norsk):
+ *   vår (mars–mai), sommer (juni–august), høst (sep–nov), vinter (des–feb)
+ */
+export function getSeason(date: Date = new Date()): string {
+  const m = date.getMonth() + 1;
+  if (m >= 3 && m <= 5) return 'vår';
+  if (m >= 6 && m <= 8) return 'sommer';
+  if (m >= 9 && m <= 11) return 'høst';
+  return 'vinter';
+}
+
 /** Human-readable label for en oppgaves forfalls-type. */
 export function dueLabel(task: any): string {
   const kind = String(task?.due_kind || '').trim();
