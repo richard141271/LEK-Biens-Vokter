@@ -1251,6 +1251,8 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const [varroaError, setVarroaError] = useState<string | null>(null);
   const [varroaQuality, setVarroaQuality] = useState<ImageQualityResult | null>(null);
   const varroaFileInputRef = useRef<HTMLInputElement | null>(null);
+  const lastVarroaScanAt = useRef<number>(0);
+  const MIN_SCAN_INTERVAL_MS = 30_000;
 
   // Bunnbrett-sak (case) — en aktiv sak per kube. Bruker eksisterende
   // bistyrke (broodFrames) fra inspeksjonen som utgangspunkt.
@@ -1260,6 +1262,10 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     brood_frames: number | null;
   } | null>(null);
   const [boardInserting, setBoardInserting] = useState(false);
+  // Daglige tellinger innenfor en aktiv bunnbrett-sak
+  const [caseObservations, setCaseObservations] = useState<any[]>([]);
+  // Om siste skanning allerede er lagret som en case-observasjon (for å unngå duplikat i save-flow)
+  const [caseObservationSaved, setCaseObservationSaved] = useState(false);
   // Lyd & TTS (AudioContext, server-TTS, nettleser-tale)
   const audio = useInspectionAudio({
     isListening: voice2Listening,
@@ -1681,7 +1687,18 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           .limit(1)
           .maybeSingle();
         if (cancelled) return;
-        if (!error && data) setBoardCase(data as any);
+        if (!error && data) {
+          setBoardCase(data as any);
+          // Last eksisterende tellinger i denne saken
+          try {
+            const { data: obs } = await supabase
+              .from('varroa_observations')
+              .select('id, observed_at, mite_count, exposure_duration_h, brood_frames')
+              .eq('case_id', data.id)
+              .order('observed_at', { ascending: true });
+            if (!cancelled && obs) setCaseObservations(obs);
+          } catch {}
+        }
       } catch {}
     })();
     return () => { cancelled = true; };
@@ -2050,6 +2067,15 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   };
 
   const runVarroaScan = async (file: File) => {
+    // Beskyttelse mot dobbeltskanning: minimum 30s mellom skanninger
+    const now = Date.now();
+    if (now - lastVarroaScanAt.current < MIN_SCAN_INTERVAL_MS) {
+      const secsLeft = Math.ceil((MIN_SCAN_INTERVAL_MS - (now - lastVarroaScanAt.current)) / 1000);
+      setVarroaError(`Vennligst vent ${secsLeft}s før du skanner igjen (for å unngå dobbeltskanning av samme brett).`);
+      return;
+    }
+    lastVarroaScanAt.current = now;
+
     if (isOffline) {
       setVarroaError('LEK-VarroaScan™ krever nettforbindelse. Koble til og prøv igjen.');
       return;
@@ -2098,6 +2124,72 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         : null;
       const result = await scanVarroaImage(imageUrl, varroaPath, broodFramesNum, exposureH);
       setVarroaScan(result);
+      setCaseObservationSaved(false);
+
+      // 4b) Hvis en bunnbrett-sak er aktiv, lagre observasjonen UMIDDELBART
+      //     slik at daglige tellinger samles i saken. Brukeren kan deretter
+      //     ta nytt bilde neste dag.
+      if (boardCase) {
+        try {
+          const currentUser = await getUserWithSessionFallback(supabase);
+          const { recordVarroaObservation } = await import('@/lib/varroa');
+          const broodConditionLocal =
+            `egg:${broodEgg};larver:${broodLarvae};yngel:${broodYngel};droner:${broodDrones}` +
+            (String(broodFrames || '').trim() ? `;frames:${String(broodFrames).trim().replace(',', '.')}` : '');
+          const obsInput = {
+            hiveId: id,
+            apiaryId: String((hive as any)?.apiary_id || ''),
+            ownerId: String((hive as any)?.user_id || currentUser?.id || ''),
+            observedBy: currentUser?.id || '',
+            method: 'bunnbrett' as const,
+            miteCount: result.count,
+            confidence: result.confidence ?? null,
+            beesEstimate: null,
+            broodFrames: broodFramesNum,
+            hiveStateSnapshot: {
+              status,
+              queen_seen: queenSeen,
+              eggs_seen: eggsSeen,
+              brood_condition: broodConditionLocal,
+              honey_stores: honeyStores,
+              temperament,
+              temperature: temperature ? parseFloat(temperature) : null,
+              weather,
+              brood_egg: broodEgg,
+              brood_larvae: broodLarvae,
+              brood_yngel: broodYngel,
+              brood_drones: broodDrones,
+              brood_frames: broodFrames || null,
+            },
+            treatmentContext: { performed_actions: performedActions },
+            observedAt: result.scannedAt,
+            images: [
+              ...(imageUrl ? [imageUrl] : []),
+              ...(varroaAnnotatedUrl ? [varroaAnnotatedUrl] : []),
+            ],
+            boardInsertedAt: boardCase.board_inserted_at,
+            exposureDurationHours: exposureH,
+            caseId: boardCase.id,
+          };
+          const { observationId } = await recordVarroaObservation(supabase, obsInput);
+          setCaseObservationSaved(true);
+          setCaseObservations((prev) => [
+            ...prev,
+            {
+              id: observationId,
+              observed_at: result.scannedAt,
+              mite_count: result.count,
+              exposure_duration_h: exposureH,
+              brood_frames: broodFramesNum,
+              risk_level: result.risk.level,
+            },
+          ]);
+          announce(`${result.count} midd registrert i bunnbrett-saken.`);
+        } catch (obsErr: any) {
+          console.error('[varroa] case observation save failed:', obsErr);
+          setVarroaError(`Tellingen er gjort, men kunne ikke lagres i saken: ${obsErr?.message || 'ukjent feil'}. Prøv igjen eller lagre inspeksjonen manuelt.`);
+        }
+      }
 
       // 5) Annoter bildet (tegn bokser) og last opp det annoterte bildet.
       //    Dette gir birøkteren dokumentasjon av hva modellen fant.
@@ -2176,8 +2268,12 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     if (!boardCase) return;
     try {
       await supabase.rpc('complete_varroa_board_case', { p_case_id: boardCase.id });
+      const totalMites = caseObservations.reduce((s, o) => s + Number(o.mite_count ?? 0), 0);
+      const totalHours = boardHoursInserted;
+      const avgPerDay = totalHours > 0 ? (totalMites / (totalHours / 24)) : 0;
       setBoardCase(null);
-      announce('Bunnbrett-sak avsluttet.');
+      setCaseObservations([]);
+      announce(`Bunnbrett-sak avsluttet. Totalt ${totalMites} midd (${totalHours > 0 ? `, gjennomsnitt ${avgPerDay.toFixed(1)} per døgn` : ''}).`);
     } catch (e: any) {
       console.error('[varroa] complete board case failed:', e);
       setVarroaError(`Kunne ikke avslutte sak: ${e?.message || 'ukjent feil'}`);
@@ -2778,7 +2874,8 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       if (inspectionError) throw inspectionError;
 
       // 1b. LEK-VarroaScan™ — skriv observasjon til hoveddatabasen (med full kube-kontekst)
-      if (varroaScan) {
+      //     Hopp over hvis observasjonen allerede er lagret umiddelbart i bunnbrett-saken.
+      if (varroaScan && !caseObservationSaved) {
         const { buildLocalDateTime } = await import('@/lib/task-dates');
         const observedAt = date && time ? buildLocalDateTime(date, time) : undefined;
         const broodFramesRaw = parseFloat(String(broodFrames || '0'));
@@ -3822,7 +3919,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                   </button>
                 )}
 
-                {/* Aktiv bunnbrett-sak → grønn boks med eksponeringstid */}
+                {/* Aktiv bunnbrett-sak → grønn boks med eksponeringstid, bildeknapp og daglige tellinger */}
                 {boardCase && !varroaScan && !varroaLoading && (
                   <div className="bg-emerald-50 border border-emerald-300 rounded-lg p-3 space-y-2">
                     <div className="flex items-center justify-between">
@@ -3856,6 +3953,88 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                         {parseFloat(broodFrames || '0') > 0 ? `${broodFrames} rammer yngel` : 'ikke oppgitt'}
                       </strong>
                     </p>
+                    {/* Bildeknapp for å telle midd på bunnbrettet (innenfor saken) */}
+                    <div className="flex items-center gap-2 flex-wrap pt-1">
+                      <label className="cursor-pointer flex items-center gap-2 px-3 py-2 border border-emerald-400 bg-white rounded-lg hover:bg-emerald-100 transition-colors">
+                        <ImageIcon className="w-4 h-4 text-emerald-700" />
+                        <span className="text-sm font-medium text-emerald-900">Ta bilde av bunnbrett</span>
+                        <input
+                          ref={varroaFileInputRef}
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          onChange={handleVarroaFileChange}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                    {/* Daglige tellinger i denne saken */}
+                    {caseObservations.length > 0 && (
+                      <div className="border-t border-emerald-200 pt-2 mt-1">
+                        <div className="text-[11px] font-semibold text-emerald-800 mb-1">
+                          Tellinger ({caseObservations.length} stk)
+                        </div>
+                        <div className="space-y-1">
+                          {caseObservations.map((obs, idx) => {
+                            const dayNum = Math.floor(
+                              (new Date(obs.observed_at).getTime() - new Date(boardCase.board_inserted_at).getTime())
+                                / (1000 * 60 * 60 * 24)
+                            ) + 1;
+                            const expH = Number(obs.exposure_duration_h ?? 0);
+                            return (
+                              <div key={obs.id} className="flex items-center justify-between text-xs text-emerald-800">
+                                <span>
+                                  Dag {dayNum > 0 ? dayNum : idx + 1}:{' '}
+                                  <strong>{obs.mite_count} midd</strong>
+                                  {expH > 0 ? ` (${expH.toFixed(1)}t)` : ''}
+                                </span>
+                                <span className="text-emerald-600">
+                                  {new Date(obs.observed_at).toLocaleDateString('nb-NO')}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                        <div className="text-[11px] font-semibold text-emerald-900 mt-1 pt-1 border-t border-emerald-200">
+                          Totalt: {caseObservations.reduce((s, o) => s + Number(o.mite_count ?? 0), 0)} midd
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Etter skanning i sak: vis resultat + mulighet til ny telling */}
+                {boardCase && varroaScan && !varroaLoading && (
+                  <div className="bg-emerald-50 border border-emerald-300 rounded-lg p-3 space-y-2">
+                    <div className="flex items-baseline gap-3">
+                      <div className="text-3xl font-extrabold text-emerald-900">
+                        {varroaScan.count}
+                      </div>
+                      <div className="text-xs text-emerald-700">
+                        midd (est. lav: {varroaScan.countLow} · høy: {varroaScan.countHigh})
+                      </div>
+                      <span className={`ml-auto inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${varroaScan.risk.color}`}>
+                        Risiko: {varroaScan.risk.label}
+                      </span>
+                    </div>
+                    <p className="text-xs text-emerald-800">{varroaScan.risk.advice}</p>
+                    {caseObservationSaved && (
+                      <p className="text-[11px] text-emerald-700 flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Tellingen er lagret i bunnbrett-saken.
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        clearVarroaScan();
+                        setCaseObservationSaved(false);
+                      }}
+                      className="w-full flex items-center justify-center gap-2 px-3 py-2 border border-emerald-400 bg-white hover:bg-emerald-100 rounded-lg text-sm font-semibold text-emerald-800 transition-colors"
+                    >
+                      <ImageIcon className="w-4 h-4" />
+                      Ny telling (ta nytt bilde)
+                    </button>
                   </div>
                 )}
 

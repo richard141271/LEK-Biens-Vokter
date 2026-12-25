@@ -81,7 +81,7 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
   // Print State
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [printFilter, setPrintFilter] = useState<{
-      limit: 'last5' | 'all' | 'dateRange',
+      limit: 'last5' | 'all' | 'dateRange' | 'varroa',
       dateRange: { start: string, end: string }
   }>({
       limit: 'last5',
@@ -1983,6 +1983,7 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
         </div>
 
         {/* Inspections History - Print View */}
+        {printFilter.limit !== 'varroa' && (
         <div className="hidden print:block mt-6">
             <h3 className="text-lg font-bold text-black mb-4 border-b-2 border-black pb-2">INSPEKSJONSHISTORIKK</h3>
             <table className="w-full text-sm text-left">
@@ -2034,6 +2035,61 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
             </table>
             {inspections.length === 0 && <p className="text-gray-500 italic mt-2">Ingen inspeksjoner.</p>}
         </div>
+        )}
+
+        {/* Varroa-rapport - Print View */}
+        {printFilter.limit === 'varroa' && (
+        <div className="hidden print:block mt-6">
+            <h3 className="text-lg font-bold text-black mb-4 border-b-2 border-black pb-2">VARROA-RAPPORT</h3>
+            {varroaObservations.length === 0 ? (
+                <p className="text-gray-500 italic mt-2">Ingen varroa-tellinger registrert.</p>
+            ) : (
+                <>
+                    <table className="w-full text-sm text-left mb-4">
+                        <thead>
+                            <tr className="border-b border-black">
+                                <th className="py-2">Dato</th>
+                                <th className="py-2">Midd</th>
+                                <th className="py-2">Risiko</th>
+                                <th className="py-2">Metode</th>
+                                <th className="py-2">Bistyrke</th>
+                                <th className="py-2">Eksponering</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {varroaObservations.map((obs: any) => {
+                                const miteCount = Number(obs?.mite_count ?? 0);
+                                const risk = computeRisk(miteCount, obs?.brood_frames ?? null, obs?.exposure_duration_h ?? null);
+                                const obsDate = obs?.observed_at || obs?.created_at;
+                                const expH = Number(obs?.exposure_duration_h ?? 0);
+                                return (
+                                    <tr key={obs.id} className="border-b border-gray-300">
+                                        <td className="py-2 align-top">{obsDate ? new Date(obsDate).toLocaleDateString() : '-'}</td>
+                                        <td className="py-2 align-top font-bold">{miteCount}</td>
+                                        <td className="py-2 align-top">{risk.label}</td>
+                                        <td className="py-2 align-top">{obs?.method || '-'}</td>
+                                        <td className="py-2 align-top">{obs?.brood_frames != null ? `${obs.brood_frames} rammer` : '-'}</td>
+                                        <td className="py-2 align-top">{expH > 0 ? `${expH.toFixed(1)}t` : '-'}</td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                    <div className="text-sm text-gray-700 space-y-1">
+                        <div><strong>Totalt antall tellinger:</strong> {varroaObservations.length}</div>
+                        <div><strong>Totalt antall midd:</strong> {varroaObservations.reduce((s: number, o: any) => s + Number(o?.mite_count ?? 0), 0)}</div>
+                        <div><strong>Gjennomsnitt per telling:</strong> {(varroaObservations.reduce((s: number, o: any) => s + Number(o?.mite_count ?? 0), 0) / Math.max(1, varroaObservations.length)).toFixed(1)}</div>
+                        <div><strong>Høyeste risiko:</strong> {(() => {
+                            const risks = varroaObservations.map((o: any) => computeRisk(Number(o?.mite_count ?? 0), o?.brood_frames ?? null, o?.exposure_duration_h ?? null).level);
+                            if (risks.includes('high')) return 'Høy';
+                            if (risks.includes('moderate')) return 'Moderat';
+                            return 'Lav';
+                        })()}</div>
+                    </div>
+                </>
+            )}
+        </div>
+        )}
 
         {/* Varroa Observations History */}
         {varroaObservations.length > 0 && (
@@ -2471,6 +2527,7 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                 <h3 className="text-xl font-bold mb-4">Utskriftsvalg</h3>
                 
                 <div className="space-y-4 mb-6">
+                    <div className="text-xs font-semibold text-gray-400 uppercase">Inspeksjoner</div>
                     <label className="flex items-center gap-3 cursor-pointer">
                         <input 
                             type="radio"
@@ -2493,6 +2550,19 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                         <span className="text-sm">Alle inspeksjoner</span>
                     </label>
 
+                    <div className="text-xs font-semibold text-gray-400 uppercase pt-2 border-t border-gray-100">Varroa</div>
+
+                    <label className="flex items-center gap-3 cursor-pointer">
+                        <input 
+                            type="radio"
+                            name="printLimit"
+                            checked={printFilter.limit === 'varroa'}
+                            onChange={() => setPrintFilter({...printFilter, limit: 'varroa'})}
+                            className="w-4 h-4 text-honey-600"
+                        />
+                        <span className="text-sm">Varroa-rapport (alle tellingene i denne kuben)</span>
+                    </label>
+
                     <label className="flex items-center gap-3 cursor-pointer">
                         <input 
                             type="radio"
@@ -2501,7 +2571,7 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                             onChange={() => setPrintFilter({...printFilter, limit: 'dateRange'})}
                             className="w-4 h-4 text-honey-600"
                         />
-                        <span className="text-sm">Velg periode</span>
+                        <span className="text-sm">Velg periode (inspeksjoner + varroa)</span>
                     </label>
 
                     {printFilter.limit === 'dateRange' && (

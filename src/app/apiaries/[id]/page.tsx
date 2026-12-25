@@ -2,6 +2,7 @@
 
 import { createClient } from '@/utils/supabase/client';
 import { stripImageUrlsFromNotes } from '@/utils/inspection-notes';
+import { computeRisk } from '@/lib/varroa';
 import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Archive, Truck, Trash2, X, Check, ClipboardList, Edit, QrCode, Calendar, UserPlus, FileText, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
@@ -103,7 +104,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
   const [rsvpSizes, setRsvpSizes] = useState('');
 
   // Print State
-  const [printLayout, setPrintLayout] = useState<'cards' | 'list' | 'qr' | null>(null);
+  const [printLayout, setPrintLayout] = useState<'cards' | 'list' | 'qr' | 'varroa' | null>(null);
   const [printData, setPrintData] = useState<{ [key: string]: { inspections: any[], logs: any[], qrDataUrl?: string } }>({});
   const [loadingPrintData, setLoadingPrintData] = useState(false);
   
@@ -115,6 +116,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
       includeImages: true,
       includeNotes: true,
       inspectionLimit: 'last5',
+      includeVarroa: false,
       dateRange: { start: '', end: '' }
   });
 
@@ -1490,7 +1492,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
   };
 
   // --- PRINT LOGIC ---
-  const handlePrint = async (layout: 'cards' | 'list' | 'qr', skipOptions = false) => {
+  const handlePrint = async (layout: 'cards' | 'list' | 'qr' | 'varroa', skipOptions = false) => {
     // If cards and options not skipped, open modal first
     if (layout === 'cards' && !skipOptions) {
         setIsPrintOptionsOpen(true);
@@ -1511,6 +1513,25 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
 
     const hiveIds = hivesToPrint.map(h => h.id);
     let fetchedData: any = {};
+
+    // Varroa-rapport: hent alle varroa-observasjoner for kuber i bigården
+    if (layout === 'varroa') {
+        if (hiveIds.length > 0) {
+            const { data: varroaData } = await supabase
+                .from('varroa_observations')
+                .select('*')
+                .in('hive_id', hiveIds)
+                .order('observed_at', { ascending: false });
+            fetchedData = { varroa: varroaData || [], hives: hivesToPrint };
+        } else {
+            fetchedData = { varroa: [], hives: hivesToPrint };
+        }
+        setPrintData(fetchedData);
+        setLoadingPrintData(false);
+        setPrintLayout('varroa');
+        setTimeout(() => { window.print(); }, 500);
+        return;
+    }
 
     if (hiveIds.length > 0 && layout === 'cards') {
         const { data: inspections } = await supabase
@@ -3669,6 +3690,16 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                     <label className="flex items-center gap-3 p-3 border rounded-lg hover:bg-gray-50 cursor-pointer">
                         <input 
                             type="checkbox"
+                            checked={printOptions.includeVarroa}
+                            onChange={(e) => setPrintOptions({...printOptions, includeVarroa: e.target.checked})}
+                            className="w-5 h-5 text-honey-600"
+                        />
+                        <span className="font-medium">Varroa-rapport (alle tellinger i bigården)</span>
+                    </label>
+
+                    <label className="flex items-center gap-3 p-3 border rounded-lg hover:bg-gray-50 cursor-pointer">
+                        <input 
+                            type="checkbox"
                             checked={printOptions.includeHistory}
                             onChange={(e) => setPrintOptions({...printOptions, includeHistory: e.target.checked})}
                             className="w-5 h-5 text-honey-600"
@@ -3704,7 +3735,8 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                     <button
                         onClick={() => {
                             setIsPrintOptionsOpen(false);
-                            handlePrint('cards', true);
+                            const targetLayout = printOptions.includeVarroa ? 'varroa' : 'cards';
+                            handlePrint(targetLayout, true);
                         }}
                         className="w-full bg-honey-500 text-white font-bold py-3 rounded-lg hover:bg-honey-600 mt-4"
                     >
@@ -3850,6 +3882,55 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                         })}
                 </tbody>
             </table>
+        </div>
+      )}
+
+      {/* PRINT: VARROA REPORT (apiary-wide) */}
+      {printLayout === 'varroa' && (
+        <div className="hidden print:block p-8">
+            <h1 className="text-2xl font-bold text-black mb-2">VARROA-RAPPORT</h1>
+            <p className="text-sm text-gray-600 mb-6">Bigård: {apiary?.name || ''}</p>
+
+            {((printData as any)?.varroa || []).length === 0 ? (
+                <p className="text-gray-500 italic">Ingen varroa-tellinger registrert i denne bigården.</p>
+            ) : (
+                <>
+                    <table className="w-full text-sm text-left mb-6">
+                        <thead>
+                            <tr className="border-b-2 border-black">
+                                <th className="py-2">Kube</th>
+                                <th className="py-2">Dato</th>
+                                <th className="py-2">Midd</th>
+                                <th className="py-2">Risiko</th>
+                                <th className="py-2">Bistyrke</th>
+                                <th className="py-2">Eksponering</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {((printData as any)?.varroa || []).map((obs: any) => {
+                                const miteCount = Number(obs?.mite_count ?? 0);
+                                const risk = computeRisk(miteCount, obs?.brood_frames ?? null, obs?.exposure_duration_h ?? null);
+                                const obsHive = ((printData as any)?.hives || []).find((h: any) => h.id === obs.hive_id);
+                                const expH = Number(obs?.exposure_duration_h ?? 0);
+                                return (
+                                    <tr key={obs.id} className="border-b border-gray-300">
+                                        <td className="py-2 align-top">{obsHive?.hive_number || obsHive?.name || '-'}</td>
+                                        <td className="py-2 align-top">{obs?.observed_at ? new Date(obs.observed_at).toLocaleDateString() : '-'}</td>
+                                        <td className="py-2 align-top font-bold">{miteCount}</td>
+                                        <td className="py-2 align-top">{risk.label}</td>
+                                        <td className="py-2 align-top">{obs?.brood_frames != null ? `${obs.brood_frames} rammer` : '-'}</td>
+                                        <td className="py-2 align-top">{expH > 0 ? `${expH.toFixed(1)}t` : '-'}</td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+                    <div className="text-sm text-gray-700 space-y-1">
+                        <div><strong>Totalt antall tellinger:</strong> {((printData as any)?.varroa || []).length}</div>
+                        <div><strong>Totalt antall midd:</strong> {((printData as any)?.varroa || []).reduce((s: number, o: any) => s + Number(o?.mite_count ?? 0), 0)}</div>
+                    </div>
+                </>
+            )}
         </div>
       )}
 

@@ -2,6 +2,7 @@
 
 import { createClient, getUserWithSessionFallback, withTimeout } from '@/utils/supabase/client';
 import { stripImageUrlsFromNotes } from '@/utils/inspection-notes';
+import { computeRisk } from '@/lib/varroa';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, Filter, Box, MapPin, Calendar, ArrowRight, Printer } from 'lucide-react';
@@ -29,7 +30,7 @@ export default function AllHivesPage() {
   // Print State
   const [selectedHives, setSelectedHives] = useState<string[]>([]);
   const [isSelectionMode, setIsSelectionMode] = useState(false);
-  const [printLayout, setPrintLayout] = useState<'cards' | 'list' | 'qr' | null>(null);
+  const [printLayout, setPrintLayout] = useState<'cards' | 'list' | 'qr' | 'varroa' | null>(null);
   const [printData, setPrintData] = useState<{ [key: string]: { inspections: any[], logs: any[] } }>({});
   const [loadingPrintData, setLoadingPrintData] = useState(false);
   
@@ -41,6 +42,7 @@ export default function AllHivesPage() {
       includeImages: true,
       includeNotes: true,
       inspectionLimit: 'last5',
+      includeVarroa: false,
       dateRange: { start: '', end: '' }
   });
 
@@ -409,7 +411,7 @@ export default function AllHivesPage() {
     await generateHiveLabelsPDF(hivesToPrint);
   };
 
-  const handlePrint = async (layout: 'cards' | 'list' | 'qr', skipOptions = false) => {
+  const handlePrint = async (layout: 'cards' | 'list' | 'qr' | 'varroa', skipOptions = false) => {
     // If cards and options not skipped, open modal first
     if (layout === 'cards' && !skipOptions) {
         setIsPrintOptionsOpen(true);
@@ -436,6 +438,24 @@ export default function AllHivesPage() {
     }
 
     const hiveIds = hivesToPrint.map(h => h.id);
+
+    // Varroa-rapport: hent alle varroa-observasjoner for valgte kuber
+    if (layout === 'varroa') {
+        if (hiveIds.length > 0) {
+            const { data: varroaData } = await supabase
+                .from('varroa_observations')
+                .select('*')
+                .in('hive_id', hiveIds)
+                .order('observed_at', { ascending: false });
+            setPrintData({ varroa: varroaData || [], hives: hivesToPrint } as any);
+        } else {
+            setPrintData({ varroa: [], hives: hivesToPrint } as any);
+        }
+        setLoadingPrintData(false);
+        setPrintLayout('varroa');
+        setTimeout(() => { window.print(); }, 500);
+        return;
+    }
 
     if (hiveIds.length > 0) {
         // Fetch inspections and logs ONLY if not QR mode (QR mode doesn't need them)
@@ -695,6 +715,57 @@ export default function AllHivesPage() {
 
   return (
     <div className="min-h-screen bg-gray-50 pb-24 print:bg-white print:pb-0">
+      {/* PRINT: VARROA REPORT (all selected hives) */}
+      {printLayout === 'varroa' && (
+        <div className="hidden print:block p-8">
+          <h1 className="text-2xl font-bold text-black mb-2">VARROA-RAPPORT</h1>
+          <p className="text-sm text-gray-600 mb-6">Alle kuber</p>
+
+          {((printData as any)?.varroa || []).length === 0 ? (
+            <p className="text-gray-500 italic">Ingen varroa-tellinger registrert for valgte kuber.</p>
+          ) : (
+            <>
+              <table className="w-full text-sm text-left mb-6">
+                <thead>
+                  <tr className="border-b-2 border-black">
+                    <th className="py-2">Kube</th>
+                    <th className="py-2">Bigård</th>
+                    <th className="py-2">Dato</th>
+                    <th className="py-2">Midd</th>
+                    <th className="py-2">Risiko</th>
+                    <th className="py-2">Bistyrke</th>
+                    <th className="py-2">Eksponering</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {((printData as any)?.varroa || []).map((obs: any) => {
+                    const miteCount = Number(obs?.mite_count ?? 0);
+                    const risk = computeRisk(miteCount, obs?.brood_frames ?? null, obs?.exposure_duration_h ?? null);
+                    const obsHive = ((printData as any)?.hives || []).find((h: any) => h.id === obs.hive_id);
+                    const expH = Number(obs?.exposure_duration_h ?? 0);
+                    return (
+                      <tr key={obs.id} className="border-b border-gray-300">
+                        <td className="py-2 align-top">{obsHive?.hive_number || obsHive?.name || '-'}</td>
+                        <td className="py-2 align-top">{obsHive?.apiaries?.name || '-'}</td>
+                        <td className="py-2 align-top">{obs?.observed_at ? new Date(obs.observed_at).toLocaleDateString() : '-'}</td>
+                        <td className="py-2 align-top font-bold">{miteCount}</td>
+                        <td className="py-2 align-top">{risk.label}</td>
+                        <td className="py-2 align-top">{obs?.brood_frames != null ? `${obs.brood_frames} rammer` : '-'}</td>
+                        <td className="py-2 align-top">{expH > 0 ? `${expH.toFixed(1)}t` : '-'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              <div className="text-sm text-gray-700 space-y-1">
+                <div><strong>Totalt antall tellinger:</strong> {((printData as any)?.varroa || []).length}</div>
+                <div><strong>Totalt antall midd:</strong> {((printData as any)?.varroa || []).reduce((s: number, o: any) => s + Number(o?.mite_count ?? 0), 0)}</div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       {/* Print Content (Hidden on Screen) */}
       {printLayout && (
         <div className="hidden print:block p-8">
@@ -1205,6 +1276,19 @@ export default function AllHivesPage() {
             <div className="bg-white rounded-xl p-6 w-full max-w-sm">
                 <h3 className="text-xl font-bold mb-4">Utskriftsvalg</h3>
                 <div className="space-y-3 mb-6">
+                    <label className="flex items-center gap-3 p-3 border rounded-lg hover:bg-gray-50 cursor-pointer">
+                        <input 
+                            type="checkbox"
+                            checked={printOptions.includeVarroa}
+                            onChange={e => setPrintOptions({...printOptions, includeVarroa: e.target.checked})}
+                            className="w-5 h-5 text-honey-600 rounded"
+                        />
+                        <div className="flex-1">
+                            <div className="font-bold">Varroa-rapport</div>
+                            <div className="text-xs text-gray-500">Alle varroa-tellinger for valgte kuber</div>
+                        </div>
+                    </label>
+
                     <div className="border rounded-lg overflow-hidden">
                         <label className="flex items-center gap-3 p-3 hover:bg-gray-50 cursor-pointer">
                             <input 
@@ -1325,7 +1409,8 @@ export default function AllHivesPage() {
                     <button
                         onClick={() => {
                             setIsPrintOptionsOpen(false);
-                            handlePrint('cards', true);
+                            const targetLayout = printOptions.includeVarroa ? 'varroa' : 'cards';
+                            handlePrint(targetLayout, true);
                         }}
                         className="flex-1 py-2 bg-honey-500 hover:bg-honey-600 text-white font-bold rounded-lg flex items-center justify-center gap-2"
                     >
