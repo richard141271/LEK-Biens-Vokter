@@ -10,7 +10,6 @@ import { useOffline } from '@/context/OfflineContext';
 import { resolveAccess, getUserRole } from '@/lib/access';
 import { computeRisk } from '@/lib/varroa';
 import QuickInspectionModal from '@/components/QuickInspectionModal';
-import BottomBoardWorkflow from '@/components/BottomBoardWorkflow';
 
 export default function HiveDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const [hive, setHive] = useState<any>(null);
@@ -1258,9 +1257,6 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
             <Zap className="w-8 h-8 text-honey-600" />
             <span className="font-medium text-honey-800">Hurtig inspeksjon</span>
           </button>
-
-          {/* Bunnbrett-workflow (LEK-VarroaScan™) */}
-          {hive && <BottomBoardWorkflow hive={hive} />}
 
           <button
             onClick={() => setIsSplitModalOpen(true)}

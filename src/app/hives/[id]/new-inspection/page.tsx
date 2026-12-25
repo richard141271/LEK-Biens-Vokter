@@ -5,7 +5,7 @@ import { useEffect, useState, useRef, useCallback, use } from 'react';
 import { useInspectionCamera } from '@/hooks/useInspectionCamera';
 import { useInspectionAudio } from '@/hooks/useInspectionAudio';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Calendar, Cloud, Thermometer, Info, ClipboardList, Image as ImageIcon, X, Camera, Bug, Sparkles, ChevronDown, ChevronUp, Pencil } from 'lucide-react';
+import { ArrowLeft, Calendar, Cloud, Thermometer, Info, ClipboardList, Image as ImageIcon, X, Camera, Bug, Sparkles, ChevronDown, ChevronUp, Pencil, Clock, CheckCircle2 } from 'lucide-react';
 import { useOffline } from '@/context/OfflineContext';
 import { Voice2Engine } from '@/voice2/engine';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
@@ -1251,6 +1251,15 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const [varroaError, setVarroaError] = useState<string | null>(null);
   const [varroaQuality, setVarroaQuality] = useState<ImageQualityResult | null>(null);
   const varroaFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Bunnbrett-sak (case) — en aktiv sak per kube. Bruker eksisterende
+  // bistyrke (broodFrames) fra inspeksjonen som utgangspunkt.
+  const [boardCase, setBoardCase] = useState<{
+    id: string;
+    board_inserted_at: string;
+    brood_frames: number | null;
+  } | null>(null);
+  const [boardInserting, setBoardInserting] = useState(false);
   // Lyd & TTS (AudioContext, server-TTS, nettleser-tale)
   const audio = useInspectionAudio({
     isListening: voice2Listening,
@@ -1656,6 +1665,28 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     };
   }, []);
 
+  // Last aktiv bunnbrett-sak (hvis noen) for denne kuben.
+  useEffect(() => {
+    if (isOffline) return;
+    if (isDemoActive) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data, error } = await supabase
+          .from('varroa_board_cases')
+          .select('id, board_inserted_at, brood_frames')
+          .eq('hive_id', id)
+          .eq('status', 'active')
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (cancelled) return;
+        if (!error && data) setBoardCase(data as any);
+      } catch {}
+    })();
+    return () => { cancelled = true; };
+  }, [supabase, id, isOffline, isDemoActive]);
+
   useEffect(() => {
     if (isOffline) return;
     if (isDemoActive) return;
@@ -2059,7 +2090,13 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       // 4) Kall AI-motoren — vi sender kun URL-en (lite JSON-forespørsel).
       //    Sender også imagePath slik at analysen blir lagret i
       //    varroa_submissions og dukker opp i admin.
-      const result = await scanVarroaImage(imageUrl, varroaPath, parseFloat(broodFrames || '0') || null);
+      //    Sender broodFrames (eksisterende felt) og exposureDuration fra
+      //    aktiv bunnbrett-sak for riktig risikonormalisering.
+      const broodFramesNum = parseFloat(broodFrames || '0') || null;
+      const exposureH = boardCase
+        ? Math.max(0, (Date.now() - new Date(boardCase.board_inserted_at).getTime()) / 3_600_000)
+        : null;
+      const result = await scanVarroaImage(imageUrl, varroaPath, broodFramesNum, exposureH);
       setVarroaScan(result);
 
       // 5) Annoter bildet (tegn bokser) og last opp det annoterte bildet.
@@ -2102,6 +2139,54 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     setVarroaError(null);
     setVarroaQuality(null);
   };
+
+  // --- Bunnbrett-sak: sett inn / avslutt -----------------------------------
+  const handleInsertBoard = async () => {
+    setBoardInserting(true);
+    setVarroaError(null);
+    try {
+      const currentUser = await getUserWithSessionFallback(supabase);
+      const broodFramesRaw = parseFloat(String(broodFrames || '0'));
+      const broodFramesNum = Number.isFinite(broodFramesRaw) && broodFramesRaw > 0 ? broodFramesRaw : null;
+      const { data: caseId, error } = await supabase.rpc('start_varroa_board_case', {
+        p_hive_id: id,
+        p_apiary_id: String((hive as any)?.apiary_id || null),
+        p_owner_id: String((hive as any)?.user_id || currentUser?.id || null),
+        p_bees_estimate: null,
+        p_brood_frames: broodFramesNum,
+        p_notes: null,
+      });
+      if (error) throw error;
+      const { data: caseData } = await supabase
+        .from('varroa_board_cases')
+        .select('id, board_inserted_at, brood_frames')
+        .eq('id', caseId as string)
+        .single();
+      setBoardCase(caseData as any);
+      announce('Bunnbrett registrert.');
+    } catch (e: any) {
+      console.error('[varroa] insert board failed:', e);
+      setVarroaError(`Kunne ikke registrere bunnbrett: ${e?.message || 'ukjent feil'}`);
+    } finally {
+      setBoardInserting(false);
+    }
+  };
+
+  const handleCompleteBoardCase = async () => {
+    if (!boardCase) return;
+    try {
+      await supabase.rpc('complete_varroa_board_case', { p_case_id: boardCase.id });
+      setBoardCase(null);
+      announce('Bunnbrett-sak avsluttet.');
+    } catch (e: any) {
+      console.error('[varroa] complete board case failed:', e);
+      setVarroaError(`Kunne ikke avslutte sak: ${e?.message || 'ukjent feil'}`);
+    }
+  };
+
+  const boardHoursInserted = boardCase
+    ? Math.max(0, (Date.now() - new Date(boardCase.board_inserted_at).getTime()) / 3_600_000)
+    : 0;
 
   const uploadImage = async (file: File, opId: string, index: number): Promise<string> => {
     let demoSessionId: string | null = null;
@@ -2699,6 +2784,9 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         const broodFramesRaw = parseFloat(String(broodFrames || '0'));
         // D4: broodFrames=0 betyr "ukjent" → null, ikke 0 (som ville skalert terskler feil)
         const broodFramesNum = Number.isFinite(broodFramesRaw) && broodFramesRaw > 0 ? broodFramesRaw : null;
+        const exposureH = boardCase
+          ? Math.max(0, (Date.now() - new Date(boardCase.board_inserted_at).getTime()) / 3_600_000)
+          : null;
         const observationInput = {
           hiveId: id,
           apiaryId: String((hive as any)?.apiary_id || ''),
@@ -2733,6 +2821,9 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
             ...(varroaAnnotatedUrl ? [varroaAnnotatedUrl] : []),
             ...(allPhotos.length > 0 ? allPhotos : []),
           ],
+          boardInsertedAt: boardCase?.board_inserted_at || null,
+          exposureDurationHours: exposureH,
+          caseId: boardCase?.id || null,
         };
         try {
           const { recordVarroaObservation } = await import('@/lib/varroa');
@@ -3691,29 +3782,76 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                   )}
                 </div>
 
-                {!varroaScan && !varroaLoading && (
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <label className="cursor-pointer flex items-center gap-2 px-3 py-2 border border-amber-300 bg-white rounded-lg hover:bg-amber-50 transition-colors">
-                      <ImageIcon className="w-4 h-4 text-amber-700" />
-                      <span className="text-sm font-medium text-amber-900">Telle midd på bunnbrett</span>
-                      <input
-                        ref={varroaFileInputRef}
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        onChange={handleVarroaFileChange}
-                        className="hidden"
-                      />
-                    </label>
-                    {varroaImage && !varroaLoading && (
+                {/* Bunnbrett-workflow: ingen aktiv sak → "Sett inn"-knapp */}
+                {!boardCase && !varroaScan && !varroaLoading && (
+                  <button
+                    type="button"
+                    onClick={handleInsertBoard}
+                    disabled={boardInserting}
+                    className="w-full flex items-center justify-center gap-2 px-3 py-2.5 border border-emerald-400 bg-emerald-50 hover:bg-emerald-100 rounded-lg text-sm font-semibold text-emerald-800 transition-colors disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    {boardInserting ? 'Registrerer…' : 'Sett inn bunnbrett'}
+                  </button>
+                )}
+
+                {/* Bunnbrett-workflow: aktiv sak → grønn boks med eksponeringstid */}
+                {boardCase && !varroaScan && !varroaLoading && (
+                  <div className="bg-emerald-50 border border-emerald-300 rounded-lg p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-emerald-800">
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span className="text-sm font-semibold">Bunnbrett pågår</span>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => varroaImage && runVarroaScan(varroaImage)}
-                        className="text-xs text-amber-700 underline"
+                        onClick={handleCompleteBoardCase}
+                        className="text-[11px] text-emerald-700 hover:text-emerald-900 underline"
                       >
-                        Skann på nytt
+                        Avslutt sak
                       </button>
-                    )}
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs text-emerald-700">
+                      <Clock className="w-3.5 h-3.5" />
+                      <span>
+                        Innlagt {new Date(boardCase.board_inserted_at).toLocaleString('nb-NO')}
+                        {' · '}har ligget i {boardHoursInserted.toFixed(1)}t
+                      </span>
+                      {boardHoursInserted < 24 && (
+                        <span className="text-amber-700">
+                          ({Math.ceil(24 - boardHoursInserted)}t til anbefalt skanning)
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <label className="cursor-pointer flex items-center gap-2 px-3 py-2 border border-amber-300 bg-white rounded-lg hover:bg-amber-50 transition-colors">
+                        <ImageIcon className="w-4 h-4 text-amber-700" />
+                        <span className="text-sm font-medium text-amber-900">Telle midd på bunnbrett</span>
+                        <input
+                          ref={varroaFileInputRef}
+                          type="file"
+                          accept="image/*"
+                          capture="environment"
+                          onChange={handleVarroaFileChange}
+                          className="hidden"
+                        />
+                      </label>
+                      {varroaImage && (
+                        <button
+                          type="button"
+                          onClick={() => varroaImage && runVarroaScan(varroaImage)}
+                          className="text-xs text-amber-700 underline"
+                        >
+                          Skann på nytt
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-emerald-700">
+                      Bistyrke hentet fra feltet over:{' '}
+                      <strong>
+                        {parseFloat(broodFrames || '0') > 0 ? `${broodFrames} rammer yngel` : 'ikke oppgitt'}
+                      </strong>
+                    </p>
                   </div>
                 )}
 
