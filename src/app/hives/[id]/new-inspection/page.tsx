@@ -3782,8 +3782,35 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                   )}
                 </div>
 
-                {/* Bunnbrett-workflow: ingen aktiv sak → "Sett inn"-knapp */}
-                {!boardCase && !varroaScan && !varroaLoading && (
+                {/* Hurtigtelling: ta bilde av bunnbrett uten å registrere innsetting */}
+                {!varroaScan && !varroaLoading && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <label className="cursor-pointer flex items-center gap-2 px-3 py-2 border border-amber-300 bg-white rounded-lg hover:bg-amber-50 transition-colors">
+                      <ImageIcon className="w-4 h-4 text-amber-700" />
+                      <span className="text-sm font-medium text-amber-900">Telle midd på bunnbrett</span>
+                      <input
+                        ref={varroaFileInputRef}
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={handleVarroaFileChange}
+                        className="hidden"
+                      />
+                    </label>
+                    {varroaImage && (
+                      <button
+                        type="button"
+                        onClick={() => varroaImage && runVarroaScan(varroaImage)}
+                        className="text-xs text-amber-700 underline"
+                      >
+                        Skann på nytt
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {/* Bunnbrett-sak (behandlingskontekst): kun når det ikke er en aktiv skanning */}
+                {!varroaScan && !varroaLoading && !boardCase && (
                   <button
                     type="button"
                     onClick={handleInsertBoard}
@@ -3795,7 +3822,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                   </button>
                 )}
 
-                {/* Bunnbrett-workflow: aktiv sak → grønn boks med eksponeringstid */}
+                {/* Aktiv bunnbrett-sak → grønn boks med eksponeringstid */}
                 {boardCase && !varroaScan && !varroaLoading && (
                   <div className="bg-emerald-50 border border-emerald-300 rounded-lg p-3 space-y-2">
                     <div className="flex items-center justify-between">
@@ -3821,29 +3848,6 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                         <span className="text-amber-700">
                           ({Math.ceil(24 - boardHoursInserted)}t til anbefalt skanning)
                         </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <label className="cursor-pointer flex items-center gap-2 px-3 py-2 border border-amber-300 bg-white rounded-lg hover:bg-amber-50 transition-colors">
-                        <ImageIcon className="w-4 h-4 text-amber-700" />
-                        <span className="text-sm font-medium text-amber-900">Telle midd på bunnbrett</span>
-                        <input
-                          ref={varroaFileInputRef}
-                          type="file"
-                          accept="image/*"
-                          capture="environment"
-                          onChange={handleVarroaFileChange}
-                          className="hidden"
-                        />
-                      </label>
-                      {varroaImage && (
-                        <button
-                          type="button"
-                          onClick={() => varroaImage && runVarroaScan(varroaImage)}
-                          className="text-xs text-amber-700 underline"
-                        >
-                          Skann på nytt
-                        </button>
                       )}
                     </div>
                     <p className="text-[11px] text-emerald-700">
