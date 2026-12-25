@@ -1222,40 +1222,41 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
 
         {/* Actions (Hidden on Print) */}
         <div className="grid grid-cols-2 gap-4 print:hidden">
-          <button 
+          {/* Dobbelknapp: Ny inspeksjon | Hurtig inspeksjon */}
+          <div className="col-span-2 flex overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+            {isOffline ? (
+              <button
+                onClick={() => setOfflineInspectionOpen(true)}
+                className="flex flex-1 flex-col items-center justify-center gap-2 p-4 hover:bg-gray-50 transition-colors border-r border-gray-200"
+              >
+                <Calendar className="w-8 h-8 text-honey-500" />
+                <span className="font-medium text-gray-900">Ny inspeksjon</span>
+              </button>
+            ) : (
+              <Link
+                href={`/hives/${hive.id}/new-inspection?returnTo=${encodeURIComponent(hive?.apiary_id ? `/apiaries/${hive.apiary_id}` : `/hives/${hive.id}`)}`}
+                className="flex flex-1 flex-col items-center justify-center gap-2 p-4 hover:bg-gray-50 transition-colors border-r border-gray-200"
+              >
+                <Calendar className="w-8 h-8 text-honey-500" />
+                <span className="font-medium text-gray-900">Ny inspeksjon</span>
+              </Link>
+            )}
+            <button
+              onClick={() => setQuickInspectionOpen(true)}
+              className="flex flex-1 flex-col items-center justify-center gap-2 p-4 bg-honey-50 hover:bg-honey-100 transition-colors"
+            >
+              <Zap className="w-8 h-8 text-honey-600" />
+              <span className="font-medium text-honey-800">Hurtig inspeksjon</span>
+            </button>
+          </div>
+
+          <button
             onClick={moveHive}
             disabled={isOffline}
-            className="p-4 bg-white border border-gray-200 rounded-xl shadow-sm flex flex-col items-center justify-center gap-2 hover:bg-gray-50 transition-colors"
+            className="col-span-2 p-4 bg-white border border-gray-200 rounded-xl shadow-sm flex flex-col items-center justify-center gap-2 hover:bg-gray-50 transition-colors"
           >
             <Truck className="w-8 h-8 text-blue-500" />
             <span className="font-medium text-gray-900">Flytt kube</span>
-          </button>
-          
-          {isOffline ? (
-            <button
-              onClick={() => setOfflineInspectionOpen(true)}
-              className="p-4 bg-white border border-gray-200 rounded-xl shadow-sm flex flex-col items-center justify-center gap-2 hover:bg-gray-50 transition-colors"
-            >
-              <Calendar className="w-8 h-8 text-honey-500" />
-              <span className="font-medium text-gray-900">Ny inspeksjon</span>
-            </button>
-          ) : (
-            <Link 
-              href={`/hives/${hive.id}/new-inspection?returnTo=${encodeURIComponent(hive?.apiary_id ? `/apiaries/${hive.apiary_id}` : `/hives/${hive.id}`)}`}
-              className="p-4 bg-white border border-gray-200 rounded-xl shadow-sm flex flex-col items-center justify-center gap-2 hover:bg-gray-50 transition-colors"
-            >
-              <Calendar className="w-8 h-8 text-honey-500" />
-              <span className="font-medium text-gray-900">Ny inspeksjon</span>
-            </Link>
-          )}
-
-          {/* Hurtig inspeksjon */}
-          <button
-            onClick={() => setQuickInspectionOpen(true)}
-            className="p-4 bg-honey-50 border-2 border-honey-300 rounded-xl shadow-sm flex flex-col items-center justify-center gap-2 hover:bg-honey-100 transition-colors"
-          >
-            <Zap className="w-8 h-8 text-honey-600" />
-            <span className="font-medium text-honey-800">Hurtig inspeksjon</span>
           </button>
 
           <button
