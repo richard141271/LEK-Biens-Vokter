@@ -952,12 +952,17 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
   };
 
   const executePrint = () => {
-    setIsPrintModalOpen(false);
-    // KALL window.print() DIREKTE i klikk-handleren — IKKE i setTimeout.
-    // På iOS Safari krever window.print() en aktiv bruker-gesture; setTimeout
-    // bryter denne og printdialogen åpnes aldri på telefon. Modalen har print:hidden,
-    // så den vises ikke i utskriften selv om den fremdeles er i DOM-et øyeblikkelig.
+    // window.print() MÅ kalles direkte i klikk-handleren for å åpne
+    // printdialogen på iOS Safari. Eventuell indirektion (setTimeout,
+    // Promise, requestAnimationFrame) bryter bruker-gesturen og dialogen
+    // åpnes aldri på telefon.
+    //
+    // Modalen har print:hidden, så vi trenger IKKE å fjerne den fra DOM-et
+    // før utskrift — den vises ikke i utskriften uansett. Å kalle
+    // setIsPrintModalOpen(false) FØR window.print() kan avbryte dialogen,
+    // så vi lukker modalen ETTERPÅ med en kort forsinkelse.
     window.print();
+    setTimeout(() => setIsPrintModalOpen(false), 300);
   };
 
   const getIcon = (type: string) => {
