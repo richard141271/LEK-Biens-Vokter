@@ -29,25 +29,38 @@ export function makePrintFilename(label: string, identifier?: string): string {
 /**
  * Skriv ut hele siden (document.body) som en PDF og åpne den i en ny fane.
  *
+ * VIKTIG (iOS): `window.open()` må kalles **synkront** innenfor brukerens
+ * klikk-gesture. Hvis den kalles etter en `await`, blokkerer iOS popup-en
+ * (ingen feil, men ingenting skjer).
+ *
+ * Derfor må kallet åpne vinduet med en gang:
+ *   const printWin = window.open('', '_blank');
+ *   ...
+ *   await printPageToPdf(filename, printWin);
+ *
+ * `printPageToPdf` navigerer deretter det forhåndsåpnede vinduet til PDF-en.
+ *
  * Funksjonen simulerer print-media ved å:
  *   - Vise alle elementer med klassen `print:block`
  *   - Skjule alle elementer med klassen `print:hidden`
  *   - Skjule navigasjon/header/footer (matching globals.css @media print)
  *
- * Dette gjør at vi kan gjenbruke all eksisterende print-layout (Tailwind
- * `print:`-klasser) uten å endre DOM-strukturen, og unngå `window.print()`
- * som ikke fungerer på alle plattformer (f.eks. iOS i PWA/standalone-modus).
- *
  * Vi bruker `modern-screenshot` (ikke html2canvas) fordi den støtter moderne
  * CSS-funksjoner som `oklch()` som Tailwind v4 bruker.
  *
- * Samme mønster som "Skriv ut Skilt" som allerede fungerer på alle enheter:
- * PDF åpnes i ny fane, og iOS viser den i sin native PDF-viser der man kan
- * lagre til Filer, dele, eller skrive ut.
- *
  * @param filename Navn på PDF-filen (bruk makePrintFilename for unikt navn)
+ * @param targetWindow Et forhåndsåpnet vindu (window.open('', '_blank') kalt
+ *                     synkront i click-handleren). Hvis ikke oppgitt, åpnes
+ *                     vinduet her (fungerer kun på desktop, ikke iOS).
  */
-export async function printPageToPdf(filename: string): Promise<void> {
+export async function printPageToPdf(filename: string, targetWindow?: Window | null): Promise<void> {
+  // Hvis ingen vindu er gitt, åpne ett her (fungerer kun hvis vi er innenfor
+  // en user gesture — på iOS må kallet åpne vinduet før await).
+  const win = targetWindow ?? window.open('', '_blank');
+  if (!win) {
+    throw new Error('POPUP_BLOCKED');
+  }
+
   const canvas = await domToCanvas(document.body, {
     scale: 2,
     backgroundColor: '#ffffff',
@@ -106,10 +119,10 @@ export async function printPageToPdf(filename: string): Promise<void> {
     creator: 'LEK-Biens Vokter',
   });
 
-  // Åpne PDF i ny fane
+  // Naviger det forhåndsåpnede vinduet til PDF-en
   const blob = pdf.output('blob');
   const url = URL.createObjectURL(blob);
-  window.open(url, '_blank');
+  win.location.href = url;
 
   // Rydd opp blob URL-en etter et øyeblikk
   setTimeout(() => URL.revokeObjectURL(url), 60000);

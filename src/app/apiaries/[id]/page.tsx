@@ -1512,6 +1512,15 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
         return;
     }
 
+    // Åpne vinduet SYNKRONT innenfor klikk-gesturen (iOS blokkerer
+    // window.open() som kalles etter en await).
+    const printWin = window.open('', '_blank');
+    if (!printWin) {
+      alert('Tillat popup-vinduer for å skrive ut.');
+      setLoadingPrintData(false);
+      return;
+    }
+
     const hiveIds = hivesToPrint.map(h => h.id);
     let fetchedData: any = {};
 
@@ -1532,9 +1541,10 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
         setPrintLayout('varroa');
         await new Promise((r) => setTimeout(r, 300));
         try {
-          await printPageToPdf(makePrintFilename('Varroa-rapport', apiary?.name || 'bigard'));
+          await printPageToPdf(makePrintFilename('Varroa-rapport', apiary?.name || 'bigard'), printWin);
         } catch (e) {
           console.error(e);
+          printWin.close();
           alert('Kunne ikke generere PDF. Prøv igjen.');
         }
         return;
@@ -1581,9 +1591,10 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
     await new Promise((r) => setTimeout(r, 300));
     try {
       const label = layout === 'cards' ? 'Bikubekort' : layout === 'list' ? 'Bikube-liste' : 'Utskrift';
-      await printPageToPdf(makePrintFilename(label, apiary?.name || 'bigard'));
+      await printPageToPdf(makePrintFilename(label, apiary?.name || 'bigard'), printWin);
     } catch (e) {
       console.error(e);
+      printWin.close();
       alert('Kunne ikke generere PDF. Prøv igjen.');
     }
   };
