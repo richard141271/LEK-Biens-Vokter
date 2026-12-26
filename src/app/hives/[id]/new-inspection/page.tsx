@@ -528,9 +528,12 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   };
 
   const setPerformedMeta = (id: string, meta: PerformedAction['meta']) => {
-    setPerformedActions((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, meta: { ...(a.meta || {}), ...(meta || {}) } } : a))
-    );
+    console.error('[VARROA DEBUG] setPerformedMeta — id:', id, 'meta:', JSON.stringify(meta));
+    setPerformedActions((prev) => {
+      const next = prev.map((a) => (a.id === id ? { ...a, meta: { ...(a.meta || {}), ...(meta || {}) } } : a));
+      console.error('[VARROA DEBUG] setPerformedMeta — prev:', JSON.stringify(prev), 'next:', JSON.stringify(next));
+      return next;
+    });
   };
 
   // Bygg varroa-notat basert på manuell telling (performed_actions) og/eller LEK-VarroaScan™.
