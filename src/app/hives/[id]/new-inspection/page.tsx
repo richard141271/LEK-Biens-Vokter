@@ -544,6 +544,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       parts.push(`Varroatest${method ? ` (${method})` : ''}: ${varroaTest.meta.varroaResult} midd`);
     }
     const scan = varroaScanRef.current;
+    console.log('[DEBUG buildVarroaNotesSuffix] scan=', scan ? scan.count : 'null', 'caseId=', lastBoardCaseIdRef.current);
     if (scan) {
       parts.push(
         `LEK-VarroaScan™: ${scan.count} midd (est. lav: ${scan.countLow} · høy: ${scan.countHigh}) — risiko: ${scan.risk.label}.`
@@ -2326,6 +2327,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
   const handleCompleteBoardCase = async () => {
     if (!boardCase) return;
+    console.log('[DEBUG handleCompleteBoardCase] start. varroaScanRef=', varroaScanRef.current ? varroaScanRef.current.count : 'null', 'savingRef=', savingRef.current, 'pendingSave=', pendingSaveRef.current);
     try {
       // 1) Vent på at en eventuell pågående lagring blir ferdig.
       //    (persistInspection returnerer umiddelbart hvis savingRef=true,
@@ -2335,9 +2337,11 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         await new Promise((r) => setTimeout(r, 50));
         waited += 50;
       }
+      console.log('[DEBUG handleCompleteBoardCase] after wait saving. savingRef=', savingRef.current, 'waited=', waited);
       // 2) Avbryt eventuell køet lagring — vi skal lagre nå, med varroa-resultatet.
       pendingSaveRef.current = false;
       // 3) Lagre inspeksjonen nå (med varroa-resultat i notes).
+      console.log('[DEBUG handleCompleteBoardCase] calling persistInspection. scanRef=', varroaScanRef.current ? varroaScanRef.current.count : 'null');
       await persistInspectionRef.current?.();
       // 4) Vent på at denne lagringen faktisk blir ferdig før vi nuller refene.
       waited = 0;
@@ -2345,6 +2349,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         await new Promise((r) => setTimeout(r, 50));
         waited += 50;
       }
+      console.log('[DEBUG handleCompleteBoardCase] persist done. savingRef=', savingRef.current, 'waited=', waited);
 
       await supabase.rpc('complete_varroa_board_case', { p_case_id: boardCase.id });
       const totalMites = caseObservations.reduce((s, o) => s + Number(o.mite_count ?? 0), 0);
@@ -2513,6 +2518,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       const userId = String((hive as any)?.user_id || currentUser?.id || '');
 
       // Bygg notater med varroa-notat + eventuelle varroa-bilder (samme logikk som submitInspection)
+      console.log('[DEBUG persistInspection] before notes. scan=', varroaScanRef.current ? varroaScanRef.current.count : 'null', 'caseId=', lastBoardCaseIdRef.current);
       const notesWithVarroa = appendVarroaToNotes(notes);
       const noteImageUrls: string[] = [];
       if (scan) {
