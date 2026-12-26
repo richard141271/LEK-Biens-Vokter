@@ -2,6 +2,7 @@
 
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState, use } from 'react';
+import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, MapPin, Truck, Calendar, Activity, X, Check, Printer, ChevronDown, ChevronUp, History, AlertTriangle, Trash2, Image as ImageIcon, Pencil, Plus, Zap } from 'lucide-react';
 import Link from 'next/link';
@@ -952,10 +953,15 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
   };
 
   const executePrint = () => {
-    // MINIMAL: bare window.print(), ingen state-oppdateringer, ingen setTimeout,
-    // ingen event-lyttere. Alt annet kan avbryte printdialogen på iOS Safari.
-    // Modalen har print:hidden, så den vises ikke i utskriften selv om den
-    // fremdeles er åpen i bakgrunnen.
+    // flushSync tvinger en SYNKRON re-render slik at modalen blir fjernet
+    // fra DOM-et UMIDDELBART, før window.print() kalles. På iOS Safari må
+    // window.print() være i en direkte bruker-gesture (ingen setTimeout), og
+    // modalen må være borte for at printdialogen ikke skal blokkere.
+    // flushSync gjør state-oppdateringen synkron, så window.print() er fortsatt
+    // i samme gesture.
+    flushSync(() => {
+      setIsPrintModalOpen(false);
+    });
     window.print();
   };
 
