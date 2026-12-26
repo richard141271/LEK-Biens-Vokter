@@ -2352,8 +2352,18 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       const avgPerDay = totalHours > 0 ? (totalMites / (totalHours / 24)) : 0;
       setBoardCase(null);
       setCaseObservations([]);
-      // Tøm også skanningsresultatet slik at det ikke vises lenger
-      clearVarroaScan();
+      // Tøm UI-state for skanningen, men BEHOLD refene (varroaScanRef,
+      // varroaImageUrlRef, varroaAnnotatedUrlRef). Dette sikrer at den
+      // debouncede auto-saven (som trigges av setBoardCase(null) osv.)
+      // fortsatt skriver varroa-resultatet inn i inspections.notes.
+      // (clearVarroaScan() ville nullt refene og ført til at resultatet
+      // forsvant fra notatene.)
+      setVarroaScan(null);
+      setVarroaImage(null);
+      setVarroaImageUrl(null);
+      setVarroaAnnotatedUrl(null);
+      setVarroaError(null);
+      setVarroaQuality(null);
       setCaseObservationSaved(false);
       announce(`Bunnbrett-sak avsluttet. Totalt ${totalMites} midd (${totalHours > 0 ? `, gjennomsnitt ${avgPerDay.toFixed(1)} per døgn` : ''}).`);
     } catch (e: any) {
