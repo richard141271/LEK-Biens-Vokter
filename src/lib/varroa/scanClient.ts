@@ -31,6 +31,13 @@ const BASE_THRESHOLDS: { max: number; level: VarroaRiskLevel; advice: string }[]
   { max: Infinity, level: "high", advice: "Behandling anbefales! Dette er en AI-forutsigelse, ikke et medisinsk råd. Rådfør deg med kursvenn." },
 ];
 
+/**
+ * Minimum liggetid før vi normaliserer midd-antallet til per-24t.
+ * Under denne grensen er normaliseringen meningsløs (f.eks. 13 mid på
+ * 10 sekunder → 13 / (10/3600/24) ≈ 112 000 per døgn, absurd høyt).
+ */
+const MIN_EXPOSURE_HOURS = 6;
+
 const RISK_META: Record<VarroaRiskLevel, { label: string; color: string }> = {
   low: { label: "Lav", color: "bg-emerald-100 text-emerald-800" },
   moderate: { label: "Moderat", color: "bg-amber-100 text-amber-800" },
@@ -62,10 +69,13 @@ export function computeRisk(
   broodFrames?: number | null,
   exposureHours?: number | null,
 ): VarroaRisk {
-  // Normaliser til per 24t dersom liggetid er kjent
+  // Normaliser til per 24t KUN når brettet har ligget lenge nok til at det
+  // er meningsfylt. Under MIN_EXPOSURE_HOURS bruker vi rått antall og advarer.
+  const exposureIsValid =
+    exposureHours != null && Number.isFinite(exposureHours) && exposureHours >= MIN_EXPOSURE_HOURS;
   let normalizedCount = count;
-  if (exposureHours && exposureHours > 0) {
-    normalizedCount = count / (exposureHours / 24);
+  if (exposureIsValid) {
+    normalizedCount = count / ((exposureHours as number) / 24);
   }
 
   let thresholds = BASE_THRESHOLDS;
@@ -85,20 +95,31 @@ export function computeRisk(
   const t = thresholds.find((r) => normalizedCount <= r.max) ?? thresholds[thresholds.length - 1];
   const meta = RISK_META[t.level];
 
-  // Tilpass advarsel basert på koloniens størrelse
+  // Bruk DET SAMME tallet (normalizedCount) for både risiko og ratio,
+  // slik at "midd per 1000 bier" alltid stemmer med det viste antallet.
+  const bees = broodFrames && broodFrames > 0 ? estimateBeePopulation(broodFrames) : null;
+  const ratio = bees && bees > 0 ? (normalizedCount / bees) * 1000 : 0;
+
+  // Bygg advarsel — alltid konsistent med normalizedCount
   let advice = t.advice;
-  if (broodFrames && broodFrames > 0) {
-    const bees = estimateBeePopulation(broodFrames);
-    const ratio = bees > 0 ? (normalizedCount / bees) * 1000 : 0;
+  const shortExposure =
+    exposureHours != null && Number.isFinite(exposureHours) && exposureHours > 0 && !exposureIsValid;
+
+  if (bees) {
+    const ratioTxt = ratio.toFixed(1);
     if (t.level === "high") {
-      advice = `Behandling anbefales! Estimert ${bees.toLocaleString("nb-NO")} bier, ~${ratio.toFixed(1)} midd per 1000 bier. Dette er en AI-forutsigelse, ikke et medisinsk råd. Rådfør deg med kursvenn.`;
+      advice = `Behandling anbefales! Estimert ${bees.toLocaleString("nb-NO")} bier, ~${ratioTxt} midd per 1000 bier. Dette er en AI-forutsigelse, ikke et medisinsk råd. Rådfør deg med kursvenn.`;
     } else if (t.level === "moderate") {
-      advice = `Middels antall. Estimert ${bees.toLocaleString("nb-NO")} bier. Observer neste uke og vurder behandling.`;
+      advice = `Middels antall. Estimert ${bees.toLocaleString("nb-NO")} bier, ~${ratioTxt} midd per 1000 bier. Observer neste uke og vurder behandling.`;
     } else {
-      advice = `Lavt antall midd. Estimert ${bees.toLocaleString("nb-NO")} bier. Fortsett overvåking.`;
+      advice = `Lavt antall midd. Estimert ${bees.toLocaleString("nb-NO")} bier, ~${ratioTxt} midd per 1000 bier. Fortsett overvåking.`;
     }
-  } else if (exposureHours && exposureHours > 0) {
-    advice = `${advice} (Normalisert til ${normalizedCount.toFixed(1)} midd per 24t, målt over ${exposureHours.toFixed(1)}t).`;
+  }
+
+  if (exposureIsValid) {
+    advice += ` (Normalisert til ${normalizedCount.toFixed(1)} midd per 24t, målt over ${(exposureHours as number).toFixed(1)}t).`;
+  } else if (shortExposure) {
+    advice += ` (Brettet har bare ligget i ${(exposureHours as number).toFixed(1)}t — under ${MIN_EXPOSURE_HOURS}t normaliseres ikke tallet til per døgn. Antall vist er rå telling.)`;
   }
 
   return { level: t.level, label: meta.label, color: meta.color, advice };

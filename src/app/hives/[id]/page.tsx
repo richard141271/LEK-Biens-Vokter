@@ -1787,6 +1787,24 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                     : (performedActionsFromNotes as any);
                 const rawNotes = String(inspection?.notes || '');
                 const isSicknessReport = rawNotes.includes('[SYKDOMSMELDING]');
+                const varroaCaseId = (parsed as any)?.varroaCaseId || null;
+                const varroaScanLine = (parsed as any)?.varroaScanLine || null;
+                // Alle observasjoner som tilhører denne bunnbrett-saken
+                const caseObservations = varroaCaseId
+                  ? varroaObservations.filter((o: any) => String(o?.case_id || '') === varroaCaseId)
+                  : [];
+                const caseTotalMites = caseObservations.reduce(
+                  (s: number, o: any) => s + Number(o?.mite_count ?? 0),
+                  0,
+                );
+                const caseTotalHours = (() => {
+                  if (caseObservations.length === 0) return 0;
+                  const first = caseObservations[caseObservations.length - 1];
+                  const last = caseObservations[0];
+                  if (!first?.observed_at || !last?.observed_at) return 0;
+                  return Math.max(0, (new Date(last.observed_at).getTime() - new Date(first.observed_at).getTime()) / 3_600_000);
+                })();
+                const caseAvgPerDay = caseTotalHours > 0 ? (caseTotalMites / (caseTotalHours / 24)) : 0;
 
                 return (
                   <div 
@@ -1835,6 +1853,18 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                           <p className="text-sm text-gray-500 truncate max-w-[200px] mt-1">
                             {cleanNotes || 'Ingen notater'}
                           </p>
+                          {(varroaScanLine || varroaCaseId) && (
+                            <div className="flex items-center gap-1 mt-1">
+                              <AlertTriangle className="w-3 h-3 text-amber-500" />
+                              <span className="text-xs text-amber-700 font-medium">
+                                {varroaCaseId && caseTotalMites > 0
+                                  ? `${caseTotalMites} midd totalt`
+                                  : varroaScanLine
+                                  ? varroaScanLine.replace(/^LEK-VarroaScan™:\s*/, '')
+                                  : 'Varroa'}
+                              </span>
+                            </div>
+                          )}
                         </div>
                       </div>
                       {expandedInspectionId === inspection.id ? (
@@ -1944,6 +1974,51 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                           ) : null}
                         </div>
                       ) : null}
+                      {/* LEK-VarroaScan™ — resultat for denne inspeksjonen / bunnbrett-saken */}
+                      {(varroaScanLine || varroaCaseId) && (
+                        <div className="mt-4 bg-amber-50 border border-amber-200 p-3 rounded-lg">
+                          <div className="flex items-center gap-2 mb-2">
+                            <AlertTriangle className="w-4 h-4 text-amber-600" />
+                            <span className="text-xs font-bold text-amber-800 uppercase">LEK-VarroaScan™</span>
+                          </div>
+                          {varroaScanLine && (
+                            <p className="text-sm text-amber-900 whitespace-pre-wrap mb-2">{varroaScanLine}</p>
+                          )}
+                          {varroaCaseId && caseObservations.length > 0 && (
+                            <>
+                              <div className="text-[11px] font-semibold text-amber-800 mb-1 mt-2 border-t border-amber-200 pt-2">
+                                Tellinger i bunnbrett-saken ({caseObservations.length} stk)
+                              </div>
+                              <div className="space-y-1">
+                                {caseObservations.map((obs: any) => {
+                                  const mc = Number(obs?.mite_count ?? 0);
+                                  const r = computeRisk(mc, obs?.brood_frames ?? null, obs?.exposure_duration_h ?? null);
+                                  return (
+                                    <div key={obs.id} className="flex items-center justify-between text-xs text-amber-900">
+                                      <span>
+                                        {obs?.observed_at
+                                          ? new Date(obs.observed_at).toLocaleString('no-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+                                          : ''}
+                                        {' · '}
+                                        <strong>{mc} midd</strong>
+                                      </span>
+                                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${r.color}`}>
+                                        {r.label}
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                              <div className="mt-2 pt-2 border-t border-amber-200 text-xs text-amber-900">
+                                <div className="font-semibold">
+                                  Totalt: {caseTotalMites} midd
+                                  {caseTotalHours >= 1 ? ` · snitt ${caseAvgPerDay.toFixed(1)} per døgn` : ''}
+                                </div>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
                       {(() => {
                         const images: string[] = [];
                         if (inspection.image_url) images.push(inspection.image_url);

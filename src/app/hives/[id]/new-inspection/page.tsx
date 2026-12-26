@@ -549,6 +549,12 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         `LEK-VarroaScan™: ${scan.count} midd (est. lav: ${scan.countLow} · høy: ${scan.countHigh}) — risiko: ${scan.risk.label}.`
       );
     }
+    // Legg til case-tag slik at inspeksjonen kan kobles til bunnbrett-saken
+    // og vise alle tellinger + total i historikken.
+    const caseId = lastBoardCaseIdRef.current;
+    if (caseId) {
+      parts.push(`[[LEK_VARROA_CASE:${caseId}]]`);
+    }
     return parts.join('\n');
   };
 
@@ -1298,6 +1304,12 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const [boardInserting, setBoardInserting] = useState(false);
   // Daglige tellinger innenfor en aktiv bunnbrett-sak
   const [caseObservations, setCaseObservations] = useState<any[]>([]);
+  // Holder på siste kjente case-id selv etter at saken er avsluttet,
+  // slik at [[LEK_VARROA_CASE:id]]-taggen blir med i inspeksjonsnotatene.
+  const lastBoardCaseIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (boardCase?.id) lastBoardCaseIdRef.current = boardCase.id;
+  }, [boardCase]);
   // Om siste skanning allerede er lagret som en case-observasjon (for å unngå duplikat i save-flow)
   const [caseObservationSaved, setCaseObservationSaved] = useState(false);
   // Lyd & TTS (AudioContext, server-TTS, nettleser-tale)
