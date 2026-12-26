@@ -33,3 +33,12 @@ ts-debug.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# temp / local files (ikke del av repo)
+.github/workflows/deploy-prod.yml
+.github/workflows/deploy-staging.yml
+.trae/rules/project_rules.md.bak
+docs/handsfree-ios-feasibility.md
+lek-biens-vokter-staging-backup-*.tar.gz
+supabase/.temp/
+
