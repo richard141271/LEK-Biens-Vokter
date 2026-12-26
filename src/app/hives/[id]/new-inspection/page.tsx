@@ -532,6 +532,30 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     );
   };
 
+  // Bygg varroa-notat basert på manuell telling (performed_actions) og/eller LEK-VarroaScan™.
+  // Denne legges til i inspeksjonsnotatene slik at tellingene alltid er synlige i historikken,
+  // uavhengig av om performed_actions-blobben blir lagret riktig.
+  const buildVarroaNotesSuffix = (): string => {
+    const parts: string[] = [];
+    const varroaTest = performedActions.find((a) => a.id === 'VARROA_TEST_DONE');
+    if (varroaTest?.meta?.varroaResult) {
+      const method = varroaTest.meta.varroaMethod || '';
+      parts.push(`Varroatest${method ? ` (${method})` : ''}: ${varroaTest.meta.varroaResult} midd`);
+    }
+    if (varroaScan) {
+      parts.push(
+        `LEK-VarroaScan™: ${varroaScan.count} midd (est. lav: ${varroaScan.countLow} · høy: ${varroaScan.countHigh}) — risiko: ${varroaScan.risk.label}.`
+      );
+    }
+    return parts.join('\n');
+  };
+
+  const appendVarroaToNotes = (base: string): string => {
+    const suffix = buildVarroaNotesSuffix();
+    if (!suffix) return base;
+    return `${base}${base ? '\n' : ''}${suffix}`;
+  };
+
   /**
    * Renders sub-info (extra fields) for a performed action.
    * Returns null if the action has no sub-info or isn't selected.
@@ -2358,7 +2382,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
               honey_stores: honeyStores,
               temperament: temperament,
               performed_actions: performedActions,
-              notes: notes,
+              notes: appendVarroaToNotes(notes),
               status: status,
               temperature: temperature ? parseFloat(temperature) : null,
               weather: weather,
@@ -2419,7 +2443,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         honey_stores: honeyStores,
         temperament: temperament,
         performed_actions: performedActions,
-        notes: notes,
+        notes: appendVarroaToNotes(notes),
         status: status,
         temperature: temperature ? parseFloat(temperature) : null,
         weather: weather,
@@ -2563,7 +2587,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
               brood_condition: broodConditionToSave,
               honey_stores: honeyStores,
               temperament: temperament,
-              notes: notesWithVoiceLog,
+              notes: appendVarroaToNotes(notesWithVoiceLog),
               status: status, 
               temperature: temperature ? parseFloat(temperature) : null,
               weather: weather,
@@ -2635,7 +2659,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
               honey_stores: honeyStores,
               temperament: temperament,
               performed_actions: performedActions,
-              notes: notesWithVoiceLog,
+              notes: appendVarroaToNotes(notesWithVoiceLog),
               status: status,
               temperature: temperature ? parseFloat(temperature) : null,
               weather: weather,
@@ -2706,11 +2730,11 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
         const notesWithImages =
           allPhotos.length > 1
-            ? `${notesWithVoiceLog}${notesWithVoiceLog ? '\n' : ''}${allPhotos
+            ? `${appendVarroaToNotes(notesWithVoiceLog)}${appendVarroaToNotes(notesWithVoiceLog) ? '\n' : ''}${allPhotos
                 .slice(1)
                 .map((u, i) => `Bilde ${i + 2}: ${u}`)
                 .join('\n')}`
-            : notesWithVoiceLog;
+            : appendVarroaToNotes(notesWithVoiceLog);
         const details = `Inspeksjon utført. Status: ${status}. Temp: ${temperature}°C. ${notes ? 'Notater lagt til.' : ''}`;
         const res = await fetch('/api/demo/write/inspection', {
           method: 'POST',
@@ -2802,11 +2826,8 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
       // 1. Insert Inspection
       const baseNotes = notesWithVoiceLog;
-      // If a LEK-VarroaScan™ was run, embed the result in the inspection notes.
-      const notesWithVarroa =
-        varroaScan
-          ? `${baseNotes}${baseNotes ? '\n' : ''}LEK-VarroaScan™: ${varroaScan.count} midd (est. lav: ${varroaScan.countLow} · høy: ${varroaScan.countHigh}) — risiko: ${varroaScan.risk.label}.`
-          : baseNotes;
+      // Bygg varroa-notater (manuell telling + LEK-VarroaScan™) og legg til i inspeksjonsnotatene.
+      const notesWithVarroa = appendVarroaToNotes(baseNotes);
 
       // Collect image URLs to embed in notes (everything except the thumbnail image_url).
       // Includes: extra regular photos + varroa scan images (original + annotated).
@@ -3034,7 +3055,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                 honey_stores: honeyStores,
                 temperament: temperament,
                 performed_actions: performedActions,
-                notes: notesWithVoiceLog,
+                notes: appendVarroaToNotes(notesWithVoiceLog),
                 status: status,
                 temperature: temperature ? parseFloat(temperature) : null,
                 weather: weather,

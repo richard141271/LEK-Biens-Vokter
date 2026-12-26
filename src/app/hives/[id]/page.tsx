@@ -111,6 +111,8 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
     id: string;
     meta?: {
       feedType?: 'nodfor' | 'sukkerlake' | 'annet';
+      varroaMethod?: string;
+      varroaResult?: string;
     };
   };
 
@@ -138,6 +140,14 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
       if (t === 'nodfor') return `${base} (nødfôr)`;
       if (t === 'sukkerlake') return `${base} (sukkerlake)`;
       if (t === 'annet') return `${base} (annet)`;
+    }
+    if (a.id === 'VARROA_TEST_DONE' && a.meta?.varroaResult) {
+      const method = a.meta.varroaMethod ? `${a.meta.varroaMethod}, ` : '';
+      return `${base} (${method}${a.meta.varroaResult} midd)`;
+    }
+    if (a.id === 'VARROA_TREATED' && (a.meta?.varroaMethod || a.meta?.varroaResult)) {
+      const parts = [a.meta?.varroaMethod, a.meta?.varroaResult].filter(Boolean);
+      return `${base}${parts.length ? ` (${parts.join(', ')})` : ''}`;
     }
     return base;
   };
