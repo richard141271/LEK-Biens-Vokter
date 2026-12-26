@@ -544,6 +544,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       parts.push(`Varroatest${method ? ` (${method})` : ''}: ${varroaTest.meta.varroaResult} midd`);
     }
     const scan = varroaScanRef.current;
+    console.error('[DBG] buildVarroaNotesSuffix: scan=', scan?.count, 'varroaScanRef.current=', !!scan);
     if (scan) {
       parts.push(
         `LEK-VarroaScan™: ${scan.count} midd (est. lav: ${scan.countLow} · høy: ${scan.countHigh}) — risiko: ${scan.risk.label}.`
@@ -2246,7 +2247,9 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       // 6) Lagre inspeksjonen UMIDDELBART slik at varroa-resultatet ikke går tapt
       //    pga. stale closure i auto-save flyten.
       //    Vent et tick slik at refs er synkronisert med setVarroaScan/setVarroaAnnotatedUrl.
+      console.error('[DBG] runVarroaScan: ferdig, scan.count=', result.count, 'kaller persistInspection. varroaScanRef.current=', varroaScanRef.current?.count);
       await new Promise((r) => setTimeout(r, 0));
+      console.error('[DBG] runVarroaScan: etter 0ms timeout, varroaScanRef.current=', varroaScanRef.current?.count, 'persistInspectionRef.current?', typeof persistInspectionRef.current);
       persistInspectionRef.current?.();
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Ukjent feil';
@@ -2361,6 +2364,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     if (savingRef.current) {
       // En lagring pågår allerede; merk at vi trenger en ny lagring når denne er ferdig.
       pendingSaveRef.current = true;
+      console.error('[DBG] persistInspection: savingRef=true, satt pendingSave. varroaScanRef=', varroaScanRef.current?.count);
       return;
     }
     if (!hive) return;
@@ -2470,6 +2474,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       const notesWithImages = noteImageUrls.length > 0
         ? `${notesWithVarroa}${notesWithVarroa ? '\n' : ''}${noteImageUrls.map((u, i) => `Bilde ${i + 1}: ${u}`).join('\n')}`
         : notesWithVarroa;
+      console.error('[DBG] persistInspection: scan=', scan?.count, 'notes=', JSON.stringify(notes).slice(0, 80), 'notesWithImages=', JSON.stringify(notesWithImages).slice(0, 120), 'inspectionId=', inspectionIdRef.current);
 
       const payload: any = {
         hive_id: id,
