@@ -544,7 +544,6 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       parts.push(`Varroatest${method ? ` (${method})` : ''}: ${varroaTest.meta.varroaResult} midd`);
     }
     const scan = varroaScanRef.current;
-    console.error('[DBG2] buildVarroaNotesSuffix: scan=', scan?.count, 'hasScan=', !!scan, 'parts=', parts.length);
     if (scan) {
       parts.push(
         `LEK-VarroaScan™: ${scan.count} midd (est. lav: ${scan.countLow} · høy: ${scan.countHigh}) — risiko: ${scan.risk.label}.`
@@ -2479,7 +2478,6 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       const notesWithImages = noteImageUrls.length > 0
         ? `${notesWithVarroa}${notesWithVarroa ? '\n' : ''}${noteImageUrls.map((u, i) => `Bilde ${i + 1}: ${u}`).join('\n')}`
         : notesWithVarroa;
-      console.error('[DBG2] persistInspection: scan=', scan?.count, 'inspectionId=', inspectionIdRef.current, 'notesLen=', String(notesWithImages).length, 'notesPreview=', String(notesWithImages).slice(0, 80));
 
       const payload: any = {
         hive_id: id,
@@ -2504,15 +2502,13 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       };
 
       const currentId = inspectionIdRef.current;
-      console.error('[DBG2] persistInspection path: currentId=', currentId, 'opIdRef=', opIdRef.current);
       if (currentId) {
         // Update: prøv opp til 3 ganger ved midlertidige feil
         let updateError: any = null;
         for (let attempt = 0; attempt < 3; attempt++) {
           const { error } = await supabase.from('inspections').update(payload).eq('id', currentId);
-          if (!error) { updateError = null; console.error('[DBG2] UPDATE OK notesLen=', String(payload.notes).length); break; }
+          if (!error) { updateError = null; break; }
           updateError = error;
-          console.error('[DBG2] UPDATE attempt', attempt, 'failed:', error?.message);
           await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
         }
         if (updateError) throw updateError;
@@ -2526,18 +2522,14 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
             .insert({ id: opIdRef.current, ...payload })
             .select('id')
             .single();
-          if (!error) { insertError = null; insertedId = data?.id || null; console.error('[DBG2] INSERT OK id=', insertedId, 'notesLen=', String(payload.notes).length); break; }
+          if (!error) { insertError = null; insertedId = data?.id || null; break; }
           insertError = error;
-          console.error('[DBG2] INSERT attempt', attempt, 'failed:', error?.message, 'code=', error?.code);
-          // Hvis id allerede finnes (race), bruk den
+          // Hvis id allerede finnes (race), bruk den og gjør UPDATE i stedet
           if (String(error?.message || '').includes('duplicate') || String(error?.code || '') === '23505') {
             insertedId = opIdRef.current;
             insertError = null;
-            console.error('[DBG2] INSERT duplicate → switching to UPDATE for id=', insertedId);
-            // Race: en annen prosess har laget raden. Gjør UPDATE i stedet.
             const { error: updErr } = await supabase.from('inspections').update(payload).eq('id', insertedId);
-            if (updErr) console.error('[DBG2] race UPDATE after duplicate failed:', updErr?.message);
-            else console.error('[DBG2] race UPDATE OK notesLen=', String(payload.notes).length);
+            if (updErr) insertError = updErr;
             break;
           }
           await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
