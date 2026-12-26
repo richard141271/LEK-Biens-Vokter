@@ -1286,14 +1286,14 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const varroaFileInputRef = useRef<HTMLInputElement | null>(null);
   const lastVarroaScanAt = useRef<number>(0);
   const MIN_SCAN_INTERVAL_MS = 30_000;
-  // Refs slik at persistInspection alltid leser de NYESTE varroa-verdiene (unngår stale closure)
+  // Refs slik at persistInspection alltid leser de NYESTE varroa-verdiene (unngår stale closure).
+  // OBS: IKKE bruk useEffect for å synkronisere disse med state — det ville ført til at
+  // refene nulles når setVarroaScan(null) kalles (f.eks. ved avslutt sak), og da ville
+  // den debouncede auto-saven skrive over inspections.notes UTEN varroa-resultatet.
+  // Refene settes direkte der state endres (runVarroaScan, clearVarroaScan, osv.).
   const varroaScanRef = useRef<VarroaScanResult | null>(null);
   const varroaImageUrlRef = useRef<string | null>(null);
   const varroaAnnotatedUrlRef = useRef<string | null>(null);
-  // Sync refs med state
-  useEffect(() => { varroaScanRef.current = varroaScan; }, [varroaScan]);
-  useEffect(() => { varroaImageUrlRef.current = varroaImageUrl; }, [varroaImageUrl]);
-  useEffect(() => { varroaAnnotatedUrlRef.current = varroaAnnotatedUrl; }, [varroaAnnotatedUrl]);
 
   // Bunnbrett-sak (case) — en aktiv sak per kube. Bruker eksisterende
   // bistyrke (broodFrames) fra inspeksjonen som utgangspunkt.
