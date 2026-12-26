@@ -952,19 +952,10 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
   };
 
   const executePrint = () => {
-    // På iOS Safari MÅ window.print() være SISTE operasjon i klikk-handleren.
-    // ALLE andre operasjoner (setTimeout, state-oppdateringer, promises)
-    // kan avbryte printdialogen før den åpnes. Derfor:
-    //   1) Registrer afterprint-lytter først (vil lukke modalen når
-    //      utskriften er ferdig/avbrutt). iOS Safari støtter afterprint
-    //      (Safari 13+).
-    //   2) window.print() SOM SISTE OPERASJON — ingen ting etter dette.
-    const closeModal = () => {
-      setIsPrintModalOpen(false);
-      window.removeEventListener('afterprint', closeModal);
-    };
-    window.addEventListener('afterprint', closeModal);
-    // ⚠️ IKKE legg til NOE HER — window.print() MÅ være siste kall
+    // MINIMAL: bare window.print(), ingen state-oppdateringer, ingen setTimeout,
+    // ingen event-lyttere. Alt annet kan avbryte printdialogen på iOS Safari.
+    // Modalen har print:hidden, så den vises ikke i utskriften selv om den
+    // fremdeles er åpen i bakgrunnen.
     window.print();
   };
 
