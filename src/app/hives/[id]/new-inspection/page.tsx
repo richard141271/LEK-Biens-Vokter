@@ -2147,6 +2147,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       const { data: pub } = supabase.storage.from('inspection-images').getPublicUrl(varroaPath);
       const imageUrl = pub.publicUrl;
       setVarroaImageUrl(imageUrl);
+      varroaImageUrlRef.current = imageUrl;
 
       // 4) Kall AI-motoren — vi sender kun URL-en (lite JSON-forespørsel).
       //    Sender også imagePath slik at analysen blir lagret i
@@ -2159,6 +2160,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         : null;
       const result = await scanVarroaImage(imageUrl, varroaPath, broodFramesNum, exposureH);
       setVarroaScan(result);
+      varroaScanRef.current = result; // Sett ref UMIDDELBART slik at persistInspection ser den
       setCaseObservationSaved(false);
 
       // 4b) Hvis en bunnbrett-sak er aktiv, lagre observasjonen UMIDDELBART
@@ -2239,17 +2241,16 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         if (!annUpErr) {
           const { data: annPub } = supabase.storage.from('inspection-images').getPublicUrl(annPath);
           setVarroaAnnotatedUrl(annPub.publicUrl);
+          varroaAnnotatedUrlRef.current = annPub.publicUrl;
         }
       } catch (annErr) {
         console.warn('[varroa] annotering/opplasting feilet (resultatet er fortsatt gyldig):', annErr);
       }
 
-      // 6) Lagre inspeksjonen UMIDDELBART slik at varroa-resultatet ikke går tapt
-      //    pga. stale closure i auto-save flyten.
-      //    Vent et tick slik at refs er synkronisert med setVarroaScan/setVarroaAnnotatedUrl.
-      console.error('[DBG] runVarroaScan: ferdig, scan.count=', result.count, 'kaller persistInspection. varroaScanRef.current=', varroaScanRef.current?.count);
-      await new Promise((r) => setTimeout(r, 0));
-      console.error('[DBG] runVarroaScan: etter 0ms timeout, varroaScanRef.current=', varroaScanRef.current?.count, 'persistInspectionRef.current?', typeof persistInspectionRef.current);
+      // 6) Lagre inspeksjonen UMIDDELBART slik at varroa-resultatet ikke går tapt.
+      //    Refene er nå satt direkte (varroaScanRef.current = result), så vi kan kalle
+      //    persistInspection umiddelbart uten å vente på re-render.
+      console.error('[DBG] runVarroaScan: ferdig, scan.count=', result.count, 'varroaScanRef.current=', varroaScanRef.current?.count, 'kaller persistInspection');
       persistInspectionRef.current?.();
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Ukjent feil';
@@ -2261,6 +2262,9 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       setVarroaImage(null);
       setVarroaImageUrl(null);
       setVarroaAnnotatedUrl(null);
+      varroaScanRef.current = null;
+      varroaImageUrlRef.current = null;
+      varroaAnnotatedUrlRef.current = null;
     } finally {
       setVarroaLoading(false);
     }
@@ -2273,6 +2277,9 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     setVarroaAnnotatedUrl(null);
     setVarroaError(null);
     setVarroaQuality(null);
+    varroaScanRef.current = null;
+    varroaImageUrlRef.current = null;
+    varroaAnnotatedUrlRef.current = null;
   };
 
   // --- Bunnbrett-sak: sett inn / avslutt -----------------------------------
