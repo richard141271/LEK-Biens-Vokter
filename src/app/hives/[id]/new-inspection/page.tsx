@@ -545,6 +545,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     }
     const scan = varroaScanRef.current;
     console.error('[DBG] buildVarroaNotesSuffix: scan=', scan?.count, 'varroaScanRef.current=', !!scan);
+    fetch('/api/debug/varroa-log', { method: 'POST', body: JSON.stringify({ source: 'buildVarroaNotesSuffix', scanCount: scan?.count, hasScan: !!scan, notesLen: typeof notes !== 'undefined' ? String(notes).length : -1 }) }).catch(() => {});
     if (scan) {
       parts.push(
         `LEK-VarroaScan™: ${scan.count} midd (est. lav: ${scan.countLow} · høy: ${scan.countHigh}) — risiko: ${scan.risk.label}.`
@@ -2482,6 +2483,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         ? `${notesWithVarroa}${notesWithVarroa ? '\n' : ''}${noteImageUrls.map((u, i) => `Bilde ${i + 1}: ${u}`).join('\n')}`
         : notesWithVarroa;
       console.error('[DBG] persistInspection: scan=', scan?.count, 'notes=', JSON.stringify(notes).slice(0, 80), 'notesWithImages=', JSON.stringify(notesWithImages).slice(0, 120), 'inspectionId=', inspectionIdRef.current);
+      fetch('/api/debug/varroa-log', { method: 'POST', body: JSON.stringify({ source: 'persistInspection', scanCount: scan?.count, notesLen: String(notes).length, notesWithImagesLen: String(notesWithImages).length, notesWithImagesPreview: String(notesWithImages).slice(0, 100), inspectionId: inspectionIdRef.current }) }).catch(() => {});
 
       const payload: any = {
         hive_id: id,
