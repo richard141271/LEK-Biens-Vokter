@@ -26,6 +26,10 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const offlineQueuedRef = useRef(false);
   const savingRef = useRef(false);
   const pendingSaveRef = useRef(false);
+  // Setter til true mens vi går over til en ny inspeksjon (f.eks. "Ny telling").
+  // Suppresserer auto-save slik at vi ikke lager en tom inspeksjon når state tømmes.
+  const isStartingNewInspectionRef = useRef(false);
+
   const searchParams = useSearchParams();
   const autoVoice = searchParams.get('autoVoice');
   const isDemoParam = searchParams.get('demo') === '1';
@@ -2292,6 +2296,73 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     varroaAnnotatedUrlRef.current = null;
   };
 
+  /**
+   * "Ny telling (ta nytt bilde)":
+   * 1) Lagre gjeldende inspeksjon (med nåværende varroa-resultat) slik at denne
+   *    dagen/gjennomføringen blir en egen inspeksjon i historikken.
+   * 2) Starte en NY inspeksjon (ny ID) slik at neste skanning blir en egen rad.
+   * 3) Tømme skann/bilde/notater, men BEHOLDE form-feltene (status, yngel, osv.)
+   *    slik at birøkteren ikke må skrive alt på nytt ("arvede opplysninger").
+   */
+  const handleNewScan = async () => {
+    if (boardCase?.id) lastBoardCaseIdRef.current = boardCase.id;
+    isStartingNewInspectionRef.current = true;
+    try {
+      // Vent på at en eventuell pågående lagring blir ferdig
+      let waited = 0;
+      while (savingRef.current && waited < 15000) {
+        await new Promise((r) => setTimeout(r, 50));
+        waited += 50;
+      }
+      pendingSaveRef.current = false;
+      // Lagre nåværende inspeksjon (med varroa-resultat)
+      await persistInspectionRef.current?.();
+      // Vent til lagringen er ferdig
+      waited = 0;
+      while (savingRef.current && waited < 15000) {
+        await new Promise((r) => setTimeout(r, 50));
+        waited += 50;
+      }
+
+      // Start NY inspeksjon
+      const newOpId = crypto.randomUUID();
+      opIdRef.current = newOpId;
+      inspectionIdRef.current = null;
+      setInspectionId(null);
+      uploadedImageRef.current = null;
+
+      // Tøm skann-tilstand (state + refs)
+      setVarroaScan(null);
+      setVarroaImage(null);
+      setVarroaImageUrl(null);
+      setVarroaAnnotatedUrl(null);
+      setVarroaError(null);
+      setVarroaQuality(null);
+      varroaScanRef.current = null;
+      varroaImageUrlRef.current = null;
+      varroaAnnotatedUrlRef.current = null;
+
+      // Tøm bilder + notater
+      setSelectedImage(null);
+      setExtraImages(null);
+      setNotes('');
+      setCaseObservationSaved(false);
+
+      // Oppdater status for ny inspeksjon
+      setSaveStatus('idle');
+      announce('Ny inspeksjon klar. Du kan nå ta nytt bilde.');
+    } catch (e: any) {
+      console.error('[varroa] handleNewScan failed:', e);
+      setVarroaError(`Kunne ikke starte ny telling: ${e?.message || 'ukjent feil'}`);
+    } finally {
+      // Hold suppress aktivert litt lenger enn debounce-delayen (1,5s) slik at
+      // auto-save ikke lager en tom inspeksjon av tømt tilstand.
+      setTimeout(() => {
+        isStartingNewInspectionRef.current = false;
+      }, 2200);
+    }
+  };
+
   // --- Bunnbrett-sak: sett inn / avslutt -----------------------------------
   const handleInsertBoard = async () => {
     setBoardInserting(true);
@@ -2410,6 +2481,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const persistInspectionRef = useRef<() => Promise<void>>(async () => {});
 
   const persistInspection = async () => {
+    if (isStartingNewInspectionRef.current) return;
     if (savingRef.current) {
       // En lagring pågår allerede; merk at vi trenger en ny lagring når denne er ferdig.
       pendingSaveRef.current = true;
@@ -4154,14 +4226,11 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                         Tellingen er lagret i bunnbrett-saken.
                       </p>
                     )}
-                    {/* Dele knappene: "Ny telling" for å ta nytt bilde, "Avslutt sak" for å lukke saken direkte herfra. */}
+                    {/* Dele knappene: "Ny telling" lagrer nåværende + starter ny inspeksjon, "Avslutt sak" lukker saken direkte herfra. */}
                     <div className="space-y-2 pt-1">
                       <button
                         type="button"
-                        onClick={() => {
-                          clearVarroaScan();
-                          setCaseObservationSaved(false);
-                        }}
+                        onClick={handleNewScan}
                         className="w-full flex items-center justify-center gap-2 px-3 py-2 border border-emerald-400 bg-white hover:bg-emerald-100 rounded-lg text-sm font-semibold text-emerald-800 transition-colors"
                       >
                         <ImageIcon className="w-4 h-4" />

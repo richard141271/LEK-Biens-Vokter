@@ -1,0 +1,33 @@
+# ============================================================
+# Deploy LEK-Biens Vokter PROD til egen server
+# Kjøres ved push til main.
+#
+# Forutsetninger (sett i GitHub → Settings → Secrets):
+#   HOST       - serverens IP (37.27.216.67)
+#   SSH_USER   - brukernavn for SSH
+#   SSH_KEY    - privat SSH-nøkkel (innholdet, ikke filnavn)
+# ============================================================
+name: Deploy (prod)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          script: |
+            cd /opt/lek-apps/bv-prod
+            git pull origin main
+            cd /opt/lek-apps
+            docker compose build --build-arg GITHUB_SHA=${{ github.sha }} bv-prod
+            docker compose up -d bv-prod
+            docker image prune -f
