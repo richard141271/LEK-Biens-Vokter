@@ -952,17 +952,28 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
   };
 
   const executePrint = () => {
-    // window.print() MÅ kalles direkte i klikk-handleren for å åpne
-    // printdialogen på iOS Safari. Eventuell indirektion (setTimeout,
-    // Promise, requestAnimationFrame) bryter bruker-gesturen og dialogen
-    // åpnes aldri på telefon.
+    // window.print() MÅ være det FØRSTE som kalles DIRECT i klikk-handleren,
+    // ellers åpnes ikke printdialogen på iOS Safari (den krever en aktiv
+    // bruker-gesture). setTimeout/Promise/state-oppdatering før kallet bryter
+    // gesturen på telefoner.
     //
-    // Modalen har print:hidden, så vi trenger IKKE å fjerne den fra DOM-et
-    // før utskrift — den vises ikke i utskriften uansett. Å kalle
-    // setIsPrintModalOpen(false) FØR window.print() kan avbryte dialogen,
-    // så vi lukker modalen ETTERPÅ med en kort forsinkelse.
+    // Modalen har `print:hidden`, så den vises IKKE i utskriften — vi trenger
+    // ikke å fjerne den fra DOM-et før vi skriver ut.
     window.print();
-    setTimeout(() => setIsPrintModalOpen(false), 300);
+
+    // Lukk modalen når utskriften er ferdig (eller avbrutt). `afterprint`
+    // brukes i stedet for en blind setTimeout slik at det fungerer likt
+    // på iOS, Android og desktop uavhengig av hvor lang tid dialogen står åpen.
+    const closeModal = () => {
+      setIsPrintModalOpen(false);
+      window.removeEventListener('afterprint', closeModal);
+    };
+    window.addEventListener('afterprint', closeModal);
+
+    // Fallback: noen nettleserstøtter ikke afterprint (eldre browser).
+    // Vær forsiktig med at denne ikke fjerner modalen for tidlig på iOS.
+    // 300ms er OK fordi window.print() allerede er kalt.
+    setTimeout(closeModal, 300);
   };
 
   const getIcon = (type: string) => {
