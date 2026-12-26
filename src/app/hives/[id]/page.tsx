@@ -2,7 +2,6 @@
 
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState, use } from 'react';
-import { flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, MapPin, Truck, Calendar, Activity, X, Check, Printer, ChevronDown, ChevronUp, History, AlertTriangle, Trash2, Image as ImageIcon, Pencil, Plus, Zap } from 'lucide-react';
 import Link from 'next/link';
@@ -953,16 +952,10 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
   };
 
   const executePrint = () => {
-    // flushSync tvinger en SYNKRON re-render slik at modalen blir fjernet
-    // fra DOM-et UMIDDELBART, før window.print() kalles. På iOS Safari må
-    // window.print() være i en direkte bruker-gesture (ingen setTimeout), og
-    // modalen må være borte for at printdialogen ikke skal blokkere.
-    // flushSync gjør state-oppdateringen synkron, så window.print() er fortsatt
-    // i samme gesture.
-    flushSync(() => {
-      setIsPrintModalOpen(false);
-    });
-    window.print();
+    // window.print() kalles via <a href="javascript:window.print()"> for
+    // maksimal kompatibilitet med iOS Safari (også i PWA/standalone-modus).
+    // Modalen har print:hidden, så den vises ikke i utskriften.
+    if (typeof window !== 'undefined') window.print();
   };
 
   const getIcon = (type: string) => {
@@ -2726,13 +2719,13 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                     >
                         Avbryt
                     </button>
-                    <button
-                        onClick={executePrint}
-                        className="flex-1 py-2 bg-honey-500 hover:bg-honey-600 text-white font-bold rounded-lg flex items-center justify-center gap-2"
+                    <a
+                        href="javascript:window.print()"
+                        className="flex-1 py-2 bg-honey-500 hover:bg-honey-600 text-white font-bold rounded-lg flex items-center justify-center gap-2 text-center"
                     >
                         <Printer className="w-4 h-4" />
                         Skriv ut
-                    </button>
+                    </a>
                 </div>
             </div>
         </div>
