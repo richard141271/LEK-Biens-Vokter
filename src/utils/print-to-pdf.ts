@@ -1,4 +1,4 @@
-import html2canvas from 'html2canvas';
+import { domToCanvas } from 'modern-screenshot';
 import { jsPDF } from 'jspdf';
 
 /**
@@ -38,6 +38,9 @@ export function makePrintFilename(label: string, identifier?: string): string {
  * `print:`-klasser) uten å endre DOM-strukturen, og unngå `window.print()`
  * som ikke fungerer på alle plattformer (f.eks. iOS i PWA/standalone-modus).
  *
+ * Vi bruker `modern-screenshot` (ikke html2canvas) fordi den støtter moderne
+ * CSS-funksjoner som `oklch()` som Tailwind v4 bruker.
+ *
  * Samme mønster som "Skriv ut Skilt" som allerede fungerer på alle enheter:
  * PDF åpnes i ny fane, og iOS viser den i sin native PDF-viser der man kan
  * lagre til Filer, dele, eller skrive ut.
@@ -45,12 +48,10 @@ export function makePrintFilename(label: string, identifier?: string): string {
  * @param filename Navn på PDF-filen (bruk makePrintFilename for unikt navn)
  */
 export async function printPageToPdf(filename: string): Promise<void> {
-  const canvas = await html2canvas(document.body, {
+  const canvas = await domToCanvas(document.body, {
     scale: 2,
-    useCORS: true,
     backgroundColor: '#ffffff',
-    logging: false,
-    onclone: (clonedDoc) => {
+    onclone: (clonedDoc: Document) => {
       // Simuler print-media på den klonede DOM-en
       // 1. Vis elementer med print:block
       clonedDoc.querySelectorAll('.print\\:block').forEach((el) => {
@@ -67,7 +68,7 @@ export async function printPageToPdf(filename: string): Promise<void> {
           (el as HTMLElement).style.display = 'none';
         });
     },
-  });
+  } as any);
 
   const imgData = canvas.toDataURL('image/png');
 
