@@ -2339,6 +2339,8 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   // Auto-save: persistent opId + image upload tracking
   const opIdRef = useRef<string>(crypto.randomUUID());
   const uploadedImageRef = useRef<{ file: File; url: string } | null>(null);
+  // Ref som alltid peker til den nyeste persistInspection (unngår stale closure i pendingSave-flyten)
+  const persistInspectionRef = useRef<() => Promise<void>>(async () => {});
 
   const persistInspection = async () => {
     if (savingRef.current) {
@@ -2522,12 +2524,16 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     } finally {
       savingRef.current = false;
       // Hvis det venter en lagring (fordi en tidligere ble hoppet over), gjør den nå.
+      // Bruk ref for å sikre at vi kaller den NYESTE persistInspection (unngår stale closure).
       if (pendingSaveRef.current) {
         pendingSaveRef.current = false;
-        void persistInspection();
+        void persistInspectionRef.current();
       }
     }
   };
+
+  // Hold refen oppdatert slik at pendingSave alltid kaller den nyeste versjonen
+  persistInspectionRef.current = persistInspection;
 
   // Debounced auto-save: lagrer 1,5s etter siste endring
   useEffect(() => {

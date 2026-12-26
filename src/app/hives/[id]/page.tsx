@@ -352,12 +352,21 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
       .from('inspections')
       .select('*')
       .eq('hive_id', id)
-      .order('inspection_date', { ascending: false });
+      .order('inspection_date', { ascending: false })
+      .order('time', { ascending: false });
 
     const hasInspectionLog = Array.isArray(logsData)
       ? logsData.some((l: any) => String(l?.action || '').toUpperCase() === 'INSPEKSJON')
       : false;
     const list = Array.isArray(inspectionsData) ? inspectionsData : [];
+
+    // Sorter klient-side også (nyeste først på dato + klokkeslett)
+    const sortInspections = (arr: any[]) =>
+      [...arr].sort((a, b) => {
+        const aKey = `${a.inspection_date || ''} ${a.time || ''}`;
+        const bKey = `${b.inspection_date || ''} ${b.time || ''}`;
+        return bKey.localeCompare(aKey);
+      });
 
     if (list.length === 0 && hasInspectionLog) {
       try {
@@ -370,11 +379,12 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
           .from('inspections')
           .select('*')
           .eq('hive_id', id)
-          .order('inspection_date', { ascending: false });
-        if (repaired) setInspections(repaired);
+          .order('inspection_date', { ascending: false })
+          .order('time', { ascending: false });
+        if (repaired) setInspections(sortInspections(repaired));
       } catch {}
     } else if (inspectionsData) {
-      setInspections(inspectionsData);
+      setInspections(sortInspections(inspectionsData));
     }
 
     // Fetch Varroa observations
@@ -1794,6 +1804,9 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                         <div className="bg-gray-100 p-2 rounded-lg text-center min-w-[3rem]">
                           <div className="text-xs text-gray-500 uppercase font-bold">{new Date(inspection.inspection_date).toLocaleString('default', { month: 'short' })}</div>
                           <div className="text-lg font-bold text-gray-900">{new Date(inspection.inspection_date).getDate()}</div>
+                          {inspection.time ? (
+                            <div className="text-[10px] text-gray-500 font-medium mt-0.5">{String(inspection.time).slice(0, 5)}</div>
+                          ) : null}
                         </div>
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
