@@ -2327,9 +2327,25 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const handleCompleteBoardCase = async () => {
     if (!boardCase) return;
     try {
-      // Lagre inspeksjonen FØR vi avslutter saken, slik at siste
-      // skanningsresultat blir med i inspections.notes.
+      // 1) Vent på at en eventuell pågående lagring blir ferdig.
+      //    (persistInspection returnerer umiddelbart hvis savingRef=true,
+      //    slik at vi må vente på at låsen slippes.)
+      let waited = 0;
+      while (savingRef.current && waited < 15000) {
+        await new Promise((r) => setTimeout(r, 50));
+        waited += 50;
+      }
+      // 2) Avbryt eventuell køet lagring — vi skal lagre nå, med varroa-resultatet.
+      pendingSaveRef.current = false;
+      // 3) Lagre inspeksjonen nå (med varroa-resultat i notes).
       await persistInspectionRef.current?.();
+      // 4) Vent på at denne lagringen faktisk blir ferdig før vi nuller refene.
+      waited = 0;
+      while (savingRef.current && waited < 15000) {
+        await new Promise((r) => setTimeout(r, 50));
+        waited += 50;
+      }
+
       await supabase.rpc('complete_varroa_board_case', { p_case_id: boardCase.id });
       const totalMites = caseObservations.reduce((s, o) => s + Number(o.mite_count ?? 0), 0);
       const totalHours = boardHoursInserted;
