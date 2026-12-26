@@ -5,7 +5,7 @@ import { useEffect, useState, useRef, useCallback, use } from 'react';
 import { useInspectionCamera } from '@/hooks/useInspectionCamera';
 import { useInspectionAudio } from '@/hooks/useInspectionAudio';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Calendar, Cloud, Thermometer, Info, ClipboardList, Image as ImageIcon, X, Camera, Bug, Sparkles, ChevronDown, ChevronUp, Pencil, Clock, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Calendar, Cloud, Thermometer, Info, ClipboardList, Image as ImageIcon, X, Camera, Bug, Sparkles, ChevronDown, ChevronUp, Pencil, Clock, CheckCircle2, XCircle } from 'lucide-react';
 import { useOffline } from '@/context/OfflineContext';
 import { Voice2Engine } from '@/voice2/engine';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
@@ -2327,12 +2327,18 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const handleCompleteBoardCase = async () => {
     if (!boardCase) return;
     try {
+      // Lagre inspeksjonen FØR vi avslutter saken, slik at siste
+      // skanningsresultat blir med i inspections.notes.
+      await persistInspectionRef.current?.();
       await supabase.rpc('complete_varroa_board_case', { p_case_id: boardCase.id });
       const totalMites = caseObservations.reduce((s, o) => s + Number(o.mite_count ?? 0), 0);
       const totalHours = boardHoursInserted;
       const avgPerDay = totalHours > 0 ? (totalMites / (totalHours / 24)) : 0;
       setBoardCase(null);
       setCaseObservations([]);
+      // Tøm også skanningsresultatet slik at det ikke vises lenger
+      clearVarroaScan();
+      setCaseObservationSaved(false);
       announce(`Bunnbrett-sak avsluttet. Totalt ${totalMites} midd (${totalHours > 0 ? `, gjennomsnitt ${avgPerDay.toFixed(1)} per døgn` : ''}).`);
     } catch (e: any) {
       console.error('[varroa] complete board case failed:', e);
@@ -4101,7 +4107,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                   </div>
                 )}
 
-                {/* Etter skanning i sak: vis resultat + mulighet til ny telling */}
+                {/* Etter skanning i sak: vis resultat + mulighet til ny telling ELLER avslutt sak */}
                 {boardCase && varroaScan && !varroaLoading && (
                   <div className="bg-emerald-50 border border-emerald-300 rounded-lg p-3 space-y-2">
                     <div className="flex items-baseline gap-3">
@@ -4122,17 +4128,28 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                         Tellingen er lagret i bunnbrett-saken.
                       </p>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        clearVarroaScan();
-                        setCaseObservationSaved(false);
-                      }}
-                      className="w-full flex items-center justify-center gap-2 px-3 py-2 border border-emerald-400 bg-white hover:bg-emerald-100 rounded-lg text-sm font-semibold text-emerald-800 transition-colors"
-                    >
-                      <ImageIcon className="w-4 h-4" />
-                      Ny telling (ta nytt bilde)
-                    </button>
+                    {/* Dele knappene: "Ny telling" for å ta nytt bilde, "Avslutt sak" for å lukke saken direkte herfra. */}
+                    <div className="space-y-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          clearVarroaScan();
+                          setCaseObservationSaved(false);
+                        }}
+                        className="w-full flex items-center justify-center gap-2 px-3 py-2 border border-emerald-400 bg-white hover:bg-emerald-100 rounded-lg text-sm font-semibold text-emerald-800 transition-colors"
+                      >
+                        <ImageIcon className="w-4 h-4" />
+                        Ny telling (ta nytt bilde)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCompleteBoardCase}
+                        className="w-full flex items-center justify-center gap-2 px-3 py-2 border border-red-400 bg-red-50 hover:bg-red-100 rounded-lg text-sm font-semibold text-red-800 transition-colors"
+                      >
+                        <XCircle className="w-4 h-4" />
+                        Avslutt sak
+                      </button>
+                    </div>
                   </div>
                 )}
 
