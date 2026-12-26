@@ -18,7 +18,7 @@ import {
   validateVarroaImage,
   annotateVarroaImage,
 } from '@/lib/varroa/imageProcessing';
-import { computeRisk } from '@/lib/varroa/scanClient';
+
 import VarroaKnowledgePanel from '@/components/VarroaKnowledgePanel';
 
 type ScanBox = { x: number; y: number; width: number; height: number; confidence: number };
@@ -130,7 +130,6 @@ export default function VarroaGratisPage() {
     fileInputRef.current?.click();
   };
 
-  const risk = result ? computeRisk(result.count) : null;
   const lowQuality = result ? result.qualityScore < 0.4 : false;
 
   return (
@@ -238,28 +237,6 @@ export default function VarroaGratisPage() {
                     Sikkerhetsintervall: {result.countLow}–{result.countHigh}
                   </div>
 
-                  {risk && (
-                    <div
-                      className={`p-3 rounded-lg border flex items-start gap-2 ${
-                        risk.level === 'low'
-                          ? 'bg-green-50 border-green-200 text-green-800'
-                          : risk.level === 'moderate'
-                            ? 'bg-amber-50 border-amber-200 text-amber-800'
-                            : 'bg-red-50 border-red-200 text-red-800'
-                      }`}
-                    >
-                      {risk.level === 'low' ? (
-                        <CheckCircle className="w-5 h-5 shrink-0" />
-                      ) : (
-                        <AlertTriangle className="w-5 h-5 shrink-0" />
-                      )}
-                      <div>
-                        <div className="text-sm font-bold">Risiko: {risk.label}</div>
-                        <div className="text-xs mt-0.5">{risk.advice}</div>
-                      </div>
-                    </div>
-                  )}
-
                   {lowQuality && (
                     <div className="p-3 rounded-lg border bg-orange-50 border-orange-200 text-orange-800 flex items-start gap-2">
                       <AlertTriangle className="w-5 h-5 shrink-0" />
@@ -281,7 +258,7 @@ export default function VarroaGratisPage() {
 
             {result && (
               <div className="mt-4">
-                <VarroaKnowledgePanel count={result.count} riskLevel={risk?.level} />
+                <VarroaKnowledgePanel count={result.count} />
               </div>
             )}
           </div>
@@ -315,6 +292,10 @@ export default function VarroaGratisPage() {
                   <li className="flex items-center gap-2">
                     <CheckCircle className="w-4 h-4" />
                     Ingen ventetid mellom skanninger
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle className="w-4 h-4" />
+                    Få risikovurdering og gode råd
                   </li>
                 </ul>
                 <div className="flex gap-3">
