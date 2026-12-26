@@ -528,12 +528,9 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   };
 
   const setPerformedMeta = (id: string, meta: PerformedAction['meta']) => {
-    console.error('[VARROA DEBUG] setPerformedMeta — id:', id, 'meta:', JSON.stringify(meta));
-    setPerformedActions((prev) => {
-      const next = prev.map((a) => (a.id === id ? { ...a, meta: { ...(a.meta || {}), ...(meta || {}) } } : a));
-      console.error('[VARROA DEBUG] setPerformedMeta — prev:', JSON.stringify(prev), 'next:', JSON.stringify(next));
-      return next;
-    });
+    setPerformedActions((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, meta: { ...(a.meta || {}), ...(meta || {}) } } : a))
+    );
   };
 
   // Bygg varroa-notat basert på manuell telling (performed_actions) og/eller LEK-VarroaScan™.
@@ -542,7 +539,6 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const buildVarroaNotesSuffix = (): string => {
     const parts: string[] = [];
     const varroaTest = performedActions.find((a) => a.id === 'VARROA_TEST_DONE');
-    console.error('[VARROA DEBUG] buildVarroaNotesSuffix — performedActions:', JSON.stringify(performedActions), 'varroaTest:', JSON.stringify(varroaTest), 'varroaScan:', varroaScan ? JSON.stringify(varroaScan) : 'null');
     if (varroaTest?.meta?.varroaResult) {
       const method = varroaTest.meta.varroaMethod || '';
       parts.push(`Varroatest${method ? ` (${method})` : ''}: ${varroaTest.meta.varroaResult} midd`);
@@ -552,9 +548,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         `LEK-VarroaScan™: ${varroaScan.count} midd (est. lav: ${varroaScan.countLow} · høy: ${varroaScan.countHigh}) — risiko: ${varroaScan.risk.label}.`
       );
     }
-    const result = parts.join('\n');
-    console.error('[VARROA DEBUG] buildVarroaNotesSuffix — result:', JSON.stringify(result));
-    return result;
+    return parts.join('\n');
   };
 
   const appendVarroaToNotes = (base: string): string => {
@@ -2347,7 +2341,6 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const uploadedImageRef = useRef<{ file: File; url: string } | null>(null);
 
   const persistInspection = async () => {
-    console.error('[VARROA DEBUG] persistInspection called — savingRef:', savingRef.current, 'hive:', !!hive, 'isDemo:', isDemoActive, 'isOffline:', isOffline);
     if (savingRef.current) {
       // En lagring pågår allerede; merk at vi trenger en ny lagring når denne er ferdig.
       pendingSaveRef.current = true;
@@ -2436,10 +2429,27 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         }
       }
 
+      // Hvis vanlig inspeksjonsbilde mangler men en LEK-VarroaScan™ er gjort,
+      // bruk det markerte varroa-bildet som miniatyrbilde slik at det vises i historikken.
+      if (!imageUrl && varroaScan) {
+        imageUrl = varroaAnnotatedUrl || varroaImageUrl || null;
+      }
+
       const isDeadStatus = String(status || '').trim().toLowerCase() === 'død';
       const hiveStatusToSave = isDeadStatus ? 'Død' : status;
 
       const userId = String((hive as any)?.user_id || currentUser?.id || '');
+
+      // Bygg notater med varroa-notat + eventuelle varroa-bilder (samme logikk som submitInspection)
+      const notesWithVarroa = appendVarroaToNotes(notes);
+      const noteImageUrls: string[] = [];
+      if (varroaScan) {
+        if (varroaImageUrl) noteImageUrls.push(varroaImageUrl);
+        if (varroaAnnotatedUrl) noteImageUrls.push(varroaAnnotatedUrl);
+      }
+      const notesWithImages = noteImageUrls.length > 0
+        ? `${notesWithVarroa}${notesWithVarroa ? '\n' : ''}${noteImageUrls.map((u, i) => `Bilde ${i + 1}: ${u}`).join('\n')}`
+        : notesWithVarroa;
 
       const payload: any = {
         hive_id: id,
@@ -2455,7 +2465,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         honey_stores: honeyStores,
         temperament: temperament,
         performed_actions: performedActions,
-        notes: appendVarroaToNotes(notes),
+        notes: notesWithImages,
         status: status,
         temperature: temperature ? parseFloat(temperature) : null,
         weather: weather,
@@ -2464,7 +2474,6 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       };
 
       const currentId = inspectionIdRef.current;
-      console.error('[VARROA DEBUG] persist — payload.notes:', JSON.stringify(payload.notes), 'payload.performed_actions:', JSON.stringify(payload.performed_actions), 'currentId:', currentId);
       if (currentId) {
         // Update: prøv opp til 3 ganger ved midlertidige feil
         let updateError: any = null;
@@ -2522,7 +2531,6 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
   // Debounced auto-save: lagrer 1,5s etter siste endring
   useEffect(() => {
-    console.error('[VARROA DEBUG] autosave useEffect — loading:', loading, 'hive:', !!hive, 'performedActions:', JSON.stringify(performedActions), 'notes:', JSON.stringify(notes));
     if (loading || isDemoActive || !hive) return;
     // Todronning drift bruker manuell lagring (side 1 → side 2)
     if (Boolean((hive as any)?.two_queen_drift)) return;
@@ -2536,6 +2544,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
     broodYngel, broodDrones, broodFrames, honeyStores, temperament, notes,
     performedActions, date, time, temperature, weather, weatherPlace,
     selectedImage, queenSide,
+    varroaScan, varroaAnnotatedUrl, varroaImageUrl,
   ]);
 
   // Lagre før av navigasjon (flush siste endringer)
