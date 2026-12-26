@@ -543,9 +543,10 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       const method = varroaTest.meta.varroaMethod || '';
       parts.push(`Varroatest${method ? ` (${method})` : ''}: ${varroaTest.meta.varroaResult} midd`);
     }
-    if (varroaScan) {
+    const scan = varroaScanRef.current;
+    if (scan) {
       parts.push(
-        `LEK-VarroaScan™: ${varroaScan.count} midd (est. lav: ${varroaScan.countLow} · høy: ${varroaScan.countHigh}) — risiko: ${varroaScan.risk.label}.`
+        `LEK-VarroaScan™: ${scan.count} midd (est. lav: ${scan.countLow} · høy: ${scan.countHigh}) — risiko: ${scan.risk.label}.`
       );
     }
     return parts.join('\n');
@@ -1278,6 +1279,14 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const varroaFileInputRef = useRef<HTMLInputElement | null>(null);
   const lastVarroaScanAt = useRef<number>(0);
   const MIN_SCAN_INTERVAL_MS = 30_000;
+  // Refs slik at persistInspection alltid leser de NYESTE varroa-verdiene (unngår stale closure)
+  const varroaScanRef = useRef<VarroaScanResult | null>(null);
+  const varroaImageUrlRef = useRef<string | null>(null);
+  const varroaAnnotatedUrlRef = useRef<string | null>(null);
+  // Sync refs med state
+  useEffect(() => { varroaScanRef.current = varroaScan; }, [varroaScan]);
+  useEffect(() => { varroaImageUrlRef.current = varroaImageUrl; }, [varroaImageUrl]);
+  useEffect(() => { varroaAnnotatedUrlRef.current = varroaAnnotatedUrl; }, [varroaAnnotatedUrl]);
 
   // Bunnbrett-sak (case) — en aktiv sak per kube. Bruker eksisterende
   // bistyrke (broodFrames) fra inspeksjonen som utgangspunkt.
@@ -2233,6 +2242,12 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       } catch (annErr) {
         console.warn('[varroa] annotering/opplasting feilet (resultatet er fortsatt gyldig):', annErr);
       }
+
+      // 6) Lagre inspeksjonen UMIDDELBART slik at varroa-resultatet ikke går tapt
+      //    pga. stale closure i auto-save flyten.
+      //    Vent et tick slik at refs er synkronisert med setVarroaScan/setVarroaAnnotatedUrl.
+      await new Promise((r) => setTimeout(r, 0));
+      persistInspectionRef.current?.();
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Ukjent feil';
       console.error('[varroa] scan failed:', e);
@@ -2433,8 +2448,11 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
       // Hvis vanlig inspeksjonsbilde mangler men en LEK-VarroaScan™ er gjort,
       // bruk det markerte varroa-bildet som miniatyrbilde slik at det vises i historikken.
-      if (!imageUrl && varroaScan) {
-        imageUrl = varroaAnnotatedUrl || varroaImageUrl || null;
+      const scan = varroaScanRef.current;
+      const annUrl = varroaAnnotatedUrlRef.current;
+      const imgUrl = varroaImageUrlRef.current;
+      if (!imageUrl && scan) {
+        imageUrl = annUrl || imgUrl || null;
       }
 
       const isDeadStatus = String(status || '').trim().toLowerCase() === 'død';
@@ -2445,9 +2463,9 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       // Bygg notater med varroa-notat + eventuelle varroa-bilder (samme logikk som submitInspection)
       const notesWithVarroa = appendVarroaToNotes(notes);
       const noteImageUrls: string[] = [];
-      if (varroaScan) {
-        if (varroaImageUrl) noteImageUrls.push(varroaImageUrl);
-        if (varroaAnnotatedUrl) noteImageUrls.push(varroaAnnotatedUrl);
+      if (scan) {
+        if (imgUrl) noteImageUrls.push(imgUrl);
+        if (annUrl) noteImageUrls.push(annUrl);
       }
       const notesWithImages = noteImageUrls.length > 0
         ? `${notesWithVarroa}${notesWithVarroa ? '\n' : ''}${noteImageUrls.map((u, i) => `Bilde ${i + 1}: ${u}`).join('\n')}`
@@ -2867,15 +2885,18 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       // Includes: extra regular photos + varroa scan images (original + annotated).
       const noteImageUrls: string[] = [];
       if (allPhotos.length > 1) noteImageUrls.push(...allPhotos.slice(1));
-      if (varroaScan) {
-        if (varroaImageUrl) noteImageUrls.push(varroaImageUrl);
-        if (varroaAnnotatedUrl) noteImageUrls.push(varroaAnnotatedUrl);
+      const scanRef = varroaScanRef.current;
+      const scanImgUrl = varroaImageUrlRef.current;
+      const scanAnnUrl = varroaAnnotatedUrlRef.current;
+      if (scanRef) {
+        if (scanImgUrl) noteImageUrls.push(scanImgUrl);
+        if (scanAnnUrl) noteImageUrls.push(scanAnnUrl);
       }
 
       // If no regular inspection photo but a varroa scan was run, use the
       // annotated varroa image as the inspection thumbnail so it shows in history.
-      if (!imageUrl && varroaScan) {
-        imageUrl = varroaAnnotatedUrl || varroaImageUrl || null;
+      if (!imageUrl && scanRef) {
+        imageUrl = scanAnnUrl || scanImgUrl || null;
       }
 
       const notesWithImages =
@@ -2930,7 +2951,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
 
       // 1b. LEK-VarroaScan™ — skriv observasjon til hoveddatabasen (med full kube-kontekst)
       //     Hopp over hvis observasjonen allerede er lagret umiddelbart i bunnbrett-saken.
-      if (varroaScan && !caseObservationSaved) {
+      if (scanRef && !caseObservationSaved) {
         const { buildLocalDateTime } = await import('@/lib/task-dates');
         const observedAt = date && time ? buildLocalDateTime(date, time) : undefined;
         const broodFramesRaw = parseFloat(String(broodFrames || '0'));
@@ -2945,8 +2966,8 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           ownerId: String((hive as any)?.user_id || user.id),
           observedBy: user.id,
           method: 'bunnbrett' as const,
-          miteCount: varroaScan.count,
-          confidence: varroaScan.confidence,
+          miteCount: scanRef.count,
+          confidence: scanRef.confidence,
           beesEstimate: null,
           broodFrames: Number.isFinite(broodFramesNum as number) ? (broodFramesNum as number) : null,
           hiveStateSnapshot: {
@@ -2967,10 +2988,10 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           treatmentContext: {
             performed_actions: performedActions,
           },
-          observedAt: observedAt || varroaScan.scannedAt,
+          observedAt: observedAt || scanRef.scannedAt,
           images: [
-            ...(varroaImageUrl ? [varroaImageUrl] : []),
-            ...(varroaAnnotatedUrl ? [varroaAnnotatedUrl] : []),
+            ...(scanImgUrl ? [scanImgUrl] : []),
+            ...(scanAnnUrl ? [scanAnnUrl] : []),
             ...(allPhotos.length > 0 ? allPhotos : []),
           ],
           boardInsertedAt: boardCase?.board_inserted_at || null,

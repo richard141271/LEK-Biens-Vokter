@@ -1851,8 +1851,8 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                           <>
                         <div>
                           <span className="block text-xs font-bold text-gray-500 uppercase">Dronning</span>
-                          <span className={inspection.queen_seen ? 'text-green-600 font-bold' : 'text-gray-400'}>
-                            {inspection.queen_seen ? 'Observert' : 'Ikke sett'}
+                          <span className={inspection.queen_seen === true ? 'text-green-600 font-bold' : inspection.queen_seen === false ? 'text-red-500' : 'text-gray-400'}>
+                            {inspection.queen_seen === true ? 'Observert' : inspection.queen_seen === false ? 'Ikke sett' : 'Ikke kontrollert'}
                           </span>
                         </div>
                         {inspection.queen_side ? (
@@ -1872,8 +1872,8 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                         </div>
                         <div>
                           <span className="block text-xs font-bold text-gray-500 uppercase">Egg</span>
-                          <span className={inspection.eggs_seen ? 'text-green-600 font-bold' : 'text-gray-400'}>
-                            {inspection.eggs_seen ? 'Observert' : 'Ikke sett'}
+                          <span className={inspection.eggs_seen === true ? 'text-green-600 font-bold' : inspection.eggs_seen === false ? 'text-red-500' : 'text-gray-400'}>
+                            {inspection.eggs_seen === true ? 'Observert' : inspection.eggs_seen === false ? 'Ikke sett' : 'Ikke kontrollert'}
                           </span>
                         </div>
                         <div>
