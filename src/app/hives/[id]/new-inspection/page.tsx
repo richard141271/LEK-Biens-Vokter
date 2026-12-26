@@ -2513,8 +2513,9 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         let updateError: any = null;
         for (let attempt = 0; attempt < 3; attempt++) {
           const { error } = await supabase.from('inspections').update(payload).eq('id', currentId);
-          if (!error) { updateError = null; break; }
+          if (!error) { updateError = null; console.error('[DBG] UPDATE OK, notes length=', String(payload.notes).length); break; }
           updateError = error;
+          console.error('[DBG] UPDATE attempt', attempt, 'failed:', error?.message);
           await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
         }
         if (updateError) throw updateError;
