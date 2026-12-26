@@ -2306,7 +2306,6 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
    */
   const handleNewScan = async () => {
     if (boardCase?.id) lastBoardCaseIdRef.current = boardCase.id;
-    isStartingNewInspectionRef.current = true;
     try {
       // Vent på at en eventuell pågående lagring blir ferdig
       let waited = 0;
@@ -2323,6 +2322,10 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
         await new Promise((r) => setTimeout(r, 50));
         waited += 50;
       }
+
+      // NÅ suppresserer vi auto-save — lagringen er ferdig, og vi skal
+      // tømme state for å starte en ny inspeksjon.
+      isStartingNewInspectionRef.current = true;
 
       // Start NY inspeksjon
       const newOpId = crypto.randomUUID();
