@@ -25,6 +25,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const inspectionIdRef = useRef<string | null>(null);
   const offlineQueuedRef = useRef(false);
   const savingRef = useRef(false);
+  const pendingSaveRef = useRef(false);
   const searchParams = useSearchParams();
   const autoVoice = searchParams.get('autoVoice');
   const isDemoParam = searchParams.get('demo') === '1';
@@ -2340,7 +2341,11 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
   const uploadedImageRef = useRef<{ file: File; url: string } | null>(null);
 
   const persistInspection = async () => {
-    if (savingRef.current) return;
+    if (savingRef.current) {
+      // En lagring pågår allerede; merk at vi trenger en ny lagring når denne er ferdig.
+      pendingSaveRef.current = true;
+      return;
+    }
     if (!hive) return;
     if (isDemoActive) return;
     const isTwoQueen = Boolean((hive as any)?.two_queen_drift);
@@ -2499,6 +2504,11 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
       console.error('Auto-save feil:', error);
     } finally {
       savingRef.current = false;
+      // Hvis det venter en lagring (fordi en tidligere ble hoppet over), gjør den nå.
+      if (pendingSaveRef.current) {
+        pendingSaveRef.current = false;
+        void persistInspection();
+      }
     }
   };
 
