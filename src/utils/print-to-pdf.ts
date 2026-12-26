@@ -1,0 +1,115 @@
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
+
+/**
+ * Generer et unikt filnavn for en PDF-utskrift.
+ * Format: <label>_<identifier>_<YYYY-MM-DD_HHmm>.pdf
+ * Eksempel: Varroa-rapport_KUBE-001_2026-12-27_2335.pdf
+ */
+export function makePrintFilename(label: string, identifier?: string): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const timestamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+
+  const safe = (s: string) =>
+    s
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '') // fjern diakritiske tegn (æøå → aeo)
+      .replace(/[^a-zA-Z0-9_-]/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_+|_+$/g, '');
+
+  const parts = [label, identifier, timestamp]
+    .filter(Boolean)
+    .map((s) => safe(String(s)));
+
+  return `${parts.join('_')}.pdf`;
+}
+
+/**
+ * Skriv ut hele siden (document.body) som en PDF og åpne den i en ny fane.
+ *
+ * Funksjonen simulerer print-media ved å:
+ *   - Vise alle elementer med klassen `print:block`
+ *   - Skjule alle elementer med klassen `print:hidden`
+ *   - Skjule navigasjon/header/footer (matching globals.css @media print)
+ *
+ * Dette gjør at vi kan gjenbruke all eksisterende print-layout (Tailwind
+ * `print:`-klasser) uten å endre DOM-strukturen, og unngå `window.print()`
+ * som ikke fungerer på alle plattformer (f.eks. iOS i PWA/standalone-modus).
+ *
+ * Samme mønster som "Skriv ut Skilt" som allerede fungerer på alle enheter:
+ * PDF åpnes i ny fane, og iOS viser den i sin native PDF-viser der man kan
+ * lagre til Filer, dele, eller skrive ut.
+ *
+ * @param filename Navn på PDF-filen (bruk makePrintFilename for unikt navn)
+ */
+export async function printPageToPdf(filename: string): Promise<void> {
+  const canvas = await html2canvas(document.body, {
+    scale: 2,
+    useCORS: true,
+    backgroundColor: '#ffffff',
+    logging: false,
+    onclone: (clonedDoc) => {
+      // Simuler print-media på den klonede DOM-en
+      // 1. Vis elementer med print:block
+      clonedDoc.querySelectorAll('.print\\:block').forEach((el) => {
+        (el as HTMLElement).style.display = 'block';
+      });
+      // 2. Skjul elementer med print:hidden
+      clonedDoc.querySelectorAll('.print\\:hidden').forEach((el) => {
+        (el as HTMLElement).style.display = 'none';
+      });
+      // 3. Skjul standard navigasjon/headere (matching globals.css @media print)
+      clonedDoc
+        .querySelectorAll('nav, aside, header:not(.print-header), footer, .sidebar, .no-print')
+        .forEach((el) => {
+          (el as HTMLElement).style.display = 'none';
+        });
+    },
+  });
+
+  const imgData = canvas.toDataURL('image/png');
+
+  // A4 i mm
+  const pdf = new jsPDF('p', 'mm', 'a4');
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+
+  // Skaler bildet til sidens bredde
+  const imgWidth = pageWidth;
+  const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+  if (imgHeight <= pageHeight) {
+    // Én side
+    pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
+  } else {
+    // Flere sider — del bildet opp
+    let heightLeft = imgHeight;
+    let position = 0;
+
+    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+    heightLeft -= pageHeight;
+
+    while (heightLeft > 0) {
+      position = heightLeft - imgHeight;
+      pdf.addPage();
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+    }
+  }
+
+  pdf.setProperties({
+    title: filename.replace(/\.pdf$/, ''),
+    subject: 'LEK-Biens Vokter utskrift',
+    creator: 'LEK-Biens Vokter',
+  });
+
+  // Åpne PDF i ny fane
+  const blob = pdf.output('blob');
+  const url = URL.createObjectURL(blob);
+  window.open(url, '_blank');
+
+  // Rydd opp blob URL-en etter et øyeblikk
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}

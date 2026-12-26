@@ -9,6 +9,7 @@ import { ArrowLeft, Archive, Truck, Trash2, X, Check, ClipboardList, Edit, QrCod
 import Link from 'next/link';
 import { Warehouse, Store, MapPin } from 'lucide-react';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
+import { printPageToPdf, makePrintFilename } from '@/utils/print-to-pdf';
 import { resolveAccess, getUserRole } from '@/lib/access';
 import {
   dueLabel,
@@ -1529,7 +1530,13 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
         setPrintData(fetchedData);
         setLoadingPrintData(false);
         setPrintLayout('varroa');
-        setTimeout(() => { window.print(); }, 500);
+        await new Promise((r) => setTimeout(r, 300));
+        try {
+          await printPageToPdf(makePrintFilename('Varroa-rapport', apiary?.name || 'bigard'));
+        } catch (e) {
+          console.error(e);
+          alert('Kunne ikke generere PDF. Prøv igjen.');
+        }
         return;
     }
 
@@ -1571,9 +1578,14 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
     setLoadingPrintData(false);
     setPrintLayout(layout);
 
-    setTimeout(() => {
-        window.print();
-    }, 500);
+    await new Promise((r) => setTimeout(r, 300));
+    try {
+      const label = layout === 'cards' ? 'Bikubekort' : layout === 'list' ? 'Bikube-liste' : 'Utskrift';
+      await printPageToPdf(makePrintFilename(label, apiary?.name || 'bigard'));
+    } catch (e) {
+      console.error(e);
+      alert('Kunne ikke generere PDF. Prøv igjen.');
+    }
   };
 
   // --- MASS ACTION LOGIC ---

@@ -9,6 +9,7 @@ import type { jsPDF } from 'jspdf';
 import { LogOut, User, ShieldCheck, ArrowRight, Users, ChevronRight, Archive, Briefcase, Printer, Link as LinkIcon, X, CreditCard, List, QrCode, FileText, ClipboardCheck, Mic, Check, Sparkles, BookOpen } from 'lucide-react';
 import WordTraining from '@/components/WordTraining';
 import { getAutoCorrectEnabled, setAutoCorrectEnabled, getShareEnabled, setShareEnabled } from '@/utils/voice-diagnostics';
+import { printPageToPdf, makePrintFilename } from '@/utils/print-to-pdf';
 import { useSigningAttention } from '@/hooks/useSigningAttention';
 import { getDefaultToolEnabled, getLiveTools, getPilotAndPlannedTools, getPinnableTools } from '@/lib/toolbox';
 import {
@@ -775,28 +776,22 @@ export default function SettingsPage() {
 
         setPrintData(fetchedData);
         setPrintLayout(layout);
+        setLoadingPrintData(false);
 
-        if (shouldReturnAfterPrint) {
-          let done = false;
-          const finish = () => {
-            if (done) return;
-            done = true;
-            navigateBackFromPrint();
-          };
-          window.addEventListener('afterprint', finish, { once: true });
-          window.addEventListener(
-            'focus',
-            () => {
-              window.setTimeout(finish, 0);
-            },
-            { once: true }
-          );
+        // Vent på at DOM rendrer før vi fanger den
+        await new Promise((r) => setTimeout(r, Math.min(3000, 800 + (hives?.length || 0) * 10)));
+
+        const label = layout === 'cards' ? 'Bikubekort' : layout === 'list' ? 'Bikube-oversikt' : 'Utskrift';
+        try {
+          await printPageToPdf(makePrintFilename(label, 'alle-kuber'));
+        } catch (e) {
+          console.error(e);
+          alert('Kunne ikke generere PDF. Prøv igjen.');
         }
 
-        setTimeout(() => {
-          setLoadingPrintData(false);
-          window.print();
-        }, Math.min(3000, 800 + (hives?.length || 0) * 10));
+        if (shouldReturnAfterPrint) {
+          navigateBackFromPrint();
+        }
 
     } catch (error) {
         console.error('Print error:', error);

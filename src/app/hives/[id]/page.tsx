@@ -10,6 +10,7 @@ import { useOffline } from '@/context/OfflineContext';
 import { resolveAccess, getUserRole } from '@/lib/access';
 import { computeRisk } from '@/lib/varroa';
 import QuickInspectionModal from '@/components/QuickInspectionModal';
+import { printPageToPdf, makePrintFilename } from '@/utils/print-to-pdf';
 
 export default function HiveDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const [hive, setHive] = useState<any>(null);
@@ -951,11 +952,23 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
     setIsPrintModalOpen(true);
   };
 
-  const executePrint = () => {
-    // window.print() kalles via <a href="javascript:window.print()"> for
-    // maksimal kompatibilitet med iOS Safari (også i PWA/standalone-modus).
-    // Modalen har print:hidden, så den vises ikke i utskriften.
-    if (typeof window !== 'undefined') window.print();
+  const executePrint = async () => {
+    // Lukk modalen (den har print:hidden, men lukker den for å være ryddig)
+    setIsPrintModalOpen(false);
+
+    // Vent et tick slik at modalen er avmontert før vi fanger DOM-en
+    await new Promise((r) => setTimeout(r, 100));
+
+    const hiveLabel = hive?.hive_number ? `KUBE-${String(hive.hive_number).padStart(3, '0')}` : 'kuberapport';
+    const label = printFilter.limit === 'varroa' ? 'Varroa-rapport' : 'Inspeksjoner';
+    const filename = makePrintFilename(label, hiveLabel);
+
+    try {
+      await printPageToPdf(filename);
+    } catch (e) {
+      console.error('Utskrift feilet:', e);
+      alert('Kunne ikke generere PDF. Prøv igjen.');
+    }
   };
 
   const getIcon = (type: string) => {
@@ -2719,13 +2732,13 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                     >
                         Avbryt
                     </button>
-                    <a
-                        href="javascript:window.print()"
-                        className="flex-1 py-2 bg-honey-500 hover:bg-honey-600 text-white font-bold rounded-lg flex items-center justify-center gap-2 text-center"
+                    <button
+                        onClick={executePrint}
+                        className="flex-1 py-2 bg-honey-500 hover:bg-honey-600 text-white font-bold rounded-lg flex items-center justify-center gap-2"
                     >
                         <Printer className="w-4 h-4" />
                         Skriv ut
-                    </a>
+                    </button>
                 </div>
             </div>
         </div>

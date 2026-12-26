@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
 import { generateHiveLabelsPDF } from '@/utils/hive-labels-pdf';
 import { getUserRole } from '@/lib/access';
+import { printPageToPdf, makePrintFilename } from '@/utils/print-to-pdf';
 
 const ACTIVE_OWNER_KEY = 'lek_active_owner_id';
 
@@ -453,7 +454,13 @@ export default function AllHivesPage() {
         }
         setLoadingPrintData(false);
         setPrintLayout('varroa');
-        setTimeout(() => { window.print(); }, 500);
+        await new Promise((r) => setTimeout(r, 300));
+        try {
+          await printPageToPdf(makePrintFilename('Varroa-rapport', `${hiveIds.length}-kuber`));
+        } catch (e) {
+          console.error(e);
+          alert('Kunne ikke generere PDF. Prøv igjen.');
+        }
         return;
     }
 
@@ -485,10 +492,15 @@ export default function AllHivesPage() {
     setLoadingPrintData(false);
     setPrintLayout(layout);
     
-    // Use a small timeout to allow state to update and DOM to render before printing
-    setTimeout(() => {
-      window.print();
-    }, 500); // Increased timeout slightly to ensure data renders
+    // Vent på at DOM rendrer før vi fanger den
+    await new Promise((r) => setTimeout(r, 300));
+    try {
+      const label = layout === 'cards' ? 'Bikubekort' : layout === 'list' ? 'Bikube-liste' : 'Utskrift';
+      await printPageToPdf(makePrintFilename(label, `${hiveIds.length}-kuber`));
+    } catch (e) {
+      console.error(e);
+      alert('Kunne ikke generere PDF. Prøv igjen.');
+    }
   };
 
   const handleMassActionSubmit = async () => {
