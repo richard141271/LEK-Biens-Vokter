@@ -22,9 +22,9 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
   const [expandedInspectionId, setExpandedInspectionId] = useState<string | null>(null);
   const [accountContextLabel, setAccountContextLabel] = useState<string>('');
   const [statusExpanded, setStatusExpanded] = useState(false);
-  const [editingHiveNumber, setEditingHiveNumber] = useState(false);
-  const [tempHiveNumber, setTempHiveNumber] = useState('');
-  const [originalHiveNumber, setOriginalHiveNumber] = useState('');
+  const [editingHiveName, setEditingHiveName] = useState(false);
+  const [tempHiveName, setTempHiveName] = useState('');
+  const [originalHiveName, setOriginalHiveName] = useState('');
 
   const { isOffline, saveInspection } = useOffline();
 
@@ -111,16 +111,16 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
     return s ? s.split('.')[0] : '';
   };
 
-  const saveHiveNumber = async () => {
-    const newNum = tempHiveNumber.trim();
-    setEditingHiveNumber(false);
-    if (!newNum || newNum === hive?.hive_number) return;
+  const saveHiveName = async () => {
+    const newName = tempHiveName.trim();
+    setEditingHiveName(false);
+    if (newName === (hive?.name || '')) return;
     const { error } = await supabase
       .from('hives')
-      .update({ hive_number: newNum })
+      .update({ name: newName || null })
       .eq('id', id);
     if (!error) {
-      setHive((prev: any) => (prev ? { ...prev, hive_number: newNum } : prev));
+      setHive((prev: any) => (prev ? { ...prev, name: newName || null } : prev));
     }
   };
 
@@ -1097,46 +1097,48 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
             </button>
             <div>
               <h1
-                className="text-2xl font-black text-gray-900 font-mono tracking-tight cursor-pointer hover:text-blue-600 break-words"
-                onClick={() => {
-                  setEditingHiveNumber(true);
-                  setOriginalHiveNumber(hive.hive_number || '');
-                  setTempHiveNumber(hive.hive_number || '');
-                }}
-                title="Klikk for å redigere nummer"
+                className="text-2xl font-black text-gray-900 font-mono tracking-tight break-words"
+                title="Kubenummer (systemgenerert, ikke redigerbart)"
               >
-                {editingHiveNumber ? (
+                {hive.hive_number}
+              </h1>
+              <p
+                className="text-sm text-gray-600 break-words cursor-pointer hover:text-blue-600"
+                onClick={() => {
+                  setEditingHiveName(true);
+                  setOriginalHiveName(hive.name || '');
+                  setTempHiveName(hive.name || '');
+                }}
+                title="Klikk for å endre navn"
+              >
+                {editingHiveName ? (
                   <input
                     autoFocus
-                    value={tempHiveNumber}
-                    onChange={(e) => setTempHiveNumber(e.target.value)}
-                    onBlur={saveHiveNumber}
+                    value={tempHiveName}
+                    onChange={(e) => setTempHiveName(e.target.value)}
+                    onBlur={saveHiveName}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') saveHiveNumber();
-                      if (e.key === 'Escape') setEditingHiveNumber(false);
+                      if (e.key === 'Enter') saveHiveName();
+                      if (e.key === 'Escape') setEditingHiveName(false);
                     }}
-                    className="text-2xl font-black text-gray-900 font-mono tracking-tight border-b-2 border-blue-500 outline-none bg-transparent w-full max-w-xs break-words"
+                    placeholder="Skriv et navn på kube..."
+                    className="text-sm text-gray-900 border-b border-blue-500 outline-none bg-transparent w-full max-w-xs"
                   />
                 ) : (
-                  hive.hive_number
+                  hive.name || <span className="italic text-gray-400">Klikk for å gi navn</span>
                 )}
-              </h1>
-              {hive.name && hive.name !== hive.hive_number && (
-                <p className="text-sm text-gray-600 break-words">
-                  {hive.name}
-                </p>
-              )}
+              </p>
               {accountContextLabel && (
                 <p className="text-[11px] text-gray-500 font-mono mt-1">
                   Konto: {accountContextLabel}
                 </p>
               )}
               {hive.hive_number && (
-                <p className="text-xs text-gray-500 font-mono mt-1">
-                  {editingHiveNumber && originalHiveNumber ? (
-                    <>Tidligere: <span className="text-gray-400 line-through">{originalHiveNumber}</span></>
+                <p className="text-[11px] text-gray-400 font-mono mt-1">
+                  {editingHiveName && originalHiveName ? (
+                    <>Tidligere navn: <span className="line-through">{originalHiveName}</span></>
                   ) : (
-                    <>Nr: {hive.hive_number}</>
+                    <>Systemnr: {hive.hive_number}</>
                   )}
                 </p>
               )}
@@ -1328,7 +1330,7 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                 <div>
                   <div className="text-sm text-gray-500">Offline inspeksjon</div>
                   <div className="font-bold text-gray-900">
-                    {hive?.hive_number ? `Kube ${hive.hive_number}` : 'Kube'}
+                    {hive?.name || hive?.hive_number || 'Kube'}
                   </div>
                 </div>
                 <button

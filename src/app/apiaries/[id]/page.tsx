@@ -27,9 +27,9 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [accountContextLabel, setAccountContextLabel] = useState<string>('');
   const [memberNumber, setMemberNumber] = useState<string>('');
-  const [editingApiaryNumber, setEditingApiaryNumber] = useState(false);
-  const [tempApiaryNumber, setTempApiaryNumber] = useState('');
-  const [originalApiaryNumber, setOriginalApiaryNumber] = useState('');
+  const [editingApiaryName, setEditingApiaryName] = useState(false);
+  const [tempApiaryName, setTempApiaryName] = useState('');
+  const [originalApiaryName, setOriginalApiaryName] = useState('');
 
   const [apiaryNotes, setApiaryNotes] = useState<any[]>([]);
   const [apiaryNoteDraft, setApiaryNoteDraft] = useState('');
@@ -171,16 +171,16 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
     return s ? s.split('.')[0] : '';
   };
 
-  const saveApiaryNumber = async () => {
-    const newNum = tempApiaryNumber.trim();
-    setEditingApiaryNumber(false);
-    if (!newNum || newNum === apiary?.apiary_number) return;
+  const saveApiaryName = async () => {
+    const newName = tempApiaryName.trim();
+    setEditingApiaryName(false);
+    if (newName === (apiary?.name || '')) return;
     const { error } = await supabase
       .from('apiaries')
-      .update({ apiary_number: newNum })
+      .update({ name: newName || null })
       .eq('id', id);
     if (!error) {
-      setApiary((prev: any) => (prev ? { ...prev, apiary_number: newNum } : prev));
+      setApiary((prev: any) => (prev ? { ...prev, name: newName || null } : prev));
     }
   };
 
@@ -2058,46 +2058,48 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
             </Link>
             <div>
               <h1
-                className="text-2xl font-black text-gray-900 font-mono tracking-tight cursor-pointer hover:text-blue-600 break-words"
-                onClick={() => {
-                  setEditingApiaryNumber(true);
-                  setOriginalApiaryNumber(apiary.apiary_number || '');
-                  setTempApiaryNumber(apiary.apiary_number || '');
-                }}
-                title="Klikk for å redigere nummer"
+                className="text-2xl font-black text-gray-900 font-mono tracking-tight break-words"
+                title="Bigårdnummer (systemgenerert, ikke redigerbart)"
               >
-                {editingApiaryNumber ? (
+                {formatApiaryNumber(apiary.apiary_number, apiary.type)}
+              </h1>
+              <p
+                className="text-sm text-gray-600 break-words cursor-pointer hover:text-blue-600"
+                onClick={() => {
+                  setEditingApiaryName(true);
+                  setOriginalApiaryName(apiary.name || '');
+                  setTempApiaryName(apiary.name || '');
+                }}
+                title="Klikk for å endre navn"
+              >
+                {editingApiaryName ? (
                   <input
                     autoFocus
-                    value={tempApiaryNumber}
-                    onChange={(e) => setTempApiaryNumber(e.target.value)}
-                    onBlur={saveApiaryNumber}
+                    value={tempApiaryName}
+                    onChange={(e) => setTempApiaryName(e.target.value)}
+                    onBlur={saveApiaryName}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') saveApiaryNumber();
-                      if (e.key === 'Escape') setEditingApiaryNumber(false);
+                      if (e.key === 'Enter') saveApiaryName();
+                      if (e.key === 'Escape') setEditingApiaryName(false);
                     }}
-                    className="text-2xl font-black text-gray-900 font-mono tracking-tight border-b-2 border-blue-500 outline-none bg-transparent w-full max-w-xs break-words"
+                    placeholder="Skriv et navn på bigården..."
+                    className="text-sm text-gray-900 border-b border-blue-500 outline-none bg-transparent w-full max-w-xs"
                   />
                 ) : (
-                  formatApiaryNumber(apiary.apiary_number, apiary.type)
+                  apiary.name || <span className="italic text-gray-400">Klikk for å gi navn</span>
                 )}
-              </h1>
-              {apiary.name && (
-                <p className="text-sm text-gray-600 break-words">
-                  {apiary.name}
-                </p>
-              )}
+              </p>
               {accountContextLabel && (
                 <p className="text-[11px] text-gray-500 font-mono mt-1">
                   Konto: {accountContextLabel}
                 </p>
               )}
               {apiary.apiary_number && (
-                <p className="text-xs text-gray-500 font-mono mt-1">
-                  {editingApiaryNumber && originalApiaryNumber ? (
-                    <>Tidligere: <span className="text-gray-400 line-through">{originalApiaryNumber}</span></>
+                <p className="text-[11px] text-gray-400 font-mono mt-1">
+                  {editingApiaryName && originalApiaryName ? (
+                    <>Tidligere navn: <span className="line-through">{originalApiaryName}</span></>
                   ) : (
-                    <>Nr: {apiary.apiary_number}</>
+                    <>Systemnr: {apiary.apiary_number}</>
                   )}
                 </p>
               )}

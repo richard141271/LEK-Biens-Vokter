@@ -1234,7 +1234,7 @@ export default function AllHivesPage() {
                             <h3 className={`font-bold transition-colors truncate ${
                                 hive.active === false ? 'text-gray-500' : 'text-gray-900 group-hover:text-honey-600'
                             }`}>
-                                {hive.name || `Kube ${hive.hive_number}`}
+                                {hive.name || hive.hive_number}
                             </h3>
                             {/* Type Indicator */}
                             {hive.type === 'AVLEGGER' && (
