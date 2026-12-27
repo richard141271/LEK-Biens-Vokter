@@ -953,14 +953,6 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
   };
 
   const executePrint = async () => {
-    // Åpne vinduet SYNKRONT innenfor klikk-gesturen (iOS blokkerer
-    // window.open() som kalles etter en await).
-    const printWin = window.open('', '_blank');
-    if (!printWin) {
-      alert('Tillat popup-vinduer for å skrive ut.');
-      return;
-    }
-
     // Lukk modalen (den har print:hidden, men lukker den for å være ryddig)
     setIsPrintModalOpen(false);
 
@@ -972,10 +964,9 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
     const filename = makePrintFilename(label, hiveLabel);
 
     try {
-      await printPageToPdf(filename, printWin);
+      await printPageToPdf(filename);
     } catch (e) {
       console.error('Utskrift feilet:', e);
-      printWin.close();
       alert('Kunne ikke generere PDF. Prøv igjen.');
     }
   };

@@ -26,19 +26,62 @@ export function makePrintFilename(label: string, identifier?: string): string {
   return `${parts.join('_')}.pdf`;
 }
 
+/** Sjekk om enheten kjører iOS (iPhone/iPad) inkl. iPadOS desktop-mode. */
+function isIOS(): boolean {
+  const ua = navigator.userAgent || '';
+  if (/iPad|iPhone|iPod/.test(ua)) return true;
+  // iPadOS 13+ masquerer som Mac men har touch
+  return (
+    navigator.platform === 'MacIntel' &&
+    typeof navigator.maxTouchPoints === 'number' &&
+    navigator.maxTouchPoints > 1
+  );
+}
+
 /**
- * Skriv ut hele siden (document.body) som en PDF og åpne den i en ny fane.
+ * Åpne eller last ned en PDF-blob på en plattform-sikker måte.
  *
- * VIKTIG (iOS): `window.open()` må kalles **synkront** innenfor brukerens
- * klikk-gesture. Hvis den kalles etter en `await`, blokkerer iOS popup-en
- * (ingen feil, men ingenting skjer).
+ * iOS tillater ikke å navigere et forhåndsåpnet tomt vindu til en blob:-URL,
+ * og `window.open(blobUrl)` blir blokkert etter en `await`. Derfor bruker vi
+ * en `<a download>`-klikk på iOS (samme mønster som `doc.save()` /
+ * QR-etikett-funksjonen som allerede fungerer).
  *
- * Derfor må kallet åpne vinduet med en gang:
- *   const printWin = window.open('', '_blank');
- *   ...
- *   await printPageToPdf(filename, printWin);
- *
- * `printPageToPdf` navigerer deretter det forhåndsåpnede vinduet til PDF-en.
+ * På desktop åpner vi PDF-en i ny fane for forhåndsvisning.
+ */
+function deliverPdf(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+
+  if (isIOS()) {
+    // iOS: trigger nedlasting via <a download>
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.rel = 'noopener';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } else {
+    // Desktop: åpne i ny fane for forhåndsvisning
+    const win = window.open(url, '_blank');
+    if (!win) {
+      // Fallback hvis popup-blokkert: last ned istedenfor
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+  }
+
+  // Rydd opp blob URL-en etter et øyeblikk
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+/**
+ * Skriv ut hele siden (document.body) som en PDF.
  *
  * Funksjonen simulerer print-media ved å:
  *   - Vise alle elementer med klassen `print:block`
@@ -49,18 +92,8 @@ export function makePrintFilename(label: string, identifier?: string): string {
  * CSS-funksjoner som `oklch()` som Tailwind v4 bruker.
  *
  * @param filename Navn på PDF-filen (bruk makePrintFilename for unikt navn)
- * @param targetWindow Et forhåndsåpnet vindu (window.open('', '_blank') kalt
- *                     synkront i click-handleren). Hvis ikke oppgitt, åpnes
- *                     vinduet her (fungerer kun på desktop, ikke iOS).
  */
-export async function printPageToPdf(filename: string, targetWindow?: Window | null): Promise<void> {
-  // Hvis ingen vindu er gitt, åpne ett her (fungerer kun hvis vi er innenfor
-  // en user gesture — på iOS må kallet åpne vinduet før await).
-  const win = targetWindow ?? window.open('', '_blank');
-  if (!win) {
-    throw new Error('POPUP_BLOCKED');
-  }
-
+export async function printPageToPdf(filename: string): Promise<void> {
   const canvas = await domToCanvas(document.body, {
     scale: 2,
     backgroundColor: '#ffffff',
@@ -119,11 +152,6 @@ export async function printPageToPdf(filename: string, targetWindow?: Window | n
     creator: 'LEK-Biens Vokter',
   });
 
-  // Naviger det forhåndsåpnede vinduet til PDF-en
   const blob = pdf.output('blob');
-  const url = URL.createObjectURL(blob);
-  win.location.href = url;
-
-  // Rydd opp blob URL-en etter et øyeblikk
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  deliverPdf(blob, filename);
 }

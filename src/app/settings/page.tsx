@@ -737,15 +737,6 @@ export default function SettingsPage() {
           return;
         }
 
-        // Åpne vinduet SYNKRONT innenfor klikk-gesturen (iOS blokkerer
-        // window.open() som kalles etter en await).
-        const printWin = window.open('', '_blank');
-        if (!printWin) {
-          alert('Tillat popup-vinduer for å skrive ut.');
-          setLoadingPrintData(false);
-          return;
-        }
-
         const hiveIds = hives?.map(h => h.id) || [];
         let fetchedData: any = {};
 
@@ -792,10 +783,9 @@ export default function SettingsPage() {
 
         const label = layout === 'cards' ? 'Bikubekort' : layout === 'list' ? 'Bikube-oversikt' : 'Utskrift';
         try {
-          await printPageToPdf(makePrintFilename(label, 'alle-kuber'), printWin);
+          await printPageToPdf(makePrintFilename(label, 'alle-kuber'));
         } catch (e) {
           console.error(e);
-          printWin.close();
           alert('Kunne ikke generere PDF. Prøv igjen.');
         }
 

@@ -438,15 +438,6 @@ export default function AllHivesPage() {
       return;
     }
 
-    // Åpne vinduet SYNKRONT innenfor klikk-gesturen (iOS blokkerer
-    // window.open() som kalles etter en await).
-    const printWin = window.open('', '_blank');
-    if (!printWin) {
-      alert('Tillat popup-vinduer for å skrive ut.');
-      setLoadingPrintData(false);
-      return;
-    }
-
     const hiveIds = hivesToPrint.map(h => h.id);
 
     // Varroa-rapport: hent alle varroa-observasjoner for valgte kuber
@@ -465,10 +456,9 @@ export default function AllHivesPage() {
         setPrintLayout('varroa');
         await new Promise((r) => setTimeout(r, 300));
         try {
-          await printPageToPdf(makePrintFilename('Varroa-rapport', `${hiveIds.length}-kuber`), printWin);
+          await printPageToPdf(makePrintFilename('Varroa-rapport', `${hiveIds.length}-kuber`));
         } catch (e) {
           console.error(e);
-          printWin.close();
           alert('Kunne ikke generere PDF. Prøv igjen.');
         }
         return;
@@ -506,10 +496,9 @@ export default function AllHivesPage() {
     await new Promise((r) => setTimeout(r, 300));
     try {
       const label = layout === 'cards' ? 'Bikubekort' : layout === 'list' ? 'Bikube-liste' : 'Utskrift';
-      await printPageToPdf(makePrintFilename(label, `${hiveIds.length}-kuber`), printWin);
+      await printPageToPdf(makePrintFilename(label, `${hiveIds.length}-kuber`));
     } catch (e) {
       console.error(e);
-      printWin.close();
       alert('Kunne ikke generere PDF. Prøv igjen.');
     }
   };
