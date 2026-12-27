@@ -24,6 +24,28 @@ export default function TradingOverviewPage() {
   const [loading, setLoading] = useState(true);
   const [trades, setTrades] = useState<Trade[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+
+  const handleConfirmPayment = async (txId: string) => {
+    setConfirmingId(txId);
+    try {
+      const user = await getUserWithSessionFallback(supabase);
+      if (!user) {
+        router.push('/login');
+        return;
+      }
+      const { error } = await supabase.rpc('confirm_honey_payment', {
+        p_tx_id: txId,
+        p_confirmer_id: user.id,
+      });
+      if (error) throw error;
+      setTrades(prev => prev.map(t => t.id === txId ? { ...t, status: 'paid' } : t));
+    } catch (e: any) {
+      alert('Kunne ikke bekrefte betaling: ' + (e?.message || 'Ukjent feil'));
+    } finally {
+      setConfirmingId(null);
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -162,14 +184,25 @@ export default function TradingOverviewPage() {
                         {trade.type === 'buy' ? `Fra: ${trade.counterparty}` : `Til: ${trade.counterparty}`}
                       </td>
                       <td className="p-4">
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          trade.status === 'paid' ? 'bg-green-100 text-green-700' :
-                          trade.status === 'pending_payment' ? 'bg-amber-100 text-amber-700' :
-                          trade.status === 'completed' ? 'bg-blue-100 text-blue-700' :
-                          'bg-gray-100 text-gray-700'
-                        }`}>
-                          {trade.status}
-                        </span>
+                        <div className="flex flex-col gap-2">
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium w-fit ${
+                            trade.status === 'paid' ? 'bg-green-100 text-green-700' :
+                            trade.status === 'pending_payment' ? 'bg-amber-100 text-amber-700' :
+                            trade.status === 'completed' ? 'bg-blue-100 text-blue-700' :
+                            'bg-gray-100 text-gray-700'
+                          }`}>
+                            {trade.status}
+                          </span>
+                          {trade.type === 'buy' && trade.status === 'pending_payment' && (
+                            <button
+                              onClick={() => handleConfirmPayment(trade.id)}
+                              disabled={confirmingId === trade.id}
+                              className="text-xs bg-green-600 text-white px-3 py-1 rounded-lg hover:bg-green-700 disabled:opacity-50"
+                            >
+                              {confirmingId === trade.id ? 'Bekrefter...' : 'Bekreft betaling'}
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

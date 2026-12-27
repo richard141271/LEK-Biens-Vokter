@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, CreditCard, Truck, ShieldCheck, Loader2 } from 'lucide-react';
 import { PRODUCT_IMAGES } from '@/utils/shop-constants';
+import { createClient, getUserWithSessionFallback } from '@/utils/supabase/client';
 
 export default function CheckoutPage() {
   const { items, total, clearCart } = useCart();
@@ -28,12 +29,38 @@ export default function CheckoutPage() {
     e.preventDefault();
     setLoading(true);
 
-    // Simulate payment processing
-    await new Promise(resolve => setTimeout(resolve, 2000));
+    try {
+      const supabase = createClient();
+      const user = await getUserWithSessionFallback(supabase);
 
-    // Success!
-    clearCart();
-    router.push('/shop/checkout/success');
+      const itemsPayload = items.map(it => ({
+        id: it.id,
+        name: it.name,
+        price: it.price,
+        quantity: it.quantity,
+      }));
+
+      const { error } = await supabase.from('shop_orders').insert({
+        user_id: user?.id || null,
+        customer_name: formData.name,
+        email: formData.email,
+        address: formData.address,
+        city: formData.city,
+        postal_code: formData.postalCode,
+        phone: formData.phone,
+        items: itemsPayload,
+        total_amount: total,
+        status: 'pending',
+      });
+
+      if (error) throw error;
+
+      clearCart();
+      router.push('/shop/checkout/success');
+    } catch (err: any) {
+      alert('Kunne ikke fullføre bestillingen: ' + (err?.message || 'Ukjent feil'));
+      setLoading(false);
+    }
   };
 
   if (items.length === 0) {
