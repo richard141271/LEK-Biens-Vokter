@@ -1097,13 +1097,7 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
             </button>
             <div>
               <h1
-                className="text-2xl font-black text-gray-900 font-mono tracking-tight break-words"
-                title="Kubenummer (systemgenerert, ikke redigerbart)"
-              >
-                {hive.hive_number}
-              </h1>
-              <p
-                className="text-sm text-gray-600 break-words cursor-pointer hover:text-blue-600"
+                className="text-2xl font-black text-gray-900 break-words cursor-pointer hover:text-blue-600"
                 onClick={() => {
                   setEditingHiveName(true);
                   setOriginalHiveName(hive.name || '');
@@ -1122,12 +1116,12 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                       if (e.key === 'Escape') setEditingHiveName(false);
                     }}
                     placeholder="Skriv et navn på kube..."
-                    className="text-sm text-gray-900 border-b border-blue-500 outline-none bg-transparent w-full max-w-xs"
+                    className="text-2xl font-black text-gray-900 border-b-2 border-blue-500 outline-none bg-transparent w-full max-w-xs"
                   />
                 ) : (
-                  hive.name || <span className="italic text-gray-400">Klikk for å gi navn</span>
+                  hive.name || hive.hive_number
                 )}
-              </p>
+              </h1>
               {accountContextLabel && (
                 <p className="text-[11px] text-gray-500 font-mono mt-1">
                   Konto: {accountContextLabel}
@@ -1152,8 +1146,8 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
 
       {/* Print Header */}
       <div className="hidden print:block p-8 pb-0">
-        <h1 className="text-3xl font-bold">{hive.name} (#{hive.hive_number})</h1>
-        <p>Utskrift dato: {new Date().toLocaleDateString()}</p>
+        <h1 className="text-3xl font-bold">{hive.name || hive.hive_number}</h1>
+        <p className="text-sm text-gray-500">Utskrift dato: {new Date().toLocaleDateString()} · {hive.hive_number}</p>
       </div>
 
       <main className="p-4 space-y-6 print:p-8">
