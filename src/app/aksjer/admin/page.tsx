@@ -119,15 +119,10 @@ export default async function StockAdminPage({
     }
   }
 
-  let isBeekeeperByUserId = new Map<string, boolean>();
-  if (stockUserIds.length > 0) {
-    const beekeeperRes = await admin
-      .from('lek_core_beekeepers')
-      .select('auth_user_id, is_active')
-      .in('auth_user_id', stockUserIds);
-    for (const b of (beekeeperRes.data || []) as any[]) {
-      isBeekeeperByUserId.set(String(b.auth_user_id), Boolean(b.is_active));
-    }
+  // Avgjør hvem som er birøkt basert på profilens rolle (én sannhet — ingen lek_core)
+  const isBeekeeperByUserId = new Map<string, boolean>();
+  for (const [uid, role] of rolesByUserId) {
+    isBeekeeperByUserId.set(uid, role === 'beekeeper');
   }
 
   const queryError =

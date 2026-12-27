@@ -534,25 +534,9 @@ export default function DashboardPage() {
         const isCourseFriend = user.user_metadata?.is_course_friend || profileData?.is_course_friend;
         const isFounder = user.user_metadata?.is_founder || profileData?.is_founder;
 
-        // Fetch LEK Core Beekeeper ID (BR-ID)
-        let brId: string | null = null;
-          let lekBeekeeper: any = null;
-          try {
-            const result = await withTimeout(
-              supabase
-                .from('lek_core_beekeepers')
-                .select('beekeeper_id')
-                .eq('auth_user_id', user.id)
-                .maybeSingle(),
-              5000,
-              'Birøkter-ID svarte ikke'
-            );
-            lekBeekeeper = result.data;
-          } catch {}
-
-        if (lekBeekeeper?.beekeeper_id) {
-          brId = lekBeekeeper.beekeeper_id as string;
-        }
+        // BR-ID: prefix member_number med BR-
+        const brId: string | null =
+          profileData?.member_number ? `BR-${profileData.member_number}` : null;
 
         const mergedProfile = {
             ...(profileData || {}),
@@ -864,13 +848,10 @@ export default function DashboardPage() {
         if (existingApiaries && existingApiaries.length > 0) {
             const maxNum = existingApiaries.reduce((max, apiary) => {
                 if (!apiary.apiary_number) return max;
-                // Handle both "BG-XXX" and potential legacy formats
-                const parts = apiary.apiary_number.split('-');
-                if (parts.length >= 2) {
-                    const num = parseInt(parts[parts.length - 1], 10);
-                    return !isNaN(num) && num > max ? num : max;
-                }
-                return max;
+                // Tell kun BG-prefiks (ikke OS/LG/andre)
+                if (!/^BG-\d+$/i.test(apiary.apiary_number)) return max;
+                const num = parseInt(apiary.apiary_number.split('-')[1], 10);
+                return !isNaN(num) && num > max ? num : max;
             }, 0);
             nextNum = maxNum + 1;
         }
@@ -891,16 +872,6 @@ export default function DashboardPage() {
 
         if (error) throw error;
 
-        try {
-          await fetch('/api/lek-core/create-apiary', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ apiaryName: wizardApiaryName, apiaryId: data.id }),
-          });
-        } catch (e) {
-          console.error('LEK Core apiary creation failed', e);
-        }
-        
         // Refresh apiaries
         setStats(prev => ({ ...prev, apiaries: prev.apiaries + 1 }));
         setAvailableApiaries(prev => [...prev, { id: data.id, name: data.name, type: data.type }]);
@@ -995,24 +966,6 @@ export default function DashboardPage() {
         .select('id, apiary_id');
       if (error) throw error;
 
-      try {
-        if (createdHives && createdHives.length > 0) {
-          await Promise.all(
-            createdHives.map(hive =>
-              fetch('/api/lek-core/create-hive', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ apiaryId: hive.apiary_id, hiveLocalId: hive.id }),
-              }).catch(e => {
-                console.error('LEK Core hive creation failed', e);
-              })
-            )
-          );
-        }
-      } catch (e) {
-        console.error('LEK Core hive creation failed', e);
-      }
-      
       // Update stats locally
       setStats(prev => ({
           ...prev,

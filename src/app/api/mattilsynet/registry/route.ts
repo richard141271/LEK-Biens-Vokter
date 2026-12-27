@@ -32,10 +32,10 @@ export async function GET() {
 
     const adminClient = await createAdminClient();
 
+    // 1. Hent alle profiler (birøktere)
     const { data: beekeepers, error: beekeeperError } = await adminClient
       .from('profiles')
       .select('*');
-      // .eq('role', 'beekeeper'); // Removed to show all users in registry during pilot
 
     if (beekeeperError) {
       console.error('Feil ved henting av birøktere:', beekeeperError);
@@ -49,12 +49,12 @@ export async function GET() {
     let enrichedBeekeepers = beekeepers || [];
     try {
       const { data: { users: authUsers }, error: authError } = await adminClient.auth.admin.listUsers({
-        perPage: 1000 // Hent nok brukere for piloten
+        perPage: 1000
       });
 
       if (!authError && authUsers) {
         const emailMap = new Map(authUsers.map(u => [u.id, u.email]));
-        
+
         enrichedBeekeepers = enrichedBeekeepers.map(b => ({
           ...b,
           email: emailMap.get(b.id) || null
@@ -66,80 +66,31 @@ export async function GET() {
       console.error('Feil ved berikelse av e-post:', err);
     }
 
-    // 3. Hent alle LEK Core-birøktere (autoritativt register)
-    const { data: coreBeekeepers, error: coreBeekeeperError } = await adminClient
-      .from('lek_core_beekeepers')
-      .select('beekeeper_id, full_name, auth_user_id');
-
-    if (coreBeekeeperError) {
-      console.error('Feil ved henting av LEK Core-birøktere:', coreBeekeeperError);
-    }
-
-    const coreBeekeeperMap = new Map(
-      (coreBeekeepers || []).map((b: any) => [b.beekeeper_id, b])
-    );
-    const coreBeekeeperByAuthMap = new Map(
-      (coreBeekeepers || []).map((b: any) => [b.auth_user_id, b])
-    );
-
-    // 4a. Backfill: Opprett manglende Core-bigårder for lokale bigårder uten core_id
-    const { data: localApiariesNoCore, error: localNoCoreError } = await adminClient
+    // 3. Hent alle bigårder fra public.apiaries (én sannhet)
+    const { data: localApiaries, error: apiaryError } = await adminClient
       .from('apiaries')
-      .select('id, user_id, name, core_apiary_id')
-      .is('core_apiary_id', null);
+      .select('id, user_id, name, location, created_at');
 
-    if (localNoCoreError) {
-      console.error('Feil ved henting av lokale bigårder uten core_id:', localNoCoreError);
-    } else if (localApiariesNoCore && localApiariesNoCore.length > 0) {
-      for (const a of localApiariesNoCore) {
-        try {
-          const beek = coreBeekeeperByAuthMap.get(a.user_id);
-          if (!beek || !beek.beekeeper_id) continue;
-          const { data: createdCore, error: createErr } = await adminClient
-            .from('lek_core_apiaries')
-            .insert({
-              beekeeper_id: beek.beekeeper_id,
-              name: a.name,
-              local_apiary_id: a.id,
-            })
-            .select('apiary_id')
-            .single();
-          if (createErr || !createdCore) {
-            console.error('Backfill: Feil ved oppretting av LEK Core-bigård:', createErr);
-            continue;
-          }
-          const { error: linkErr } = await adminClient
-            .from('apiaries')
-            .update({ core_apiary_id: createdCore.apiary_id })
-            .eq('id', a.id);
-          if (linkErr) {
-            console.error('Backfill: Feil ved linking av core_apiary_id til lokal bigård:', linkErr);
-          }
-        } catch (e) {
-          console.error('Backfill: Uventet feil for lokal bigård:', e);
-        }
-      }
+    if (apiaryError) {
+      console.error('Feil ved henting av bigårder:', apiaryError);
     }
 
-    // 4b. Hent alle LEK Core-bigårder
-    const { data: coreApiaries, error: coreApiaryError } = await adminClient
-      .from('lek_core_apiaries')
-      .select('apiary_id, beekeeper_id, name, created_at');
-
-    if (coreApiaryError) {
-      console.error('Feil ved henting av LEK Core-bigårder:', coreApiaryError);
+    // Bygg map for eier -> full_name
+    const ownerNameMap = new Map<string, string>();
+    for (const b of enrichedBeekeepers) {
+      ownerNameMap.set(b.id, b.full_name || '');
     }
 
-    // Bygg sekvensielle nummer per birøkter (001, 002, 003 ...)
+    // Bygg sekvensielle BG-NNN per eier (basert på created_at)
     const apiaryIndexMap = new Map<string, number>();
-    if (coreApiaries && coreApiaries.length > 0) {
-      const byBeekeeper = new Map<string, any[]>();
-      for (const a of coreApiaries) {
-        const list = byBeekeeper.get(a.beekeeper_id) || [];
+    if (localApiaries && localApiaries.length > 0) {
+      const byOwner = new Map<string, any[]>();
+      for (const a of localApiaries) {
+        const list = byOwner.get(a.user_id) || [];
         list.push(a);
-        byBeekeeper.set(a.beekeeper_id, list);
+        byOwner.set(a.user_id, list);
       }
-      byBeekeeper.forEach((list) => {
+      byOwner.forEach((list) => {
         list
           .sort((a, b) => {
             const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
@@ -147,56 +98,52 @@ export async function GET() {
             return aTime - bTime;
           })
           .forEach((a, idx) => {
-            apiaryIndexMap.set(a.apiary_id, idx + 1);
+            apiaryIndexMap.set(a.id, idx + 1);
           });
       });
     }
 
     const apiaries =
-      coreApiaries?.map((a: any) => {
-        const owner = coreBeekeeperMap.get(a.beekeeper_id);
-        const index = apiaryIndexMap.get(a.apiary_id) || 0;
+      localApiaries?.map((a: any) => {
+        const index = apiaryIndexMap.get(a.id) || 0;
         const indexStr = index ? index.toString().padStart(3, '0') : '';
         return {
-          id: a.apiary_id,
-          apiary_number: indexStr ? `BG-${indexStr}` : a.apiary_id,
+          id: a.id,
+          apiary_number: indexStr ? `BG-${indexStr}` : a.id,
           name: a.name,
-          location: '',
+          location: a.location || '',
           type: 'bigård',
-          core_apiary_id: a.apiary_id,
-          beekeeper_id: a.beekeeper_id,
-          profiles: owner
-            ? {
-                full_name: owner.full_name,
-              }
+          beekeeper_id: a.user_id,
+          profiles: ownerNameMap.has(a.user_id)
+            ? { full_name: ownerNameMap.get(a.user_id) }
             : null,
         };
       }) || [];
 
-    const apiaryMap = new Map(apiaries.map((a: any) => [a.core_apiary_id, a]));
+    const apiaryMap = new Map(apiaries.map((a: any) => [a.id, a]));
 
-    // 5. Hent alle LEK Core-bikuber og koble til bigård + eier
-    const { data: coreHives, error: coreHiveError } = await adminClient
-      .from('lek_core_hives')
-      .select('hive_id, apiary_id, created_at');
+    // 4. Hent alle kuber fra public.hives (én sannhet)
+    const { data: localHives, error: hiveError } = await adminClient
+      .from('hives')
+      .select('id, apiary_id, status, created_at');
 
-    if (coreHiveError) {
-      console.error('Feil ved henting av LEK Core-bikuber:', coreHiveError);
+    if (hiveError) {
+      console.error('Feil ved henting av kuber:', hiveError);
     }
 
-    // Bygg sekvensielle kube-nummer per birøkter (001, 002, 003 ...)
+    // Bygg sekvensielle KUBE-NNN per eier (basert på created_at)
     const hiveIndexMap = new Map<string, number>();
-    if (coreHives && coreHives.length > 0) {
-      const byBeekeeper = new Map<string, any[]>();
-      for (const h of coreHives) {
+    if (localHives && localHives.length > 0) {
+      const byOwner = new Map<string, any[]>();
+      for (const h of localHives) {
         const apiary = apiaryMap.get(h.apiary_id);
-        const beekeeperId = apiary?.beekeeper_id;
-        if (!beekeeperId) continue;
-        const list = byBeekeeper.get(beekeeperId) || [];
+        const ownerId = apiary?.beekeeper_id;
+        if (!ownerId) continue;
+        const list = byOwner.get(ownerId) || [];
         list.push(h);
-        byBeekeeper.set(beekeeperId, list);
+        byOwner.set(ownerId, list);
       }
-      byBeekeeper.forEach((list) => {
+      byOwner.forEach((list) => {
         list
           .sort((a, b) => {
             const aTime = a.created_at ? new Date(a.created_at).getTime() : 0;
@@ -204,22 +151,22 @@ export async function GET() {
             return aTime - bTime;
           })
           .forEach((h, idx) => {
-            hiveIndexMap.set(h.hive_id, idx + 1);
+            hiveIndexMap.set(h.id, idx + 1);
           });
       });
     }
 
     const hives =
-      coreHives?.map((h: any) => {
+      localHives?.map((h: any) => {
         const apiary = apiaryMap.get(h.apiary_id);
         const ownerName = apiary?.profiles?.full_name;
-        const index = hiveIndexMap.get(h.hive_id) || 0;
+        const index = hiveIndexMap.get(h.id) || 0;
         const indexStr = index ? index.toString().padStart(3, '0') : '';
         return {
-          id: h.hive_id,
-          hive_number: indexStr ? `KUBE-${indexStr}` : h.hive_id,
+          id: h.id,
+          hive_number: indexStr ? `KUBE-${indexStr}` : h.id,
           apiary_id: h.apiary_id,
-          status: 'aktiv',
+          status: h.status || 'aktiv',
           apiaries: apiary
             ? {
                 name: apiary.name,

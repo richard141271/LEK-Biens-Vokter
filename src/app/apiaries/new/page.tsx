@@ -280,29 +280,6 @@ export default function NewApiaryPage() {
                    .select('id, apiary_id');
                  createdHives = inserted || [];
              }
-
-             const allHiveIds = [
-               ...updatedHiveIds.map(id => ({ id, apiary_id: newApiary.id })),
-               ...createdHives,
-             ];
-
-             try {
-               if (allHiveIds.length > 0) {
-                 await Promise.all(
-                   allHiveIds.map(hive =>
-                     fetch('/api/lek-core/create-hive', {
-                       method: 'POST',
-                       headers: { 'Content-Type': 'application/json' },
-                       body: JSON.stringify({ apiaryId: hive.apiary_id, hiveLocalId: hive.id }),
-                     }).catch(e => {
-                       console.error('LEK Core hive creation failed', e);
-                     })
-                   )
-                 );
-               }
-             } catch (e) {
-               console.error('LEK Core hive creation failed', e);
-             }
         }
 
         // 5. Update Rental with Apiary Link
@@ -391,19 +368,6 @@ export default function NewApiaryPage() {
       }).select('id').single();
 
       if (error || !createdApiary) throw error || new Error('Kunne ikke opprette bigård');
-
-      try {
-        const response = await fetch('/api/lek-core/create-apiary', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ apiaryName: name, apiaryId: createdApiary.id }),
-        });
-        if (!response.ok) {
-          console.error('LEK Core apiary creation failed with status', response.status);
-        }
-      } catch (e) {
-        console.error('LEK Core apiary creation failed', e);
-      }
 
       router.push('/apiaries');
     } catch (error: any) {

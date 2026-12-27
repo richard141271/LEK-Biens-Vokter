@@ -132,39 +132,8 @@ export async function signup(formData: any) {
     return { error: 'Bruker opprettet, men profilfeil: ' + profileError.message }
   }
 
-  const { data: lekBeekeeper, error: beekeeperError } = await adminClient
-    .from('lek_core_beekeepers')
-    .insert({
-      auth_user_id: userId,
-      full_name: normalizedFullName,
-      email: userEmail,
-      phone_number: phoneNumber,
-      address,
-      postal_code: postalCode,
-      city
-    })
-    .select('beekeeper_id')
-    .single()
-
-  if (beekeeperError || !lekBeekeeper) {
-    console.error('LEK Core beekeeper creation failed:', beekeeperError)
-    await adminClient.from('profiles').delete().eq('id', userId)
-    await adminClient.auth.admin.deleteUser(userId)
-    if (beekeeperError?.message?.includes("auth_user_id") && beekeeperError?.message?.includes('schema cache')) {
-      return {
-        error:
-          "Staging-databasen mangler feltet 'auth_user_id' i LEK Core. Kjør DB-oppdatering (migration 66) i Supabase, og reload schema cache."
-      }
-    }
-    return { error: 'Bruker opprettet, men LEK Core-birøkterfeil: ' + (beekeeperError?.message || 'Ukjent feil') }
-  }
-
-  const numericMember = (lekBeekeeper.beekeeper_id as string).replace(/^BR-/, '')
-
-  await adminClient
-    .from('profiles')
-    .update({ member_number: numericMember })
-    .eq('id', userId)
+  // member_number settes automatisk av DB-trigger (set_member_number_trigger)
+  // via member_number_seq-sekvensen. Ingen lek_core-speiling lenger.
 
   return { success: true, user: { id: userId, email: userEmail } }
 }

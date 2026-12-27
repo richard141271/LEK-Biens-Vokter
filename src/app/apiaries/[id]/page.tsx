@@ -494,16 +494,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
 
       if (profile?.member_number) {
         setMemberNumber(profile.member_number);
-      }
-
-      const { data: lekBeekeeper } = await supabase
-        .from('lek_core_beekeepers')
-        .select('beekeeper_id')
-        .eq('auth_user_id', user.id)
-        .maybeSingle();
-
-      if (lekBeekeeper?.beekeeper_id) {
-        brId = String(lekBeekeeper.beekeeper_id);
+        brId = `BR-${profile.member_number}`;
       }
     }
 
@@ -534,27 +525,9 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
       }
     }
 
-    let coreApiaryNumber: string | null = null;
-
-    if (apiaryData.core_apiary_id) {
-      const { data: coreApiary } = await supabase
-        .from('lek_core_apiaries')
-        .select('apiary_id, sequence_no')
-        .eq('apiary_id', apiaryData.core_apiary_id)
-        .maybeSingle();
-
-      if (coreApiary?.sequence_no != null) {
-        const seq = Number(coreApiary.sequence_no);
-        if (!Number.isNaN(seq) && seq > 0) {
-          coreApiaryNumber = `BG-${seq.toString().padStart(3, '0')}`;
-        }
-      }
-    }
-
     setApiary({
       ...apiaryData,
       br_id: brId,
-      core_apiary_number: coreApiaryNumber,
     });
 
     try {
@@ -605,32 +578,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
       .eq('active', true)
       .order('hive_number', { ascending: true });
     
-    let finalHives = hivesData || [];
-
-    if (finalHives.length > 0) {
-      const coreIds = finalHives
-        .map((h: any) => h.core_hive_id)
-        .filter((id: any) => !!id);
-
-      if (coreIds.length > 0) {
-        const { data: coreHives } = await supabase
-          .from('lek_core_hives')
-          .select('hive_id, sequence_no')
-          .in('hive_id', coreIds);
-
-        const coreMap = new Map<string, number>();
-        (coreHives || []).forEach((ch: any) => {
-          if (ch?.hive_id && ch.sequence_no != null) {
-            coreMap.set(ch.hive_id, Number(ch.sequence_no));
-          }
-        });
-
-        finalHives = finalHives.map((h: any) => ({
-          ...h,
-          core_sequence_no: h.core_hive_id ? coreMap.get(h.core_hive_id) ?? null : null,
-        }));
-      }
-    }
+    const finalHives = hivesData || [];
 
     if (finalHives) setHives(finalHives);
     const { data: certData } = await supabase
@@ -2106,9 +2054,9 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                   Konto: {accountContextLabel}
                 </p>
               )}
-              {apiary.core_apiary_number && (
+              {apiary.apiary_number && (
                 <p className="text-[11px] text-gray-500 font-mono mt-1">
-                  Core: {apiary.core_apiary_number}
+                  Nr: {apiary.apiary_number}
                 </p>
               )}
               {apiary.br_id && (
@@ -3069,9 +3017,9 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                             </div>
                         </div>
 
-                        {hive.core_sequence_no && (
+                        {hive.hive_number && (
                           <p className="text-[11px] text-gray-500 font-mono mt-0.5">
-                            Core: {`KUBE-${String(hive.core_sequence_no).padStart(3, '0')}`}
+                            {hive.hive_number}
                           </p>
                         )}
 
