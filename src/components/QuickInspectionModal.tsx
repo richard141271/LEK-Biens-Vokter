@@ -80,6 +80,17 @@ export default function QuickInspectionModal({ isOpen, onClose, hive, onSuccess 
 
       if (error) throw error;
 
+      // Tynn hive_logs-peker (aktivitetslogg, ikke inspeksjonsdata)
+      try {
+        await supabase.from('hive_logs').insert({
+          user_id: String(hive.user_id || user?.id || ''),
+          hive_id: hive.id,
+          action: 'INSPEKSJON',
+          details: `Hurtiginspeksjon: ${statusMap}. ${notes}`,
+          data: { inspection_id: inspectionId },
+        });
+      } catch {}
+
       // Oppdater kube-status og siste inspeksjonsdato
       await supabase
         .from('hives')

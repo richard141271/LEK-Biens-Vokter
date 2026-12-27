@@ -103,25 +103,50 @@ export default function InspectionModal({ isOpen, onClose, allHives, onSuccess }
  imageUrl = publicUrl;
  }
 
- const { error } = await supabase.from('hive_logs').insert({
- user_id: allHives.find(h => h.id === inspectionData.hiveId)?.user_id || user.id,
- hive_id: inspectionData.hiveId,
- action: 'INSPEKSJON',
- details: `Inspeksjon: ${inspectionData.temperament} gemytt. ${inspectionData.notes}`,
- image_url: imageUrl,
- shared_with_mattilsynet: inspectionData.sharedWithMattilsynet,
- data: {
- queen_seen: inspectionData.queenSeen,
- eggs_seen: inspectionData.eggsSeen,
- larvae_seen: inspectionData.larvaeSeen,
- pupa_seen: inspectionData.pupaSeen,
- honey_frames: parseInt(inspectionData.honeyFrames) || 0,
- pollen_frames: parseInt(inspectionData.pollenFrames) || 0,
- temperament: inspectionData.temperament
- }
- });
+ const today = new Date().toISOString().split('T')[0];
+ const time = new Date().toTimeString().split(' ')[0].substring(0, 5);
+ const hiveOwnerId = allHives.find(h => h.id === inspectionData.hiveId)?.user_id || user.id;
 
- if (error) throw error;
+ const broodCondition = [
+   inspectionData.eggsSeen && 'Egg',
+   inspectionData.larvaeSeen && 'Larver',
+   inspectionData.pupaSeen && 'Foreldede',
+ ].filter(Boolean).join(', ') || 'Ingen';
+
+ // 1. Skriv til inspections (én sannhet)
+ const { data: inspection, error: insError } = await supabase
+   .from('inspections')
+   .insert({
+     hive_id: inspectionData.hiveId,
+     user_id: hiveOwnerId,
+     inspection_date: today,
+     time,
+     queen_seen: inspectionData.queenSeen,
+     eggs_seen: inspectionData.eggsSeen,
+     brood_condition: broodCondition,
+     honey_stores: parseInt(inspectionData.honeyFrames) || 0,
+     temperament: inspectionData.temperament,
+     notes: inspectionData.notes,
+     status: 'OK',
+     image_url: imageUrl,
+   })
+   .select('id')
+   .single();
+
+ if (insError) throw insError;
+
+ // 2. Tynn hive_logs-peker (aktivitetslogg, ikke inspeksjonsdata)
+ try {
+   await supabase.from('hive_logs').insert({
+     user_id: hiveOwnerId,
+     hive_id: inspectionData.hiveId,
+     action: 'INSPEKSJON',
+     details: `Inspeksjon: ${inspectionData.temperament} gemytt. ${inspectionData.notes}`.trim(),
+     image_url: imageUrl,
+     shared_with_mattilsynet: inspectionData.sharedWithMattilsynet,
+     data: { inspection_id: inspection?.id || null },
+   });
+ } catch {}
 
  // Reset form
  setInspectionData({
