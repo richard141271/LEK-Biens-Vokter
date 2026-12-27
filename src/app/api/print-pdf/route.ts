@@ -7,8 +7,9 @@ export const dynamic = 'force-dynamic';
  * Server-side PDF-generering ved hjelp av Puppeteer/Chromium.
  *
  * Klienten sender den rendrede HTML-en for utskriftsvisningen + base-URL.
- * Serveren setter den inn i et fullstendig HTML-dokument med <base>-tag
- * slik at相对 CSS/JS-loader riktig, og genererer PDF med print-media
+ * Serveren stripper <script>-tagger (forhindrer at React/Supabase kjører
+ * på nytt og holder nettverkstilkoblinger åpne), injiserer <base> slik at
+ * CSS/JS lenker løses riktig, og genererer PDF med print-media
  * (Tailwind `print:`-klasser brukes automatisk av page.pdf()).
  *
  * PDF-en returneres med Content-Disposition: attachment, noe som trigget
@@ -24,9 +25,32 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Manglende html' }, { status: 400 });
     }
 
-    // Sett sammen et fullstendig HTML-dokument
-    // <base> sørger for at相对 CSS-lenker (/_next/static/...) løses riktig
-    const fullHtml = `<!DOCTYPE html><html><head><base href="${baseUrl || ''}"><meta charset="utf-8"></head><body>${html}</body></html>`;
+    // 1. Fjern alle <script> og <noscript> tagger.
+    //    Disse vil prøve å kjøre på nytt i Puppeteer, gjøre API-kall,
+    //    opprette websockets osv. som forhindrer at siden blir "ferdig".
+    let cleaned = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
+    cleaned = cleaned.replace(/<noscript\b[^<]*(?:(?!<\/noscript>)<[^<]*)*<\/noscript>/gi, '');
+    // Fjern også on* event handlers for å unngå kjøring
+    cleaned = cleaned.replace(/\son\w+\s*=\s*"[^"]*"/gi, '');
+    cleaned = cleaned.replace(/\son\w+\s*=\s*'[^']*'/gi, '');
+
+    // 2. Bygg fullstendig HTML-dokument.
+    //    Hvis klienten sendte hele <html>-elementet (documentElement.outerHTML),
+    //    pakker vi det ikke inn i en ny <html> (det gir ugyldig nesting).
+    const hasHtmlTag = /<html[\s>]/i.test(cleaned);
+    const baseTag = `<base href="${baseUrl || ''}">`;
+    let fullHtml: string;
+
+    if (hasHtmlTag) {
+      // Injiser <base> i <head> (eller lag <head> hvis det mangler)
+      if (/<head[\s>]/i.test(cleaned)) {
+        fullHtml = cleaned.replace(/<head([^>]*)>/i, `<head$1>${baseTag}`);
+      } else {
+        fullHtml = cleaned.replace(/<html([^>]*)>/i, `<html$1><head>${baseTag}</head>`);
+      }
+    } else {
+      fullHtml = `<!DOCTYPE html><html><head>${baseTag}<meta charset="utf-8"></head><body>${cleaned}</body></html>`;
+    }
 
     // Start Chromium (samme mønster som andre PDF-ruter i prosjektet).
     // Bruker systemets chromium via PUPPETEER_EXECUTABLE_PATH (Docker setter
@@ -45,8 +69,10 @@ export async function POST(req: NextRequest) {
     }
 
     const page = await browser.newPage();
-    // Vent på at alle ressurser (CSS, bilder) er lastet
-    await page.setContent(fullHtml, { waitUntil: 'networkidle0' });
+    // Bruker 'load' i stedet for 'networkidle0'. Ettersom vi har strippet
+    // alle scripts, er det ingen vedvarende nettverkstilkoblinger.
+    // 'load' venter på at CSS og bilder er lastet.
+    await page.setContent(fullHtml, { waitUntil: 'load', timeout: 20000 });
 
     // page.pdf() bruker print-media som standard → Tailwind print:-klasser
     // (print:hidden, print:block) brukes automatisk
