@@ -496,7 +496,7 @@ export default function AllHivesPage() {
   // Hjelpefunksjon for å velge mellom print og PDF-nedlasting
   const runPrintAction = async (action: 'print' | 'pdf', label: string, identifier: string) => {
     if (action === 'print') {
-      printPage();
+      printPage(label, identifier);
       return;
     }
     try {

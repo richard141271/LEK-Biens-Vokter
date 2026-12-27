@@ -785,7 +785,7 @@ export default function SettingsPage() {
 
         const label = layout === 'cards' ? 'Bikubekort' : layout === 'list' ? 'Bikube-oversikt' : 'Utskrift';
         if (action === 'print') {
-          printPage();
+          printPage(label, 'alle-kuber');
         } else {
           try {
             await downloadPdf(label, 'alle-kuber');
@@ -2121,7 +2121,7 @@ export default function SettingsPage() {
                                             </div>
 
                                             {printData[hive.id]?.qrDataUrl && (
-                                                <div className="w-32 flex flex-col items-center justify-start">
+                                                <div className="w-32 flex flex-col items-center justify-start mr-2">
                                                     <Image
                                                         src={printData[hive.id].qrDataUrl}
                                                         alt="QR"
@@ -2183,7 +2183,7 @@ export default function SettingsPage() {
                       const col = index % 3;
                       const colOffsetClass = col === 0 ? 'translate-x-[1mm]' : col === 2 ? '-translate-x-[2mm]' : '';
                       return (
-                      <div key={hive.id} className={`w-[70mm] h-[37mm] border border-gray-100 p-2 flex items-center justify-between overflow-hidden break-inside-avoid relative bg-white ${colOffsetClass}`}>
+                      <div key={hive.id} className={`w-[70mm] h-[37mm] border border-gray-100 p-2 pr-4 flex items-center justify-between overflow-hidden break-inside-avoid relative bg-white ${colOffsetClass}`}>
                          <div className="flex flex-col justify-center h-full pl-1 z-10">
                             <span className="text-[8px] uppercase text-gray-500 font-bold leading-none mb-0.5">LEK-Biens Vokter</span>
                             <span className="text-xl font-black leading-none">{hive.hive_number}</span>
@@ -2196,7 +2196,7 @@ export default function SettingsPage() {
                                  width={120}
                                  height={120}
                                 unoptimized
-                                 className="w-[30mm] h-[30mm] object-contain z-10"
+                                 className="w-[28mm] h-[28mm] object-contain z-10 mr-1"
                             />
                          )}
                       </div>

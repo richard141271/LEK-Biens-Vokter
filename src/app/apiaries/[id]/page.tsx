@@ -1581,7 +1581,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
   // Hjelpefunksjon for å velge mellom print og PDF-nedlasting
   const runPrintAction = async (action: 'print' | 'pdf', label: string, identifier: string) => {
     if (action === 'print') {
-      printPage();
+      printPage(label, identifier);
       return;
     }
     try {
@@ -3984,7 +3984,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                              </div>
                           </div>
                           {data?.qrDataUrl && (
-                             <img src={data.qrDataUrl} alt="QR" className="w-32 h-32 object-contain" />
+                             <img src={data.qrDataUrl} alt="QR" className="w-32 h-32 object-contain mr-2" />
                           )}
                        </div>
 
@@ -4041,14 +4041,14 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
             {hives
                .filter(h => selectedHiveIds.size === 0 || selectedHiveIds.has(h.id))
                .map(hive => (
-                  <div key={hive.id} className="w-[70mm] h-[37mm] border border-gray-100 p-2 flex items-center justify-between overflow-hidden break-inside-avoid relative bg-white">
+                  <div key={hive.id} className="w-[70mm] h-[37mm] border border-gray-100 p-2 pr-4 flex items-center justify-between overflow-hidden break-inside-avoid relative bg-white">
                      <div className="flex flex-col justify-center h-full pl-1 z-10">
                         <span className="text-[8px] uppercase text-gray-500 font-bold leading-none mb-0.5">LEK-Biens Vokter</span>
                         <span className="text-xl font-black leading-none">{hive.hive_number}</span>
                         <span className="text-[10px] font-bold truncate max-w-[35mm] leading-tight mt-1">{hive.name}</span>
                      </div>
                      {printData[hive.id]?.qrDataUrl && (
-                        <img src={printData[hive.id]?.qrDataUrl} className="w-[28mm] h-[28mm] object-contain z-10" />
+                        <img src={printData[hive.id]?.qrDataUrl} className="w-[28mm] h-[28mm] object-contain z-10 mr-1" />
                      )}
                   </div>
                ))}

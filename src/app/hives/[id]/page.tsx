@@ -962,7 +962,7 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
     if (action === 'print') {
       // Vent et tick slik at modalen er avmontert, så åpne native utskriftsdialog
       await new Promise((r) => setTimeout(r, 100));
-      printPage();
+      printPage(label, hiveLabel);
       return;
     }
 

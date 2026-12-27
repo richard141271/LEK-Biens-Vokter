@@ -16,8 +16,27 @@
  * Åpne nettleserens native utskriftsdialog.
  * På Mac kan man velge "Lagre som PDF" i dialogen.
  * På iOS åpnes utskriftsarket der man kan "Lagre til Filer".
+ *
+ * Setter document.title til et unikt filnavn slik at "Lagre som PDF"
+ * får riktig forslag (f.eks. "Varroa-rapport_Bigard_2026-12-27_1430").
+ *
+ * @param label      Etikett for filnavnet (f.eks. "Varroa-rapport")
+ * @param identifier Valgfri identifikator (f.eks. "KUBE-001")
  */
-export function printPage(): void {
+export function printPage(label?: string, identifier?: string): void {
+  if (label) {
+    // macOS print-dialog bruker document.title som forslag til filnavn.
+    // Fjern .pdf-endelsen da macOS legger til den selv.
+    const title = makePrintFilename(label, identifier).replace(/\.pdf$/i, '');
+    const originalTitle = document.title;
+    document.title = title;
+    // Etter at printdialogen er lukket, gjenopprett original tittel.
+    const restore = () => {
+      document.title = originalTitle;
+      window.removeEventListener('afterprint', restore);
+    };
+    window.addEventListener('afterprint', restore);
+  }
   window.print();
 }
 
