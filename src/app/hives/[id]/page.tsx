@@ -24,6 +24,7 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
   const [statusExpanded, setStatusExpanded] = useState(false);
   const [editingHiveNumber, setEditingHiveNumber] = useState(false);
   const [tempHiveNumber, setTempHiveNumber] = useState('');
+  const [originalHiveNumber, setOriginalHiveNumber] = useState('');
 
   const { isOffline, saveInspection } = useOffline();
 
@@ -1116,9 +1117,10 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
             </button>
             <div>
               <h1
-                className="text-2xl font-black text-gray-900 font-mono tracking-tight cursor-pointer hover:text-blue-600"
+                className="text-2xl font-black text-gray-900 font-mono tracking-tight cursor-pointer hover:text-blue-600 break-words"
                 onClick={() => {
                   setEditingHiveNumber(true);
+                  setOriginalHiveNumber(hive.hive_number || '');
                   setTempHiveNumber(hive.hive_number || '');
                 }}
                 title="Klikk for å redigere nummer"
@@ -1133,14 +1135,14 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                       if (e.key === 'Enter') saveHiveNumber();
                       if (e.key === 'Escape') setEditingHiveNumber(false);
                     }}
-                    className="text-2xl font-black text-gray-900 font-mono tracking-tight border-b-2 border-blue-500 outline-none bg-transparent w-40"
+                    className="text-2xl font-black text-gray-900 font-mono tracking-tight border-b-2 border-blue-500 outline-none bg-transparent w-full max-w-xs break-words"
                   />
                 ) : (
                   hive.hive_number
                 )}
               </h1>
               {hive.name && hive.name !== hive.hive_number && (
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-gray-600 break-words">
                   {hive.name}
                 </p>
               )}
@@ -1151,7 +1153,11 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
               )}
               {hive.hive_number && (
                 <p className="text-[11px] text-gray-500 font-mono mt-1">
-                  {hive.hive_number}
+                  {editingHiveNumber && originalHiveNumber ? (
+                    <>Opprinnelig: <span className="text-gray-400 line-through">{originalHiveNumber}</span></>
+                  ) : (
+                    <>Nr: {hive.hive_number}</>
+                  )}
                 </p>
               )}
             </div>

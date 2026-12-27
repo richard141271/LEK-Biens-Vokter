@@ -29,6 +29,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
   const [memberNumber, setMemberNumber] = useState<string>('');
   const [editingApiaryNumber, setEditingApiaryNumber] = useState(false);
   const [tempApiaryNumber, setTempApiaryNumber] = useState('');
+  const [originalApiaryNumber, setOriginalApiaryNumber] = useState('');
 
   const [apiaryNotes, setApiaryNotes] = useState<any[]>([]);
   const [apiaryNoteDraft, setApiaryNoteDraft] = useState('');
@@ -2060,6 +2061,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                 className="text-2xl font-black text-gray-900 font-mono tracking-tight cursor-pointer hover:text-blue-600 break-words"
                 onClick={() => {
                   setEditingApiaryNumber(true);
+                  setOriginalApiaryNumber(apiary.apiary_number || '');
                   setTempApiaryNumber(apiary.apiary_number || '');
                 }}
                 title="Klikk for å redigere nummer"
@@ -2092,7 +2094,11 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
               )}
               {apiary.apiary_number && (
                 <p className="text-[11px] text-gray-500 font-mono mt-1">
-                  Nr: {apiary.apiary_number}
+                  {editingApiaryNumber && originalApiaryNumber ? (
+                    <>Opprinnelig: <span className="text-gray-400 line-through">{originalApiaryNumber}</span></>
+                  ) : (
+                    <>Nr: {apiary.apiary_number}</>
+                  )}
                 </p>
               )}
               {apiary.br_id && (
