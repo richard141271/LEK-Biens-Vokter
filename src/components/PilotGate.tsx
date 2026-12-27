@@ -73,7 +73,7 @@ export function PilotGate({ feature, children, fallback, allowRoles }: PilotGate
  return <>{children}</>;
  }
 
- if (fallback) {
+ if (fallback !== undefined) {
  return <>{fallback}</>;
  }
 
