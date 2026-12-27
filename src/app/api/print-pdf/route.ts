@@ -28,15 +28,16 @@ export async function POST(req: NextRequest) {
     // <base> sørger for at相对 CSS-lenker (/_next/static/...) løses riktig
     const fullHtml = `<!DOCTYPE html><html><head><base href="${baseUrl || ''}"><meta charset="utf-8"></head><body>${html}</body></html>`;
 
-    // Start Chromium (samme mønster som andre PDF-ruter i prosjektet)
+    // Start Chromium (samme mønster som andre PDF-ruter i prosjektet).
+    // Bruker systemets chromium via PUPPETEER_EXECUTABLE_PATH (Docker setter
+    // dette til /usr/bin/chromium). @sparticuz/chromium sin pakke chromium
+    // er kompatibilitetsproblematisk på Alpine, så vi bruker systemets.
     if (process.env.NODE_ENV === 'production') {
-      const chromium = require('@sparticuz/chromium');
       const puppeteerCore = require('puppeteer-core');
       browser = await puppeteerCore.launch({
-        args: chromium.args,
-        defaultViewport: chromium.defaultViewport,
-        executablePath: await chromium.executablePath(),
-        headless: chromium.headless,
+        executablePath: process.env.PUPPETEER_EXECUTABLE_PATH || '/usr/bin/chromium',
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+        headless: 'new',
       });
     } else {
       const puppeteer = require('puppeteer');
