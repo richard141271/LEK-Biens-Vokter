@@ -725,7 +725,7 @@ export default function SettingsPage() {
             .select('*, apiaries(name)')
             .eq('user_id', user.id)
             .eq('active', true)
-            .order('hive_number');
+            .order('created_at');
         
         if (error) throw error;
         setAllHives(hives || []);

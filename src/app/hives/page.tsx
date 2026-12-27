@@ -313,7 +313,7 @@ export default function AllHivesPage() {
     let hiveQuery = supabase
       .from('hives')
       .select('*, apiaries(name, location)')
-      .order('hive_number', { ascending: true });
+      .order('created_at', { ascending: true });
 
     if (isDemoView && demoSessionId) hiveQuery = hiveQuery.eq('demo_session_id', demoSessionId);
     if (targetUserId) hiveQuery = hiveQuery.eq('user_id', targetUserId);

@@ -28,7 +28,7 @@ export default function SmittevernPage() {
             .from('hives')
             .select('*, apiaries(name)')
             .eq('user_id', user.id)
-            .order('hive_number', { ascending: true });
+            .order('created_at', { ascending: true });
         
         if (hivesData) setAllHives(hivesData);
     };

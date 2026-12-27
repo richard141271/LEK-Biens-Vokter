@@ -1366,7 +1366,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           .from('hives')
           .select('id,hive_number,name')
           .eq('apiary_id', apiaryId)
-          .order('hive_number', { ascending: true });
+          .order('created_at', { ascending: true });
         if (cancelled) return;
         if (res.data && Array.isArray(res.data) && res.data.length > 0) {
           setApiaryHives(res.data as any);

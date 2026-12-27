@@ -27,6 +27,8 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [accountContextLabel, setAccountContextLabel] = useState<string>('');
   const [memberNumber, setMemberNumber] = useState<string>('');
+  const [editingApiaryNumber, setEditingApiaryNumber] = useState(false);
+  const [tempApiaryNumber, setTempApiaryNumber] = useState('');
 
   const [apiaryNotes, setApiaryNotes] = useState<any[]>([]);
   const [apiaryNoteDraft, setApiaryNoteDraft] = useState('');
@@ -166,6 +168,19 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
   const formatApiaryNumber = (raw: any, type?: any) => {
     const s = String(raw || '').trim();
     return s ? s.split('.')[0] : '';
+  };
+
+  const saveApiaryNumber = async () => {
+    const newNum = tempApiaryNumber.trim();
+    setEditingApiaryNumber(false);
+    if (!newNum || newNum === apiary?.apiary_number) return;
+    const { error } = await supabase
+      .from('apiaries')
+      .update({ apiary_number: newNum })
+      .eq('id', id);
+    if (!error) {
+      setApiary((prev: any) => (prev ? { ...prev, apiary_number: newNum } : prev));
+    }
   };
 
   const fetchApiaryLogData = async () => {
@@ -576,7 +591,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
       .select('*')
       .eq('apiary_id', id)
       .eq('active', true)
-      .order('hive_number', { ascending: true });
+      .order('created_at', { ascending: true });
     
     const finalHives = hivesData || [];
 
@@ -2041,8 +2056,29 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
               <ArrowLeft className="w-6 h-6 text-gray-600" />
             </Link>
             <div>
-              <h1 className="text-2xl font-black text-gray-900 font-mono tracking-tight">
-                {formatApiaryNumber(apiary.apiary_number, apiary.type)}
+              <h1
+                className="text-2xl font-black text-gray-900 font-mono tracking-tight cursor-pointer hover:text-blue-600"
+                onClick={() => {
+                  setEditingApiaryNumber(true);
+                  setTempApiaryNumber(apiary.apiary_number || '');
+                }}
+                title="Klikk for å redigere nummer"
+              >
+                {editingApiaryNumber ? (
+                  <input
+                    autoFocus
+                    value={tempApiaryNumber}
+                    onChange={(e) => setTempApiaryNumber(e.target.value)}
+                    onBlur={saveApiaryNumber}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') saveApiaryNumber();
+                      if (e.key === 'Escape') setEditingApiaryNumber(false);
+                    }}
+                    className="text-2xl font-black text-gray-900 font-mono tracking-tight border-b-2 border-blue-500 outline-none bg-transparent w-40"
+                  />
+                ) : (
+                  formatApiaryNumber(apiary.apiary_number, apiary.type)
+                )}
               </h1>
               {apiary.name && (
                 <p className="text-sm text-gray-600">

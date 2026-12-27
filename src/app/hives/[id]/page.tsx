@@ -22,6 +22,8 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
   const [expandedInspectionId, setExpandedInspectionId] = useState<string | null>(null);
   const [accountContextLabel, setAccountContextLabel] = useState<string>('');
   const [statusExpanded, setStatusExpanded] = useState(false);
+  const [editingHiveNumber, setEditingHiveNumber] = useState(false);
+  const [tempHiveNumber, setTempHiveNumber] = useState('');
 
   const { isOffline, saveInspection } = useOffline();
 
@@ -106,6 +108,19 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
   const formatApiaryNumber = (raw: any, type?: any) => {
     const s = String(raw || '').trim();
     return s ? s.split('.')[0] : '';
+  };
+
+  const saveHiveNumber = async () => {
+    const newNum = tempHiveNumber.trim();
+    setEditingHiveNumber(false);
+    if (!newNum || newNum === hive?.hive_number) return;
+    const { error } = await supabase
+      .from('hives')
+      .update({ hive_number: newNum })
+      .eq('id', id);
+    if (!error) {
+      setHive((prev: any) => (prev ? { ...prev, hive_number: newNum } : prev));
+    }
   };
 
   type PerformedAction = {
@@ -1101,8 +1116,29 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
               <ArrowLeft className="w-6 h-6 text-gray-600" />
             </button>
             <div>
-              <h1 className="text-2xl font-black text-gray-900 font-mono tracking-tight">
-                {hive.hive_number}
+              <h1
+                className="text-2xl font-black text-gray-900 font-mono tracking-tight cursor-pointer hover:text-blue-600"
+                onClick={() => {
+                  setEditingHiveNumber(true);
+                  setTempHiveNumber(hive.hive_number || '');
+                }}
+                title="Klikk for å redigere nummer"
+              >
+                {editingHiveNumber ? (
+                  <input
+                    autoFocus
+                    value={tempHiveNumber}
+                    onChange={(e) => setTempHiveNumber(e.target.value)}
+                    onBlur={saveHiveNumber}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') saveHiveNumber();
+                      if (e.key === 'Escape') setEditingHiveNumber(false);
+                    }}
+                    className="text-2xl font-black text-gray-900 font-mono tracking-tight border-b-2 border-blue-500 outline-none bg-transparent w-40"
+                  />
+                ) : (
+                  hive.hive_number
+                )}
               </h1>
               {hive.name && hive.name !== hive.hive_number && (
                 <p className="text-sm text-gray-600">
