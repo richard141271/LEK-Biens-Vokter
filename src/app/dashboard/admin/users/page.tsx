@@ -343,10 +343,9 @@ export default function AdminUsersPage() {
     const newState = !user.is_pilot_user;
 
     if (newState) {
-      // Åpne modal for å velge hvilke pilot-funksjoner som skal aktiveres
-      // Forhåndsvalgt: alle tilgjengelige funksjoner
-      const readyFeatures = listPilotFeatures();
-      setPilotSelectedFeatures(readyFeatures.map(f => f.key));
+      // Åpne modal for å velge hvilke pilot-funksjoner som skal aktiveres.
+      // Ingen forhåndsvalgte — admin klikker det brukeren skal teste.
+      setPilotSelectedFeatures([]);
       setPilotModalUser(user);
       setPilotModalOpen(true);
     } else {
@@ -1162,15 +1161,15 @@ export default function AdminUsersPage() {
       {/* Pilot Feature Selection Modal */}
       {pilotModalOpen && pilotModalUser && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onClick={() => setPilotModalOpen(false)}>
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
-            <div className="p-6 border-b border-gray-100 flex justify-between items-center">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
+            <div className="p-6 border-b border-gray-100 flex justify-between items-center flex-shrink-0">
               <h3 className="text-lg font-bold text-gray-900">Velg pilot-funksjoner</h3>
               <button onClick={() => setPilotModalOpen(false)} className="text-gray-400 hover:text-gray-600">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 overflow-y-auto flex-1">
               <div className="flex items-center gap-3 mb-2">
                 <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center text-purple-600">
                   <Sparkles className="w-5 h-5" />
@@ -1182,7 +1181,7 @@ export default function AdminUsersPage() {
               </div>
 
               <p className="text-sm text-gray-600">
-                Velg hvilke pilot-funksjoner brukeren skal få tilgang til. Alle er forhåndsvalgt.
+                Velg hvilke pilot-funksjoner brukeren skal få tilgang til. Ingen er forhåndsvalgt.
               </p>
 
               <div className="space-y-2">
@@ -1210,23 +1209,23 @@ export default function AdminUsersPage() {
                   </label>
                 ))}
               </div>
+            </div>
 
-              <div className="pt-4 flex justify-end gap-3">
-                <button
-                  onClick={() => setPilotModalOpen(false)}
-                  className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
-                >
-                  Avbryt
-                </button>
-                <button
-                  onClick={handleConfirmPilotFeatures}
-                  disabled={isPilotSubmitting || pilotSelectedFeatures.length === 0}
-                  className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:opacity-50 flex items-center gap-2"
-                >
-                  {isPilotSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                  Gi pilottilgang
-                </button>
-              </div>
+            <div className="p-6 border-t border-gray-100 flex justify-end gap-3 flex-shrink-0">
+              <button
+                onClick={() => setPilotModalOpen(false)}
+                className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                Avbryt
+              </button>
+              <button
+                onClick={handleConfirmPilotFeatures}
+                disabled={isPilotSubmitting || pilotSelectedFeatures.length === 0}
+                className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+              >
+                {isPilotSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                Gi pilottilgang
+              </button>
             </div>
           </div>
         </div>

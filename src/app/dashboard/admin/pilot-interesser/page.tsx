@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { Loader2, Mail, Calendar, Trash2, CheckSquare, Square, Copy, Send, Bug, Users, ArrowLeft, Sparkles, UserCheck } from 'lucide-react';
+import { Loader2, Mail, Calendar, Trash2, CheckSquare, Square, Copy, Send, Bug, Users, ArrowLeft, Sparkles, UserCheck, X } from 'lucide-react';
 import { togglePilotStatus } from '@/app/actions/user-management';
+import { listPilotFeatures } from '@/lib/pilot';
 
 type PilotInterest = {
   id: string;
@@ -38,6 +39,11 @@ export default function PilotInterestPage() {
   const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<TabType>('beekeeper');
   const [grantingId, setGrantingId] = useState<string | null>(null);
+  // Modal for å velge hvilke pilot-funksjoner som gis
+  const [pilotModalOpen, setPilotModalOpen] = useState(false);
+  const [pilotModalUser, setPilotModalUser] = useState<AppPilotRequest | null>(null);
+  const [pilotSelectedFeatures, setPilotSelectedFeatures] = useState<string[]>([]);
+  const [isPilotSubmitting, setIsPilotSubmitting] = useState(false);
 
   // Sett aktiv fane basert paa URL-parameter ?tab=app_users
   useEffect(() => {
@@ -248,22 +254,33 @@ export default function PilotInterestPage() {
     }
   };
 
-  const handleGrantPilot = async (userId: string) => {
-    if (!confirm('Vil du gi denne brukeren pilottilgang?')) return;
-    setGrantingId(userId);
+  const handleGrantPilot = (user: AppPilotRequest) => {
+    // Åpne modal for å velge hvilke pilot-funksjoner som skal aktiveres.
+    // Ingen forhåndsvalgte — admin klikker det brukeren skal teste.
+    setPilotSelectedFeatures([]);
+    setPilotModalUser(user);
+    setPilotModalOpen(true);
+  };
+
+  const handleConfirmPilotFeatures = async () => {
+    if (!pilotModalUser) return;
+    setIsPilotSubmitting(true);
     setError(null);
     try {
-      const result = await togglePilotStatus(userId, true);
+      const result = await togglePilotStatus(pilotModalUser.id, true, pilotSelectedFeatures);
       if (result.error) throw new Error(result.error);
       // Oppdater lokal state
       setAppPilotRequests((prev) =>
         prev.map((u) =>
-          u.id === userId ? { ...u, is_pilot_user: true, pilot_requested_at: null } : u
+          u.id === pilotModalUser.id ? { ...u, is_pilot_user: true, pilot_requested_at: null } : u
         )
       );
+      setPilotModalOpen(false);
+      setPilotModalUser(null);
     } catch (e: any) {
       setError(e?.message || 'Kunne ikke gi pilottilgang');
     } finally {
+      setIsPilotSubmitting(false);
       setGrantingId(null);
     }
   };
@@ -461,7 +478,7 @@ export default function PilotInterestPage() {
                           <div className="flex items-center justify-end gap-2">
                             {!user.is_pilot_user && (
                               <button
-                                onClick={() => handleGrantPilot(user.id)}
+                                onClick={() => handleGrantPilot(user)}
                                 disabled={grantingId === user.id}
                                 className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-md border border-purple-200 text-purple-700 hover:bg-purple-50 disabled:opacity-50 font-medium"
                               >
@@ -601,6 +618,79 @@ export default function PilotInterestPage() {
         </div>
         )}
       </div>
+
+      {/* Pilot Feature Selection Modal */}
+      {pilotModalOpen && pilotModalUser && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50" onClick={() => setPilotModalOpen(false)}>
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]" onClick={e => e.stopPropagation()}>
+            <div className="p-6 border-b border-gray-100 flex justify-between items-center flex-shrink-0">
+              <h3 className="text-lg font-bold text-gray-900">Velg pilot-funksjoner</h3>
+              <button onClick={() => setPilotModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 overflow-y-auto flex-1">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center text-purple-600">
+                  <Sparkles className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="font-medium text-gray-900">{pilotModalUser.full_name || 'Ukjent navn'}</p>
+                  <p className="text-xs text-gray-500">{pilotModalUser.email || 'Ingen e-post'}</p>
+                </div>
+              </div>
+
+              <p className="text-sm text-gray-600">
+                Velg hvilke pilot-funksjoner brukeren skal få tilgang til. Ingen er forhåndsvalgt.
+              </p>
+
+              <div className="space-y-2">
+                {listPilotFeatures().map(feature => (
+                  <label
+                    key={feature.key}
+                    className="flex items-start gap-3 p-3 rounded-lg border border-gray-200 hover:bg-gray-50 cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={pilotSelectedFeatures.includes(feature.key)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setPilotSelectedFeatures([...pilotSelectedFeatures, feature.key]);
+                        } else {
+                          setPilotSelectedFeatures(pilotSelectedFeatures.filter(f => f !== feature.key));
+                        }
+                      }}
+                      className="mt-0.5 h-4 w-4 rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                    />
+                    <div>
+                      <p className="font-medium text-gray-900 text-sm">{feature.label}</p>
+                      <p className="text-xs text-gray-500">{feature.description}</p>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-6 border-t border-gray-100 flex justify-end gap-3 flex-shrink-0">
+              <button
+                onClick={() => setPilotModalOpen(false)}
+                className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                Avbryt
+              </button>
+              <button
+                onClick={handleConfirmPilotFeatures}
+                disabled={isPilotSubmitting || pilotSelectedFeatures.length === 0}
+                className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition-colors disabled:opacity-50 flex items-center gap-2"
+              >
+                {isPilotSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                Gi pilottilgang
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

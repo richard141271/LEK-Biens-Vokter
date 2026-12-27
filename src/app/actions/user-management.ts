@@ -579,9 +579,10 @@ export async function togglePilotStatus(userId: string, enabled: boolean, featur
   const allPilotKeys = PILOT_FEATURES.map(f => f.key)
 
   if (enabled) {
-    // Bruk oppgitte funksjoner, eller alle tilgjengelige hvis ingen er oppgitt
+    // Bruk oppgitte funksjoner, eller alle tilgjengelige hvis ingen er oppgitt (undefined).
+    // Merk: en tom array [] betyr "ingen funksjoner" (ikke alle).
     const allPilotKeysStr: string[] = allPilotKeys
-    const selectedFeatures = features && features.length > 0
+    const selectedFeatures = features !== undefined
       ? features.filter(f => allPilotKeysStr.includes(f))
       : allPilotKeys
 

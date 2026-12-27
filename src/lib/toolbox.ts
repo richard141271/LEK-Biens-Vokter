@@ -40,7 +40,7 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     description: 'Analyserer innsendte bilder av varroamidd.',
     status: 'live',
     showOnDashboard: true,
-    defaultEnabled: true,
+    defaultEnabled: false,
     directHref: '/dashboard/smittevern/varroa',
   },
   {
@@ -49,7 +49,7 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     description: 'Smittevern, rapportering og KI-støtte.',
     status: 'live',
     showOnDashboard: true,
-    defaultEnabled: true,
+    defaultEnabled: false,
     directHref: '/dashboard/smittevern',
   },
   {
@@ -58,7 +58,7 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     description: 'Last ned data lokalt og bruk appen uten nett.',
     status: 'live',
     showOnDashboard: true,
-    defaultEnabled: true,
+    defaultEnabled: false,
   },
   {
     id: 'useful_links',
@@ -66,7 +66,7 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     description: 'Eksterne lenker som LEKSYSTEM, Birøkterlaget, Mattilsynet osv.',
     status: 'live',
     showOnDashboard: true,
-    defaultEnabled: true,
+    defaultEnabled: false,
   },
   {
     id: 'weather',

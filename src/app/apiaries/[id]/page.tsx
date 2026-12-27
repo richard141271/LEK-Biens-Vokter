@@ -2057,7 +2057,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
             </Link>
             <div>
               <h1
-                className="text-2xl font-black text-gray-900 font-mono tracking-tight cursor-pointer hover:text-blue-600"
+                className="text-2xl font-black text-gray-900 font-mono tracking-tight cursor-pointer hover:text-blue-600 break-words"
                 onClick={() => {
                   setEditingApiaryNumber(true);
                   setTempApiaryNumber(apiary.apiary_number || '');
@@ -2074,14 +2074,14 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                       if (e.key === 'Enter') saveApiaryNumber();
                       if (e.key === 'Escape') setEditingApiaryNumber(false);
                     }}
-                    className="text-2xl font-black text-gray-900 font-mono tracking-tight border-b-2 border-blue-500 outline-none bg-transparent w-40"
+                    className="text-2xl font-black text-gray-900 font-mono tracking-tight border-b-2 border-blue-500 outline-none bg-transparent w-full max-w-xs break-words"
                   />
                 ) : (
                   formatApiaryNumber(apiary.apiary_number, apiary.type)
                 )}
               </h1>
               {apiary.name && (
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-gray-600 break-words">
                   {apiary.name}
                 </p>
               )}

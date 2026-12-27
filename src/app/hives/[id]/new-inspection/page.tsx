@@ -3946,7 +3946,7 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
                   </div>
                 )}
 
-                {varroaScan && !varroaLoading && (
+                {!boardCase && varroaScan && !varroaLoading && (
                   <div className="space-y-2">
                     <div className="flex items-baseline gap-3">
                       <div className="text-3xl font-extrabold text-amber-900">
