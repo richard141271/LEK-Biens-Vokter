@@ -114,39 +114,6 @@ async function requireValidDemoSession(request: Request) {
   return { ok: true as const, demoSessionId: sessionId, demoOwnerId };
 }
 
-function getPrefixesForType(type: string) {
-  if (type === 'bigård') return ['BG'];
-  if (type === 'lager') return ['LG'];
-  if (type === 'bil') return ['BIL'];
-  if (type === 'oppstart') return ['OS', 'START', 'OPP'];
-  return ['BG'];
-}
-
-async function getNextApiaryNumber(admin: Awaited<ReturnType<typeof createAdminClient>>, ownerId: string, prefixes: string[]) {
-  const { data } = await admin.from('apiaries').select('apiary_number').eq('user_id', ownerId);
-  const list = Array.isArray(data) ? data : [];
-
-  let maxNum = 0;
-  for (const row of list) {
-    const valueRaw = String((row as any)?.apiary_number || '').trim();
-    if (!valueRaw) continue;
-    const value = valueRaw.replace(/^START-/i, 'OS-').replace(/^OPP-/i, 'OS-');
-    const dashIdx = value.indexOf('-');
-    if (dashIdx <= 0) continue;
-    const prefix = value.slice(0, dashIdx).toUpperCase();
-    if (!prefixes.map((p) => String(p || '').toUpperCase()).includes(prefix)) continue;
-    const rest = value.slice(dashIdx + 1).split('.')[0];
-    const match = rest.match(/^(\d{1,})$/);
-    if (!match) continue;
-    const num = parseInt(match[1], 10);
-    if (!Number.isNaN(num) && num > maxNum) maxNum = num;
-  }
-
-  const next = maxNum + 1;
-  const primary = String(prefixes?.[0] || 'BG').toUpperCase();
-  return `${primary}-${next.toString().padStart(3, '0')}`;
-}
-
 export async function POST(request: Request) {
   const host = getHost(request);
   if (!isStagingHost(host) && !isDemoEnabled()) {
@@ -178,9 +145,8 @@ export async function POST(request: Request) {
   }
 
   const admin = await createAdminClient();
-  const prefixes = getPrefixesForType(type);
-  const apiaryNumber = await getNextApiaryNumber(admin, demo.demoOwnerId, prefixes);
 
+  // DB-trigger genererer apiary_number automatisk
   const { data: created, error } = await admin
     .from('apiaries')
     .insert({
@@ -192,7 +158,6 @@ export async function POST(request: Request) {
       coordinates,
       latitude: Number.isFinite(latitude) ? latitude : null,
       longitude: Number.isFinite(longitude) ? longitude : null,
-      apiary_number: apiaryNumber,
       registration_number: registrationNumber,
     })
     .select('id, apiary_number')

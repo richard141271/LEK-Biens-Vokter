@@ -1,12 +1,11 @@
 'use client';
 
 import { createClient, getUserWithSessionFallback, withTimeout } from '@/utils/supabase/client';
+import { ACTIVE_OWNER_KEY } from '@/lib/constants';
 import { useEffect, useMemo, useState } from 'react';
-import { MapPin, Warehouse, Store, Truck, Box, Printer, CheckSquare, Square, X } from 'lucide-react';
+import { MapPin, Warehouse, Truck, Box, Printer, CheckSquare, Square, X } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-
-const ACTIVE_OWNER_KEY = 'lek_active_owner_id';
 
 export default function ApiariesPage() {
   const [apiaries, setApiaries] = useState<any[]>([]);
@@ -116,15 +115,7 @@ export default function ApiariesPage() {
            if (offlineData) {
                const parsed = JSON.parse(offlineData);
                if (parsed.apiaries) {
-                   const normalizedOfflineApiaries = (parsed.apiaries || []).map((a: any) => {
-                     const raw = typeof a?.apiary_number === 'string' ? a.apiary_number : '';
-                     if (!raw) return a;
-                     if (/^START-/i.test(raw)) {
-                       return { ...a, apiary_number: raw.replace(/^START-/i, 'OS-') };
-                     }
-                     return a;
-                   });
-                   setApiaries(normalizedOfflineApiaries);
+                   setApiaries(parsed.apiaries);
                    if (parsed.profile) setProfile(parsed.profile);
                }
            }
@@ -247,43 +238,10 @@ export default function ApiariesPage() {
       const { data: apiariesData, error } = await withTimeout(apiaryQuery, 12000, 'Bigårder svarte ikke');
 
       if (error) throw error;
-      const normalizedApiaries = (apiariesData || []).map((a: any) => {
-        const raw = typeof a?.apiary_number === 'string' ? a.apiary_number : '';
-        if (!raw) return a;
-        if (/^START-/i.test(raw)) {
-          return { ...a, apiary_number: raw.replace(/^START-/i, 'OS-') };
-        }
-        return a;
-      });
+      const normalizedApiaries = apiariesData || [];
 
       setApiaries(normalizedApiaries);
       await withTimeout(fetchApiaryTasksSummary(normalizedApiaries), 8000, 'Oppgaver svarte ikke').catch(() => {});
-
-      try {
-        const toFix = (apiariesData || []).filter((a: any) => {
-          const raw = typeof a?.apiary_number === 'string' ? a.apiary_number : '';
-          return /^START-/i.test(raw);
-        });
-
-        if (toFix.length > 0) {
-          await withTimeout(
-            Promise.all(
-              toFix.map(async (a: any) => {
-                const raw = String(a.apiary_number || '');
-                const nextNumber = raw.replace(/^START-/i, 'OS-');
-                const { error: updateError } = await supabase
-                  .from('apiaries')
-                  .update({ apiary_number: nextNumber })
-                  .eq('id', a.id)
-                  .eq('user_id', user.id);
-                if (updateError) throw updateError;
-              })
-            ),
-            8000,
-            'Nummervasking svarte ikke'
-          );
-        }
-      } catch {}
 
       try {
         // Ikke overskriv hele offline_data (noe som ville slettet
@@ -312,13 +270,7 @@ export default function ApiariesPage() {
         if (offlineData) {
           const parsed = JSON.parse(offlineData);
           if (parsed.apiaries) {
-            const normalized = (parsed.apiaries || []).map((a: any) => {
-              const raw = typeof a?.apiary_number === 'string' ? a.apiary_number : '';
-              if (!raw) return a;
-              if (/^START-/i.test(raw)) return { ...a, apiary_number: raw.replace(/^START-/i, 'OS-') };
-              return a;
-            });
-            setApiaries(normalized);
+            setApiaries(parsed.apiaries);
             if (parsed.profile) setProfile(parsed.profile);
           }
         }
@@ -333,9 +285,6 @@ export default function ApiariesPage() {
       case 'lager':
       case 'warehouse':
         return Warehouse;
-      case 'oppstart':
-      case 'store':
-        return Store;
       case 'bil':
       case 'transport':
         return Truck;

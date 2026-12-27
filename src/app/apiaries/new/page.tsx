@@ -1,14 +1,13 @@
 'use client';
 
 import { createClient } from '@/utils/supabase/client';
+import { ACTIVE_OWNER_KEY } from '@/lib/constants';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
-import { MapPin, Warehouse, Store, Truck, ArrowLeft, ClipboardCheck, X } from 'lucide-react';
+import { MapPin, Warehouse, Truck, ArrowLeft, ClipboardCheck, X } from 'lucide-react';
 import Link from 'next/link';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
 import SafeMap from '@/components/SafeMap';
-
-const ACTIVE_OWNER_KEY = 'lek_active_owner_id';
 
 export default function NewApiaryPage() {
   const [name, setName] = useState('');
@@ -19,8 +18,6 @@ export default function NewApiaryPage() {
   const [registrationNumber, setRegistrationNumber] = useState(''); // New: Car Reg Number
   const [loading, setLoading] = useState(false);
   const [pendingRentals, setPendingRentals] = useState<any[]>([]);
-  const [nextApiaryNumber, setNextApiaryNumber] = useState(1);
-  const [memberNumber, setMemberNumber] = useState<string>('');
   const [showMapPicker, setShowMapPicker] = useState(false);
   const [mapPickerCenter, setMapPickerCenter] = useState<[number, number] | null>(null);
   const [mapPickerZoom, setMapPickerZoom] = useState<number>(10);
@@ -90,39 +87,6 @@ export default function NewApiaryPage() {
     } catch {}
   };
 
-  const getPrefixesForType = (t: string): string[] => {
-    if (t === 'lager') return ['LG'];
-    if (t === 'bil') return ['BIL'];
-    if (t === 'oppstart') return ['OS', 'START'];
-    return ['BG'];
-  };
-
-  const getNextSequenceNo = async (userId: string, prefixes: string[]) => {
-    const { data: allApiaries } = await supabase
-      .from('apiaries')
-      .select('apiary_number')
-      .eq('user_id', userId);
-
-    let nextNum = 1;
-    if (allApiaries && allApiaries.length > 0) {
-      const maxNum = allApiaries.reduce((max, apiary: any) => {
-        const raw = String(apiary?.apiary_number || '');
-        if (!raw) return max;
-        const dashIdx = raw.indexOf('-');
-        if (dashIdx <= 0) return max;
-        const prefix = raw.slice(0, dashIdx);
-        if (!prefixes.includes(prefix)) return max;
-        const rest = raw.slice(dashIdx + 1);
-        const numPart = rest.split('.')[0];
-        const num = parseInt(numPart, 10);
-        return !Number.isNaN(num) && num > max ? num : max;
-      }, 0);
-      nextNum = maxNum + 1;
-    }
-
-    return nextNum;
-  };
-
   // Fetch pending rentals on mount
   useEffect(() => {
     const fetchData = async () => {
@@ -146,18 +110,7 @@ export default function NewApiaryPage() {
         }
       } catch {}
 
-      // 0. Fetch Member Number
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('member_number')
-        .eq('id', user.id)
-        .single();
-      
-      if (profile?.member_number) {
-        setMemberNumber(profile.member_number);
-      }
-
-      // 1. Fetch Pending Rentals
+      // Fetch Pending Rentals
       const { data: rentals } = await supabase
         .from('rentals')
         .select('*')
@@ -165,10 +118,6 @@ export default function NewApiaryPage() {
         .is('apiary_id', null);
       
       if (rentals) setPendingRentals(rentals);
-
-      // 2. Fetch Next Apiary Number
-      const nextNum = await getNextSequenceNo(owner.id, ['BG']);
-      setNextApiaryNumber(nextNum);
     };
     fetchData();
   }, []);
@@ -188,31 +137,17 @@ export default function NewApiaryPage() {
         if (!user) throw new Error('Not authenticated');
         const owner = getActiveOwner(user.id);
 
-        // 1. Get Next Apiary Number
-        const nextNum = await getNextSequenceNo(owner.id, ['BG']);
-        
-        // Fetch member number if not already in state (though it should be)
-        let currentMemberNumber = memberNumber;
-        if (!currentMemberNumber) {
-             const { data: profile } = await supabase.from('profiles').select('member_number').eq('id', user.id).single();
-             currentMemberNumber = profile?.member_number || '';
-        }
-
-        const suffix = currentMemberNumber ? `.${currentMemberNumber}` : '';
-        const apiaryNumber = `BG-${nextNum.toString().padStart(3, '0')}`;
-
-        // 2. Extract Last Name for Name
+        // Extract Last Name for Name
         const lastName = rental.contact_name.split(' ').pop() || 'Utleie';
         const apiaryName = `${lastName}`;
 
-        // 3. Create Apiary
+        // Create Apiary (DB-trigger genererer apiary_number automatisk)
         const { data: newApiary, error: apiaryError } = await supabase
             .from('apiaries')
             .insert({
                 user_id: owner.id,
                 name: apiaryName,
-                apiary_number: apiaryNumber,
-                type: 'utleie', // New type
+                type: 'utleie',
                 location: rental.contact_address,
                 coordinates: rental.latitude && rental.longitude ? `${rental.latitude},${rental.longitude}` : null,
                 latitude: rental.latitude,
@@ -223,10 +158,7 @@ export default function NewApiaryPage() {
 
         if (apiaryError) throw apiaryError;
 
-        // 4. Assign Hives (Inactive first)
-        // Find hives that are NOT active (assuming 'active' is the status for deployed hives)
-        // We look for 'lagret', 'inactive', 'storage' or null. 
-        // For now let's assume anything NOT 'aktiv' or 'active' is available.
+        // Assign Hives (Inactive first)
         const { data: allUserHives } = await supabase
             .from('hives')
             .select('*')
@@ -234,11 +166,8 @@ export default function NewApiaryPage() {
         
         const inactiveHives = allUserHives?.filter(h => h.status !== 'aktiv' && h.status !== 'active') || [];
         
-        // Take required count
         const hivesToUpdate = inactiveHives.slice(0, rental.hive_count);
         const hivesToCreateCount = rental.hive_count - hivesToUpdate.length;
-
-        const updatedHiveIds: string[] = [];
 
         // Update existing inactive hives
         for (const hive of hivesToUpdate) {
@@ -249,40 +178,27 @@ export default function NewApiaryPage() {
                     status: 'aktiv' 
                 })
                 .eq('id', hive.id);
-            updatedHiveIds.push(hive.id);
         }
 
-        // Create new hives if needed
+        // Create new hives if needed (DB-trigger genererer hive_number automatisk)
         if (hivesToCreateCount > 0) {
-             let maxHiveNum = 0;
-             if (allUserHives) {
-                maxHiveNum = allUserHives.reduce((max, h) => {
-                    const match = h.hive_number?.match(/KUBE-(\d+)/);
-                    if (match) return Math.max(max, parseInt(match[1]));
-                    return max;
-                }, 0);
-             }
-
              const newHives: any[] = [];
              for(let i=0; i<hivesToCreateCount; i++) {
                  newHives.push({
                      user_id: owner.id,
                      apiary_id: newApiary.id,
-                     hive_number: `KUBE-${(maxHiveNum + 1 + i).toString().padStart(3, '0')}${suffix}`,
                      status: 'aktiv'
                  });
              }
-             let createdHives: { id: string; apiary_id: string }[] = [];
              if (newHives.length > 0) {
-                 const { data: inserted } = await supabase
+                 await supabase
                    .from('hives')
                    .insert(newHives)
                    .select('id, apiary_id');
-                 createdHives = inserted || [];
              }
         }
 
-        // 5. Update Rental with Apiary Link
+        // Update Rental with Apiary Link
         await supabase
             .from('rentals')
             .update({ apiary_id: newApiary.id })
@@ -303,7 +219,6 @@ export default function NewApiaryPage() {
     { id: 'bigård', label: 'Bigård', icon: MapPin },
     { id: 'lager', label: 'Lager', icon: Warehouse },
     { id: 'bil', label: 'Bil', icon: Truck },
-    { id: 'oppstart', label: 'Oppstart', icon: Store },
   ];
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -321,12 +236,6 @@ export default function NewApiaryPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Du må være logget inn');
       const owner = getActiveOwner(user.id);
-
-      const prefixes = getPrefixesForType(type);
-      const nextNum = await getNextSequenceNo(owner.id, prefixes);
-      const prefix = prefixes[0];
-
-      const apiaryNumber = `${prefix}-${nextNum.toString().padStart(3, '0')}`;
 
       const parsed = parseLatLng(coordinates);
       const latitude = parsed ? parsed[0] : null;
@@ -354,17 +263,16 @@ export default function NewApiaryPage() {
         return;
       }
 
-      // 3. Lagre i databasen
+      // 2. Lagre i databasen (DB-trigger genererer apiary_number automatisk)
       const { data: createdApiary, error } = await supabase.from('apiaries').insert({
         user_id: owner.id,
         name,
         type,
         location: locationStr,
-        coordinates: coordinates, // Save coordinates
+        coordinates: coordinates,
         latitude,
         longitude,
-        apiary_number: apiaryNumber,
-        registration_number: type === 'bil' ? registrationNumber : null, // Only for cars
+        registration_number: type === 'bil' ? registrationNumber : null,
       }).select('id').single();
 
       if (error || !createdApiary) throw error || new Error('Kunne ikke opprette bigård');
@@ -463,10 +371,9 @@ export default function NewApiaryPage() {
               Nye Oppdrag (Utleie)
             </h2>
             <div className="space-y-4">
-              {pendingRentals.map((rental, index) => {
+              {pendingRentals.map((rental) => {
                 const lastName = rental.contact_name.split(' ').pop() || rental.contact_name;
-                const predictedNumber = `BG-${(nextApiaryNumber + index).toString().padStart(3, '0')}`;
-                const displayName = `${predictedNumber} - ${lastName}`;
+                const displayName = lastName;
 
                 return (
                   <div key={rental.id} className="bg-white p-4 rounded-xl border-2 border-honey-100 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">

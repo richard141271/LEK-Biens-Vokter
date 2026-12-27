@@ -3,7 +3,7 @@
 import { createClient } from '@/utils/supabase/client';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect, use } from 'react';
-import { MapPin, Warehouse, Store, Truck, ArrowLeft, Map as MapIcon, X } from 'lucide-react';
+import { MapPin, Warehouse, Truck, ArrowLeft, Map as MapIcon, X } from 'lucide-react';
 import Link from 'next/link';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
 import SafeMap from '@/components/SafeMap';
@@ -36,7 +36,6 @@ export default function EditApiaryPage({ params }: { params: Promise<{ id: strin
     { id: 'bigård', label: 'Bigård', icon: MapPin },
     { id: 'lager', label: 'Lager', icon: Warehouse },
     { id: 'bil', label: 'Bil', icon: Truck },
-    { id: 'oppstart', label: 'Oppstart', icon: Store },
   ];
 
   useEffect(() => {

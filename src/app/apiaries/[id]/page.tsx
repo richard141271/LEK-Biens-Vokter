@@ -2093,9 +2093,9 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                 </p>
               )}
               {apiary.apiary_number && (
-                <p className="text-[11px] text-gray-500 font-mono mt-1">
+                <p className="text-xs text-gray-500 font-mono mt-1">
                   {editingApiaryNumber && originalApiaryNumber ? (
-                    <>Opprinnelig: <span className="text-gray-400 line-through">{originalApiaryNumber}</span></>
+                    <>Tidligere: <span className="text-gray-400 line-through">{originalApiaryNumber}</span></>
                   ) : (
                     <>Nr: {apiary.apiary_number}</>
                   )}

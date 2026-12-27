@@ -84,22 +84,6 @@ async function requireValidDemoSession() {
   return { ok: true as const, demoSessionId: sessionId, demoOwnerId };
 }
 
-async function getNextHiveNumber(admin: Awaited<ReturnType<typeof createAdminClient>>, ownerId: string) {
-  const { data } = await admin.from('hives').select('hive_number').eq('user_id', ownerId);
-  const list = Array.isArray(data) ? data : [];
-
-  let maxNum = 0;
-  for (const row of list) {
-    const value = String((row as any)?.hive_number || '');
-    const match = value.match(/KUBE-(\d+)/);
-    if (!match) continue;
-    const num = parseInt(match[1], 10);
-    if (!Number.isNaN(num) && num > maxNum) maxNum = num;
-  }
-
-  return maxNum + 1;
-}
-
 export async function POST(request: Request) {
   const host = getHost(request);
   if (!isStagingHost(host) && !isDemoEnabled()) {
@@ -143,14 +127,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false, error: 'Ugyldig demo-bigård' }, { status: 403 });
   }
 
-  const startNum = await getNextHiveNumber(admin, demo.demoOwnerId);
+  // DB-trigger genererer hive_number automatisk
   const newHives: any[] = [];
   for (let i = 0; i < count; i++) {
     newHives.push({
       user_id: demo.demoOwnerId,
       demo_session_id: demo.demoSessionId,
       apiary_id: apiaryId,
-      hive_number: `KUBE-${(startNum + i).toString().padStart(3, '0')}`,
       status: 'aktiv',
     });
   }

@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { createClient, getUserWithSessionFallback } from '@/utils/supabase/client';
+import { ACTIVE_OWNER_KEY } from '@/lib/constants';
 
 interface PWAContextType {
  installApp: () => Promise<boolean>;
@@ -61,7 +62,7 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
  window.localStorage.getItem('lek_demo_session_id')
  );
  if (!demoActive) {
- window.localStorage.setItem('lek_active_owner_id', userId);
+ window.localStorage.setItem(ACTIVE_OWNER_KEY, userId);
  }
  }
  } catch {}
@@ -92,7 +93,7 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
  // reset aktiv eier til den INNLOGGETE brukeren sin ID (fra state, ikke stale localStorage).
  if (prev && isManaged(prev) && !isManaged(pathname || '')) {
  if (currentUserId) {
- window.localStorage.setItem('lek_active_owner_id', currentUserId);
+ window.localStorage.setItem(ACTIVE_OWNER_KEY, currentUserId);
  }
  }
  } catch {}

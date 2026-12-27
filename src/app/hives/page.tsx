@@ -3,6 +3,7 @@
 import { createClient, getUserWithSessionFallback, withTimeout } from '@/utils/supabase/client';
 import { stripImageUrlsFromNotes } from '@/utils/inspection-notes';
 import { computeRisk } from '@/lib/varroa';
+import { ACTIVE_OWNER_KEY } from '@/lib/constants';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, Filter, Box, MapPin, Calendar, ArrowRight, Printer, Download } from 'lucide-react';
@@ -11,8 +12,6 @@ import { QRCodeSVG } from 'qrcode.react';
 import { generateHiveLabelsPDF } from '@/utils/hive-labels-pdf';
 import { getUserRole } from '@/lib/access';
 import { printPage, downloadPdf } from '@/utils/print-system';
-
-const ACTIVE_OWNER_KEY = 'lek_active_owner_id';
 
 export default function AllHivesPage() {
   const [hives, setHives] = useState<any[]>([]);

@@ -36,6 +36,14 @@ Ingen annet uttrykk fra brukeren (f.eks. "deploy", "release", "prod") skal tolke
 - Self-hosted for ALT. Ingen Vercel eller andre eksterne tjenester for BV.
 - Ikke bygg om appen, endre kode eller infrastruktur utenfor oppgavens avgrensede omfang.
 
+## Kvalitetsprisippet (KAN IKKE BRYTES)
+
+- **Aldri la noe være halvferdig.** Alt som startes skal ferdigstilles HELT innenfor den oppgaven.
+- **Fiks problemet ved roten, aldri symptomet.** Hvis noe vises feil, er det datakilden eller genereringslogikken som er feil — ikke visningslaget.
+- **Ingen snarveier.** En midlertidig "hack" som løser symptomet er ikke godkjent.
+- **Én kilde til sannhet overalt.** Hvis en verdi genereres på flere steder, må det samles til ét sted (helst DB-trigger, ellers én klientfunksjon).
+- Forårsakssjekk: før en leveranse avgjøres, svar på "hvorfor skjedde dette?" og "hvilken kilde er det som er feil?".
+
 ## Autonomi og grenser
 
 Målet er maksimal teknisk selvstendighet innenfor trygge, godkjente rammer. Brukeren er produkteier — ikke teknisk operatør. Arbeidet skal flyte uten unødvendige avbrytelser.

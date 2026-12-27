@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import { getUserRole } from '@/lib/access';
+import { ACTIVE_OWNER_KEY } from '@/lib/constants';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 type PosterDef = {
@@ -149,7 +150,6 @@ function PhoneFrame({ href, title, scaleFactor }: { href: string; title: string;
 }
 
 export default function AdminTemadagPage() {
-  const ACTIVE_OWNER_KEY = 'lek_active_owner_id';
   const SLIDE_KEY = 'lek_temadag_slide_index';
   const PHONE_SCALE_KEY = 'lek_temadag_phone_scale';
   const COURSE_ACTIVE_KEY = 'lek_demo_course_active';

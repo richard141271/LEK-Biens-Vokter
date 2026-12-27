@@ -1,6 +1,7 @@
 'use client';
 
 import { createClient, getUserWithSessionFallback, withTimeout } from '@/utils/supabase/client';
+import { ACTIVE_OWNER_KEY } from '@/lib/constants';
 import { useEffect, useState, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -17,7 +18,6 @@ const InspectionModal = dynamic(() => import('@/components/InspectionModal'), { 
 
 
 export default function DashboardPage() {
-  const ACTIVE_OWNER_KEY = 'lek_active_owner_id';
   const [profile, setProfile] = useState<any>(null);
   const [isFranchiseOwner, setIsFranchiseOwner] = useState(false);
   const [honeyStatus, setHoneyStatus] = useState('Ikke klar');
@@ -363,7 +363,6 @@ export default function DashboardPage() {
     if (t === 'utleie' || t === 'rental') return 'Utleie';
     if (t === 'lager') return 'Lager';
     if (t === 'bil') return 'Bil';
-    if (t === 'oppstart') return 'Oppstart';
     return 'Lokasjon';
   };
 
@@ -838,33 +837,13 @@ export default function DashboardPage() {
           return;
         }
 
-        // Generate sequential number for user
-        const { data: existingApiaries } = await supabase
-            .from('apiaries')
-            .select('apiary_number')
-            .eq('user_id', user.id);
-
-        let nextNum = 1;
-        if (existingApiaries && existingApiaries.length > 0) {
-            const maxNum = existingApiaries.reduce((max, apiary) => {
-                if (!apiary.apiary_number) return max;
-                // Tell kun BG-prefiks (ikke OS/LG/andre)
-                if (!/^BG-\d+$/i.test(apiary.apiary_number)) return max;
-                const num = parseInt(apiary.apiary_number.split('-')[1], 10);
-                return !isNaN(num) && num > max ? num : max;
-            }, 0);
-            nextNum = maxNum + 1;
-        }
-
-        const apiaryNumber = `BG-${nextNum.toString().padStart(3, '0')}`;
-
+        // DB-trigger genererer apiary_number automatisk
         const { data, error } = await supabase
             .from('apiaries')
             .insert({
                 user_id: user.id,
                 name: wizardApiaryName,
-                apiary_number: apiaryNumber,
-                type: 'bigård', // Default
+                type: 'bigård',
                 location: 'Hjemme'
             })
             .select()
@@ -926,36 +905,13 @@ export default function DashboardPage() {
       const selectedApiary = availableApiaries.find((a: any) => String(a?.id || '') === String(selectedApiaryId));
       const ownerId = String(selectedApiary?.user_id || createOwnerId || user.id);
 
-      // Fetch all hive numbers for this konto to determine the next available number safely
-      const { data: hivesData, error: hivesError } = await supabase
-        .from('hives')
-        .select('hive_number')
-        .eq('user_id', ownerId);
-      
-      if (hivesError) throw hivesError;
-
-      let maxNum = 0;
-      if (hivesData && hivesData.length > 0) {
-        maxNum = hivesData.reduce((max, hive) => {
-          // Extract number from "KUBE-XXX"
-          const match = hive.hive_number?.match(/KUBE-(\d+)/);
-          if (match) {
-            const num = parseInt(match[1], 10);
-            return num > max ? num : max;
-          }
-          return max;
-        }, 0);
-      }
-      
-      let startNum = maxNum + 1;
+      // DB-trigger genererer hive_number automatisk
       const newHives: any[] = [];
 
       for (let i = 0; i < createCount; i++) {
-        const hiveNumber = `KUBE-${(startNum + i).toString().padStart(3, '0')}`;
         newHives.push({
           user_id: ownerId,
           apiary_id: selectedApiaryId,
-          hive_number: hiveNumber,
           status: 'aktiv'
         });
       }

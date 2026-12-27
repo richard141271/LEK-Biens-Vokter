@@ -1,7 +1,6 @@
 'use client';
 
 import { createClient, getUserWithSessionFallback, withTimeout } from '@/utils/supabase/client';
-import { ensureMemberNumber } from '@/app/actions/profile';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
@@ -140,12 +139,6 @@ export default function SettingsPage() {
         return;
       }
       setCurrentUserId(user.id);
-
-      try {
-        if (navigator.onLine) {
-          await withTimeout(ensureMemberNumber(), 1500, 'ensureMemberNumber timeout');
-        }
-      } catch {}
 
       const { data } = await withTimeout<any>(
         supabase.from('profiles').select('*').eq('id', user.id).single(),

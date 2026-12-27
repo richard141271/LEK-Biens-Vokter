@@ -540,32 +540,12 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
         return;
       }
 
-      const { data: hivesData, error: hivesError } = await supabase
-        .from('hives')
-        .select('hive_number')
-        .eq('user_id', ownerId);
-
-      if (hivesError) throw hivesError;
-
-      let maxNum = 0;
-      const list = Array.isArray(hivesData) ? hivesData : [];
-      for (const row of list) {
-        const value = String((row as any)?.hive_number || '');
-        const match = value.match(/KUBE-(\d+)/);
-        if (!match) continue;
-        const num = parseInt(match[1], 10);
-        if (!Number.isNaN(num) && num > maxNum) maxNum = num;
-      }
-
-      const nextNum = maxNum + 1;
-      const hiveNumber = `KUBE-${nextNum.toString().padStart(3, '0')}`;
-
+      // DB-trigger genererer hive_number automatisk
       const { data: createdHive, error: createError } = await supabase
         .from('hives')
         .insert({
           user_id: ownerId,
           apiary_id: apiaryId,
-          hive_number: hiveNumber,
           status: 'aktiv',
           type: 'AVLEGGER',
         })
@@ -1152,9 +1132,9 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                 </p>
               )}
               {hive.hive_number && (
-                <p className="text-[11px] text-gray-500 font-mono mt-1">
+                <p className="text-xs text-gray-500 font-mono mt-1">
                   {editingHiveNumber && originalHiveNumber ? (
-                    <>Opprinnelig: <span className="text-gray-400 line-through">{originalHiveNumber}</span></>
+                    <>Tidligere: <span className="text-gray-400 line-through">{originalHiveNumber}</span></>
                   ) : (
                     <>Nr: {hive.hive_number}</>
                   )}

@@ -2,11 +2,10 @@
 
 import { createClient } from '@/utils/supabase/client';
 import { getUserRole } from '@/lib/access';
+import { ACTIVE_OWNER_KEY } from '@/lib/constants';
 import { useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Eye, X } from 'lucide-react';
-
-const ACTIVE_OWNER_KEY = 'lek_active_owner_id';
 
 /**
  * Viser en tydelig banner når den innloggede brukeren ser data for en ANNEN bruker

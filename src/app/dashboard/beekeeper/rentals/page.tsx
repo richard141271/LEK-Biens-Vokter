@@ -55,50 +55,25 @@ export default function BeekeeperRentalsPage() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) return;
 
-      // 1. Calculate Next BG Number for THIS Beekeeper
-      const { data: existingApiaries } = await supabase
-        .from('apiaries')
-        .select('apiary_number')
-        .eq('user_id', user.id);
-
-      let nextNum = 1;
-      if (existingApiaries && existingApiaries.length > 0) {
-        const numbers = existingApiaries
-          .map((a) => String(a?.apiary_number || ''))
-          .filter((n) => n.toUpperCase().startsWith('BG-'))
-          .map((n) => {
-            const match = n.match(/^BG-(\d+)/i);
-            return match ? parseInt(match[1], 10) : NaN;
-          })
-          .filter((n) => !Number.isNaN(n));
-        if (numbers.length > 0) {
-          nextNum = Math.max(...numbers) + 1;
-        }
-      }
-      const newApiaryNumber = `BG-${nextNum.toString().padStart(3, '0')}`;
-
-      // 2. Create Apiary
+      // 1. Create Apiary (DB-trigger genererer apiary_number automatisk)
       const { data: newApiary, error: apiaryError } = await supabase
         .from('apiaries')
         .insert({
-          user_id: user.id, // Beekeeper owns the apiary entry
+          user_id: user.id,
           name: `${rental.contact_name} sin hage`,
           location: rental.contact_address,
-          // description: `Bigård opprettet fra leieavtale (Ref: ${rental.id})`, // Commented out until schema migration is verified
           type: 'rental',
           status: 'active',
-          apiary_number: newApiaryNumber
         })
         .select()
         .single();
 
       if (apiaryError) throw apiaryError;
 
-      // 3. Create Hives
-      const hivesToCreate = Array.from({ length: rental.hive_count }).map((_, index) => ({
+      // 2. Create Hives (DB-trigger genererer hive_number automatisk)
+      const hivesToCreate = Array.from({ length: rental.hive_count }).map(() => ({
         apiary_id: newApiary.id,
-        user_id: user.id, // Beekeeper manages the hives
-        hive_number: `LEK-${newApiary.id.slice(0, 4)}-0${index + 1}`.toUpperCase(),
+        user_id: user.id,
         active: true,
         queen_color: 'Ukjent',
         condition: 'good',
@@ -128,11 +103,11 @@ export default function BeekeeperRentalsPage() {
       // 5. Log Action
       await supabase.from('logs').insert({
          action: 'BEEKEEPER_ASSIGNED',
-         details: `Birøkter ${user.email} opprettet bigård ${newApiaryNumber} for oppdrag ${rental.id}`,
+         details: `Birøkter ${user.email} opprettet bigård ${newApiary.apiary_number} for oppdrag ${rental.id}`,
          apiary_id: newApiary.id
       });
 
-      alert(`Oppdrag godtatt! Bigård ${newApiaryNumber} er opprettet.`);
+      alert(`Oppdrag godtatt! Bigård ${newApiary.apiary_number} er opprettet.`);
       router.push('/dashboard'); 
 
     } catch (error: any) {
