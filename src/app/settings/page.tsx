@@ -6,10 +6,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import type { jsPDF } from 'jspdf';
-import { LogOut, User, ShieldCheck, ArrowRight, Users, ChevronRight, Archive, Briefcase, Printer, Link as LinkIcon, X, CreditCard, List, QrCode, FileText, ClipboardCheck, Mic, Check, Sparkles, BookOpen } from 'lucide-react';
+import { LogOut, User, ShieldCheck, ArrowRight, Users, ChevronRight, Archive, Briefcase, Printer, Link as LinkIcon, X, CreditCard, List, QrCode, FileText, ClipboardCheck, Mic, Check, Sparkles, BookOpen, Download } from 'lucide-react';
 import WordTraining from '@/components/WordTraining';
 import { getAutoCorrectEnabled, setAutoCorrectEnabled, getShareEnabled, setShareEnabled } from '@/utils/voice-diagnostics';
-import { printPageToPdf, makePrintFilename } from '@/utils/print-to-pdf';
+import { printPage, downloadPdf } from '@/utils/print-system';
 import { useSigningAttention } from '@/hooks/useSigningAttention';
 import { getDefaultToolEnabled, getLiveTools, getPilotAndPlannedTools, getPinnableTools } from '@/lib/toolbox';
 import {
@@ -50,6 +50,7 @@ export default function SettingsPage() {
   
   // Print State
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [selectedPrintLayout, setSelectedPrintLayout] = useState<'cards' | 'list' | 'qr' | null>(null);
   const [loadingPrintData, setLoadingPrintData] = useState(false);
   const [printLayout, setPrintLayout] = useState<'cards' | 'list' | 'qr' | null>(null);
   const [printData, setPrintData] = useState<any>({});
@@ -381,6 +382,7 @@ export default function SettingsPage() {
 
   const closePrintModal = useCallback(() => {
     setIsPrintModalOpen(false);
+    setSelectedPrintLayout(null);
     const print = (searchParams?.get('print') || '').trim();
     if (print !== 'bikube') return;
     navigateBackFromPrint();
@@ -709,7 +711,7 @@ export default function SettingsPage() {
     });
   };
 
-  const handlePrint = async (layout: 'cards' | 'list' | 'qr') => {
+  const handlePrint = async (layout: 'cards' | 'list' | 'qr', action: 'print' | 'pdf' = 'pdf') => {
     setLoadingPrintData(true);
     setIsPrintModalOpen(false);
     
@@ -782,11 +784,15 @@ export default function SettingsPage() {
         await new Promise((r) => setTimeout(r, Math.min(3000, 800 + (hives?.length || 0) * 10)));
 
         const label = layout === 'cards' ? 'Bikubekort' : layout === 'list' ? 'Bikube-oversikt' : 'Utskrift';
-        try {
-          await printPageToPdf(makePrintFilename(label, 'alle-kuber'));
-        } catch (e) {
-          console.error(e);
-          alert('Kunne ikke generere PDF. Prøv igjen.');
+        if (action === 'print') {
+          printPage();
+        } else {
+          try {
+            await downloadPdf(label, 'alle-kuber');
+          } catch (e) {
+            console.error(e);
+            alert('Kunne ikke generere PDF. Prøv "Skriv ut" i stedet.');
+          }
         }
 
         if (shouldReturnAfterPrint) {
@@ -1885,46 +1891,77 @@ export default function SettingsPage() {
             </div>
             
             <div className="p-4 space-y-3">
-              <p className="text-sm text-gray-500 mb-2">Dette vil generere utskrift for alle dine aktive bikuber.</p>
-              
-              <button 
-                onClick={() => handlePrint('list')}
-                className="w-full flex items-center gap-3 p-4 border border-gray-200 rounded-xl hover:border-honey-500 hover:bg-honey-50 transition-all text-left group"
-              >
-                <div className="bg-blue-100 p-2 rounded-lg group-hover:bg-blue-200">
-                    <List className="w-6 h-6 text-blue-700" />
-                </div>
-                <div>
-                    <span className="font-bold text-gray-900 block">Oversiktsliste</span>
-                    <span className="text-xs text-gray-500">Liste over alle kuber fordelt på bigård</span>
-                </div>
-              </button>
+              {!selectedPrintLayout ? (
+                <>
+                  <p className="text-sm text-gray-500 mb-2">Dette vil generere utskrift for alle dine aktive bikuber.</p>
+                  
+                  <button 
+                    onClick={() => setSelectedPrintLayout('list')}
+                    className="w-full flex items-center gap-3 p-4 border border-gray-200 rounded-xl hover:border-honey-500 hover:bg-honey-50 transition-all text-left group"
+                  >
+                    <div className="bg-blue-100 p-2 rounded-lg group-hover:bg-blue-200">
+                        <List className="w-6 h-6 text-blue-700" />
+                    </div>
+                    <div>
+                        <span className="font-bold text-gray-900 block">Oversiktsliste</span>
+                        <span className="text-xs text-gray-500">Liste over alle kuber fordelt på bigård</span>
+                    </div>
+                  </button>
 
-              <button 
-                onClick={() => handlePrint('cards')}
-                className="w-full flex items-center gap-3 p-4 border border-gray-200 rounded-xl hover:border-honey-500 hover:bg-honey-50 transition-all text-left group"
-              >
-                <div className="bg-orange-100 p-2 rounded-lg group-hover:bg-orange-200">
-                    <CreditCard className="w-6 h-6 text-orange-700" />
-                </div>
-                <div>
-                    <span className="font-bold text-gray-900 block">Bikubekort</span>
-                    <span className="text-xs text-gray-500">Kort med historikk for hver kube</span>
-                </div>
-              </button>
+                  <button 
+                    onClick={() => setSelectedPrintLayout('cards')}
+                    className="w-full flex items-center gap-3 p-4 border border-gray-200 rounded-xl hover:border-honey-500 hover:bg-honey-50 transition-all text-left group"
+                  >
+                    <div className="bg-orange-100 p-2 rounded-lg group-hover:bg-orange-200">
+                        <CreditCard className="w-6 h-6 text-orange-700" />
+                    </div>
+                    <div>
+                        <span className="font-bold text-gray-900 block">Bikubekort</span>
+                        <span className="text-xs text-gray-500">Kort med historikk for hver kube</span>
+                    </div>
+                  </button>
 
-              <button 
-                onClick={() => handlePrint('qr')}
-                className="w-full flex items-center gap-3 p-4 border border-gray-200 rounded-xl hover:border-honey-500 hover:bg-honey-50 transition-all text-left group"
-              >
-                <div className="bg-gray-100 p-2 rounded-lg group-hover:bg-gray-200">
-                    <QrCode className="w-6 h-6 text-gray-700" />
-                </div>
-                <div>
-                    <span className="font-bold text-gray-900 block">QR-Koder</span>
-                    <span className="text-xs text-gray-500">Kun QR-koder for merking (70x37mm)</span>
-                </div>
-              </button>
+                  <button 
+                    onClick={() => setSelectedPrintLayout('qr')}
+                    className="w-full flex items-center gap-3 p-4 border border-gray-200 rounded-xl hover:border-honey-500 hover:bg-honey-50 transition-all text-left group"
+                  >
+                    <div className="bg-gray-100 p-2 rounded-lg group-hover:bg-gray-200">
+                        <QrCode className="w-6 h-6 text-gray-700" />
+                    </div>
+                    <div>
+                        <span className="font-bold text-gray-900 block">QR-Koder</span>
+                        <span className="text-xs text-gray-500">Kun QR-koder for merking (70x37mm)</span>
+                    </div>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm text-gray-500 mb-2">
+                    {selectedPrintLayout === 'list' ? 'Oversiktsliste' : selectedPrintLayout === 'cards' ? 'Bikubekort' : 'QR-Koder'}
+                    {' — '}velg hvordan du vil ha filen:
+                  </p>
+                  <button
+                    onClick={() => handlePrint(selectedPrintLayout, 'print')}
+                    className="w-full flex items-center justify-center gap-2 p-4 bg-gray-700 hover:bg-gray-800 text-white font-bold rounded-xl transition-all"
+                  >
+                    <Printer className="w-5 h-5" />
+                    Skriv ut
+                  </button>
+                  <button
+                    onClick={() => handlePrint(selectedPrintLayout, 'pdf')}
+                    className="w-full flex items-center justify-center gap-2 p-4 bg-honey-500 hover:bg-honey-600 text-white font-bold rounded-xl transition-all"
+                  >
+                    <Download className="w-5 h-5" />
+                    Last ned PDF
+                  </button>
+                  <button
+                    onClick={() => setSelectedPrintLayout(null)}
+                    className="w-full text-center text-sm text-gray-500 hover:text-gray-700 pt-1"
+                  >
+                    ← Tilbake
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>

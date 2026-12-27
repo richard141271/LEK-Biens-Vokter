@@ -3,14 +3,14 @@
 import { createClient } from '@/utils/supabase/client';
 import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, MapPin, Truck, Calendar, Activity, X, Check, Printer, ChevronDown, ChevronUp, History, AlertTriangle, Trash2, Image as ImageIcon, Pencil, Plus, Zap } from 'lucide-react';
+import { ArrowLeft, MapPin, Truck, Calendar, Activity, X, Check, Printer, ChevronDown, ChevronUp, History, AlertTriangle, Trash2, Image as ImageIcon, Pencil, Plus, Zap, Download } from 'lucide-react';
 import Link from 'next/link';
 import { Warehouse, Store } from 'lucide-react';
 import { useOffline } from '@/context/OfflineContext';
 import { resolveAccess, getUserRole } from '@/lib/access';
 import { computeRisk } from '@/lib/varroa';
 import QuickInspectionModal from '@/components/QuickInspectionModal';
-import { printPageToPdf, makePrintFilename } from '@/utils/print-to-pdf';
+import { printPage, downloadPdf, makePrintFilename } from '@/utils/print-system';
 
 export default function HiveDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const [hive, setHive] = useState<any>(null);
@@ -952,22 +952,27 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
     setIsPrintModalOpen(true);
   };
 
-  const executePrint = async () => {
-    // Lukk modalen (den har print:hidden, men lukker den for å være ryddig)
+  const executePrint = async (action: 'print' | 'pdf') => {
+    // Lukk modalen slik at den ikke er med i utskriften
     setIsPrintModalOpen(false);
-
-    // Vent et tick slik at modalen er avmontert før vi fanger DOM-en
-    await new Promise((r) => setTimeout(r, 100));
 
     const hiveLabel = hive?.hive_number ? `KUBE-${String(hive.hive_number).padStart(3, '0')}` : 'kuberapport';
     const label = printFilter.limit === 'varroa' ? 'Varroa-rapport' : 'Inspeksjoner';
-    const filename = makePrintFilename(label, hiveLabel);
 
+    if (action === 'print') {
+      // Vent et tick slik at modalen er avmontert, så åpne native utskriftsdialog
+      await new Promise((r) => setTimeout(r, 100));
+      printPage();
+      return;
+    }
+
+    // Last ned PDF via server-side Puppeteer-generering
+    await new Promise((r) => setTimeout(r, 100));
     try {
-      await printPageToPdf(filename);
+      await downloadPdf(label, hiveLabel);
     } catch (e) {
-      console.error('Utskrift feilet:', e);
-      alert('Kunne ikke generere PDF. Prøv igjen.');
+      console.error('PDF-nedlasting feilet:', e);
+      alert('Kunne ikke generere PDF. Prøv "Skriv ut" i stedet.');
     }
   };
 
@@ -2725,19 +2730,26 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                     )}
                 </div>
 
-                <div className="flex gap-3">
+                <div className="flex gap-2">
                     <button
                         onClick={() => setIsPrintModalOpen(false)}
-                        className="flex-1 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg"
+                        className="py-2 px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg text-sm"
                     >
                         Avbryt
                     </button>
                     <button
-                        onClick={executePrint}
-                        className="flex-1 py-2 bg-honey-500 hover:bg-honey-600 text-white font-bold rounded-lg flex items-center justify-center gap-2"
+                        onClick={() => executePrint('print')}
+                        className="flex-1 py-2 bg-gray-700 hover:bg-gray-800 text-white font-bold rounded-lg flex items-center justify-center gap-2 text-sm"
                     >
                         <Printer className="w-4 h-4" />
                         Skriv ut
+                    </button>
+                    <button
+                        onClick={() => executePrint('pdf')}
+                        className="flex-1 py-2 bg-honey-500 hover:bg-honey-600 text-white font-bold rounded-lg flex items-center justify-center gap-2 text-sm"
+                    >
+                        <Download className="w-4 h-4" />
+                        Last ned PDF
                     </button>
                 </div>
             </div>

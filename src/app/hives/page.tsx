@@ -5,12 +5,12 @@ import { stripImageUrlsFromNotes } from '@/utils/inspection-notes';
 import { computeRisk } from '@/lib/varroa';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, Filter, Box, MapPin, Calendar, ArrowRight, Printer } from 'lucide-react';
+import { Search, Filter, Box, MapPin, Calendar, ArrowRight, Printer, Download } from 'lucide-react';
 import Link from 'next/link';
 import { QRCodeSVG } from 'qrcode.react';
 import { generateHiveLabelsPDF } from '@/utils/hive-labels-pdf';
 import { getUserRole } from '@/lib/access';
-import { printPageToPdf, makePrintFilename } from '@/utils/print-to-pdf';
+import { printPage, downloadPdf } from '@/utils/print-system';
 
 const ACTIVE_OWNER_KEY = 'lek_active_owner_id';
 
@@ -412,7 +412,7 @@ export default function AllHivesPage() {
     await generateHiveLabelsPDF(hivesToPrint);
   };
 
-  const handlePrint = async (layout: 'cards' | 'list' | 'qr' | 'varroa', skipOptions = false) => {
+  const handlePrint = async (layout: 'cards' | 'list' | 'qr' | 'varroa', action: 'print' | 'pdf' = 'pdf', skipOptions = false) => {
     // If cards and options not skipped, open modal first
     if (layout === 'cards' && !skipOptions) {
         setIsPrintOptionsOpen(true);
@@ -455,12 +455,7 @@ export default function AllHivesPage() {
         setLoadingPrintData(false);
         setPrintLayout('varroa');
         await new Promise((r) => setTimeout(r, 300));
-        try {
-          await printPageToPdf(makePrintFilename('Varroa-rapport', `${hiveIds.length}-kuber`));
-        } catch (e) {
-          console.error(e);
-          alert('Kunne ikke generere PDF. Prøv igjen.');
-        }
+        await runPrintAction(action, 'Varroa-rapport', `${hiveIds.length}-kuber`);
         return;
     }
 
@@ -494,12 +489,21 @@ export default function AllHivesPage() {
     
     // Vent på at DOM rendrer før vi fanger den
     await new Promise((r) => setTimeout(r, 300));
+    const label = layout === 'cards' ? 'Bikubekort' : layout === 'list' ? 'Bikube-liste' : 'Utskrift';
+    await runPrintAction(action, label, `${hiveIds.length}-kuber`);
+  };
+
+  // Hjelpefunksjon for å velge mellom print og PDF-nedlasting
+  const runPrintAction = async (action: 'print' | 'pdf', label: string, identifier: string) => {
+    if (action === 'print') {
+      printPage();
+      return;
+    }
     try {
-      const label = layout === 'cards' ? 'Bikubekort' : layout === 'list' ? 'Bikube-liste' : 'Utskrift';
-      await printPageToPdf(makePrintFilename(label, `${hiveIds.length}-kuber`));
+      await downloadPdf(label, identifier);
     } catch (e) {
       console.error(e);
-      alert('Kunne ikke generere PDF. Prøv igjen.');
+      alert('Kunne ikke generere PDF. Prøv "Skriv ut" i stedet.');
     }
   };
 
@@ -1411,10 +1415,10 @@ export default function AllHivesPage() {
                     </label>
                 </div>
 
-                <div className="flex gap-3">
+                <div className="flex gap-2">
                     <button
                         onClick={() => setIsPrintOptionsOpen(false)}
-                        className="flex-1 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg"
+                        className="py-2 px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-lg text-sm"
                     >
                         Avbryt
                     </button>
@@ -1422,12 +1426,23 @@ export default function AllHivesPage() {
                         onClick={() => {
                             setIsPrintOptionsOpen(false);
                             const targetLayout = printOptions.includeVarroa ? 'varroa' : 'cards';
-                            handlePrint(targetLayout, true);
+                            handlePrint(targetLayout, 'print', true);
                         }}
-                        className="flex-1 py-2 bg-honey-500 hover:bg-honey-600 text-white font-bold rounded-lg flex items-center justify-center gap-2"
+                        className="flex-1 py-2 bg-gray-700 hover:bg-gray-800 text-white font-bold rounded-lg flex items-center justify-center gap-2 text-sm"
                     >
                         <Printer className="w-4 h-4" />
                         Skriv ut
+                    </button>
+                    <button
+                        onClick={() => {
+                            setIsPrintOptionsOpen(false);
+                            const targetLayout = printOptions.includeVarroa ? 'varroa' : 'cards';
+                            handlePrint(targetLayout, 'pdf', true);
+                        }}
+                        className="flex-1 py-2 bg-honey-500 hover:bg-honey-600 text-white font-bold rounded-lg flex items-center justify-center gap-2 text-sm"
+                    >
+                        <Download className="w-4 h-4" />
+                        Last ned PDF
                     </button>
                 </div>
             </div>

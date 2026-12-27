@@ -5,11 +5,11 @@ import { stripImageUrlsFromNotes } from '@/utils/inspection-notes';
 import { computeRisk } from '@/lib/varroa';
 import { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Archive, Truck, Trash2, X, Check, ClipboardList, Edit, QrCode, Calendar, UserPlus, FileText, AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
+import { ArrowLeft, Archive, Truck, Trash2, X, Check, ClipboardList, Edit, QrCode, Calendar, UserPlus, FileText, AlertCircle, ChevronDown, ChevronUp, Printer, Download } from 'lucide-react';
 import Link from 'next/link';
 import { Warehouse, Store, MapPin } from 'lucide-react';
 import { isDeviceFeatureEnabled } from '@/utils/device-preferences';
-import { printPageToPdf, makePrintFilename } from '@/utils/print-to-pdf';
+import { printPage, downloadPdf } from '@/utils/print-system';
 import { resolveAccess, getUserRole } from '@/lib/access';
 import {
   dueLabel,
@@ -1493,7 +1493,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
   };
 
   // --- PRINT LOGIC ---
-  const handlePrint = async (layout: 'cards' | 'list' | 'qr' | 'varroa', skipOptions = false) => {
+  const handlePrint = async (layout: 'cards' | 'list' | 'qr' | 'varroa', action: 'print' | 'pdf' = 'pdf', skipOptions = false) => {
     // If cards and options not skipped, open modal first
     if (layout === 'cards' && !skipOptions) {
         setIsPrintOptionsOpen(true);
@@ -1531,12 +1531,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
         setLoadingPrintData(false);
         setPrintLayout('varroa');
         await new Promise((r) => setTimeout(r, 300));
-        try {
-          await printPageToPdf(makePrintFilename('Varroa-rapport', apiary?.name || 'bigard'));
-        } catch (e) {
-          console.error(e);
-          alert('Kunne ikke generere PDF. Prøv igjen.');
-        }
+        await runPrintAction(action, 'Varroa-rapport', apiary?.name || 'bigard');
         return;
     }
 
@@ -1579,12 +1574,21 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
     setPrintLayout(layout);
 
     await new Promise((r) => setTimeout(r, 300));
+    const label = layout === 'cards' ? 'Bikubekort' : layout === 'list' ? 'Bikube-liste' : 'Utskrift';
+    await runPrintAction(action, label, apiary?.name || 'bigard');
+  };
+
+  // Hjelpefunksjon for å velge mellom print og PDF-nedlasting
+  const runPrintAction = async (action: 'print' | 'pdf', label: string, identifier: string) => {
+    if (action === 'print') {
+      printPage();
+      return;
+    }
     try {
-      const label = layout === 'cards' ? 'Bikubekort' : layout === 'list' ? 'Bikube-liste' : 'Utskrift';
-      await printPageToPdf(makePrintFilename(label, apiary?.name || 'bigard'));
+      await downloadPdf(label, identifier);
     } catch (e) {
       console.error(e);
-      alert('Kunne ikke generere PDF. Prøv igjen.');
+      alert('Kunne ikke generere PDF. Prøv "Skriv ut" i stedet.');
     }
   };
 
@@ -3744,16 +3748,30 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                         </div>
                     )}
 
-                    <button
-                        onClick={() => {
-                            setIsPrintOptionsOpen(false);
-                            const targetLayout = printOptions.includeVarroa ? 'varroa' : 'cards';
-                            handlePrint(targetLayout, true);
-                        }}
-                        className="w-full bg-honey-500 text-white font-bold py-3 rounded-lg hover:bg-honey-600 mt-4"
-                    >
-                        Skriv ut
-                    </button>
+                    <div className="flex gap-2 mt-4">
+                        <button
+                            onClick={() => {
+                                setIsPrintOptionsOpen(false);
+                                const targetLayout = printOptions.includeVarroa ? 'varroa' : 'cards';
+                                handlePrint(targetLayout, 'print', true);
+                            }}
+                            className="flex-1 bg-gray-700 text-white font-bold py-3 rounded-lg hover:bg-gray-800 flex items-center justify-center gap-2"
+                        >
+                            <Printer className="w-4 h-4" />
+                            Skriv ut
+                        </button>
+                        <button
+                            onClick={() => {
+                                setIsPrintOptionsOpen(false);
+                                const targetLayout = printOptions.includeVarroa ? 'varroa' : 'cards';
+                                handlePrint(targetLayout, 'pdf', true);
+                            }}
+                            className="flex-1 bg-honey-500 text-white font-bold py-3 rounded-lg hover:bg-honey-600 flex items-center justify-center gap-2"
+                        >
+                            <Download className="w-4 h-4" />
+                            Last ned PDF
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
