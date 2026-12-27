@@ -95,7 +95,6 @@ export default function BeekeeperAlertsPoller() {
  
  if (latest.id !== currentStored) {
  // NEW ALERT!
- console.log("New beekeeper alert detected:", latest.id);
  setNewAlert(latest);
  localStorage.setItem('beekeeper_last_alert_id', latest.id);
  

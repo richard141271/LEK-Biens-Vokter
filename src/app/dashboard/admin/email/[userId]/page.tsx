@@ -181,7 +181,6 @@ export default function AdminUserEmailPage() {
     // For now, just a placeholder as I don't want to overcomplicate the admin view 
     // without a proper upload mechanism in place for admin context.
     // We'll skip file upload logic for now or just log it.
-    console.log('File upload not fully implemented in admin view yet');
     setIsUploading(false);
   };
 

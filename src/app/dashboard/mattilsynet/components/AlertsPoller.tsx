@@ -89,7 +89,6 @@ export default function AlertsPoller() {
  
  if (latest.id !== currentStored) {
  // NEW ALERT!
- console.log("New alert detected:", latest.id);
  setNewAlert(latest);
  setLastAlertId(latest.id);
  localStorage.setItem('mattilsynet_last_alert_id', latest.id);

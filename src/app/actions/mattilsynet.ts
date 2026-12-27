@@ -175,7 +175,6 @@ export async function getIncidentData(incidentId: string) {
             .single();
         reporter = data ? (await enrichProfilesWithAuth([data], adminClient))[0] : null;
         if (!reporter) {
-             console.log(`Reporter lookup returned null for user_id ${alert.user_id} (User might be deleted)`);
              debug.errors.push(`Reporter profile not found for ID: ${alert.user_id}`);
         }
     }
@@ -184,7 +183,6 @@ export async function getIncidentData(incidentId: string) {
     // This handles cases where the log user is deleted or system-generated, 
     // but we want to show the responsible owner.
     if (!reporter && alert.hives?.apiaries?.user_id) {
-        console.log(`Reporter lookup failed for user_id ${alert.user_id}, falling back to owner ${alert.hives.apiaries.user_id}`);
         const { data } = await adminClient
             .from('profiles')
             .select('id, full_name, phone_number, address, member_number, is_norges_birokterlag_member, is_lek_honning_member')
@@ -333,7 +331,6 @@ export async function updateIncidentStatus(id: string, status: string) {
                     console.error("Failed to resolve neighbor alerts:", neighborError);
                     // We don't fail the main operation, just log the error
                 } else {
-                    console.log(`Resolved neighbor alerts for incident ${id} (Disease: ${disease})`);
                 }
             }
         }
@@ -388,8 +385,6 @@ export async function sendZoneAlert(incidentId: string, radius: number, emails: 
     const adminClient = await createAdminClient();
     const mailService = await getMailService();
     
-    console.log(`SENDING ALERT for ${incidentId} within ${radius}m`);
-    console.log(`Recipients (${emails.length}):`, emails);
 
     try {
         // 1. Log to DB

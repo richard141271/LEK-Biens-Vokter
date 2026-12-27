@@ -55,11 +55,6 @@ export class NodemailerMailService implements MailService {
  });
  }
 
- console.log('[MailService][SMTP] E-post sendt', {
- toAlias,
- subject,
- userId,
- });
  return { success: true };
  } catch (error: any) {
  console.error('[MailService][SMTP] Utsending feilet', {

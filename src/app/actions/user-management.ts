@@ -321,7 +321,6 @@ export async function hardDeleteUser(userId: string) {
       const hasSurveyData = (surveyCount || 0) > 0 || (marketCount || 0) > 0 || (pilotCount || 0) > 0 || (surveyPilotCount || 0) > 0;
 
       if (hasSurveyData) {
-          console.log(`User ${userId} has survey data. Attempting to anonymize...`);
           
           // Attempt to set user_id to NULL
           const { error: sErr } = await adminClient.from('survey_responses').update({ user_id: null }).eq('user_id', userId);
@@ -381,7 +380,6 @@ export async function hardDeleteUser(userId: string) {
           if (storageError) {
              console.warn('Error deleting storage objects (schema access):', storageError)
           } else {
-             console.log('Successfully attempted storage cleanup for user:', userId)
           }
       } catch (e) {
           console.warn('Failed to cleanup storage:', e)

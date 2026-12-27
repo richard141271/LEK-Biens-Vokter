@@ -51,7 +51,6 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
  if (pending.length === 0) return;
 
  setIsSyncing(true);
- console.log(`Syncing ${pending.length} inspections...`);
 
  const { data: { user } } = await supabase.auth.getUser();
  if (!user) {
@@ -171,12 +170,6 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
  console.error('Hive status sync failed for hive', item.hiveId, hiveSyncError);
  throw hiveSyncError;
  }
-
- if (hiveSyncResult === 'skipped') {
- console.log(
- `Hive ${item.hiveId}: offline-inspeksjon var eldre enn serverdata — status beholdt (inspeksjonen logges likevel).`
- );
- }
  }
 
  // 3. Log
@@ -276,12 +269,10 @@ export function OfflineProvider({ children }: { children: React.ReactNode }) {
  useEffect(() => {
  const handleOnline = () => {
  setIsOffline(false);
- console.log('App is online - attempting sync...');
  sync();
  };
  const handleOffline = () => {
  setIsOffline(true);
- console.log('App is offline');
  };
 
  // Set initial state

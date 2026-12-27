@@ -329,7 +329,6 @@ export async function repairFounderProfiles() {
                     const name = authUser.user_metadata?.full_name || authUser.email?.split('@')[0] || 'Ukjent';
                     const email = authUser.email || 'Ingen e-post';
                     
-                    console.log(`Reparing missing public.profile for ${fid} (${email})`);
                     
                     const { error: insertError } = await adminClient.from('profiles').insert({
                         id: fid,
@@ -546,7 +545,6 @@ export async function getAllFoundersData() {
       const missingIds = uniqueFounderIds.filter(id => !existingFounderIds.includes(id));
       
       if (missingIds.length > 0) {
-         console.log('Found missing founders from logs, creating profiles:', missingIds);
          // Insert missing profiles
          for (const fid of missingIds) {
              await adminClient.from('founder_profiles').insert({ id: fid, status: 'active' });

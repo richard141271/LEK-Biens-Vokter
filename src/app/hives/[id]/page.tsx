@@ -255,7 +255,6 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                 const foundHive = parsed.hives?.find((h: any) => h.id === id);
                 
                 if (foundHive) {
-                    console.log('📦 Loaded hive details from offline cache', foundHive);
                     // Reconstruct structure expected by page
                     // Apiary info might be flattened or separate, let's try to attach it
                     const foundApiary = parsed.apiaries?.find((a: any) => a.id === foundHive.apiary_id);

@@ -198,7 +198,7 @@ export default function NetworkPage() {
       try {
         await navigator.share(shareData);
       } catch (err) {
-        console.log('Error sharing:', err);
+        console.error('Error sharing:', err);
       }
     } else {
       navigator.clipboard.writeText(url);

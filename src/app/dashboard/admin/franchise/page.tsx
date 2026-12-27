@@ -180,7 +180,6 @@ export default function FranchiseAdminDashboard() {
             owner_id: newUnit.owner_id
         };
         
-        console.log('Attempting to create unit with payload:', payload);
 
         const { data, error } = await supabase
             .from('franchise_units')
@@ -194,7 +193,6 @@ export default function FranchiseAdminDashboard() {
 
         // Auto-assign franchisee role to the owner
         if (newUnit.owner_id) {
-            console.log('Updating user role for:', newUnit.owner_id);
             const roleResult = await updateUserRole(newUnit.owner_id, 'franchisee');
             if (roleResult.error) {
                 console.warn('Could not update user role:', roleResult.error);
@@ -203,7 +201,6 @@ export default function FranchiseAdminDashboard() {
             }
         }
 
-        console.log('Unit created successfully:', data);
         
         setIsCreateModalOpen(false);
         setNewUnit({ name: '', org_number: '', address: '', owner_id: '', status: 'active' });
@@ -220,7 +217,6 @@ export default function FranchiseAdminDashboard() {
 
   // Add this to debug
   useEffect(() => {
-    console.log('Units loaded:', units);
   }, [units]);
 
   const filteredUnits = units.filter(unit => 

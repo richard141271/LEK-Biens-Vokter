@@ -119,11 +119,6 @@ export class ResendMailService implements MailService {
  });
  }
 
- console.log('[MailService][Resend] E-post sendt', {
- toAlias,
- subject,
- userId,
- });
  return { success: true };
  } catch (error: any) {
  console.error('[MailService][Resend] Utsending kastet feil', {
