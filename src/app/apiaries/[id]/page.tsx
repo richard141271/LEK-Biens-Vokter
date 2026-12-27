@@ -2058,7 +2058,13 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
             </Link>
             <div>
               <h1
-                className="text-2xl font-black text-honey-600 break-words cursor-pointer hover:text-honey-700"
+                className="text-2xl font-black text-gray-900 font-mono tracking-tight break-words"
+                title="Bigårdnummer (systemgenerert, ikke redigerbart)"
+              >
+                {formatApiaryNumber(apiary.apiary_number, apiary.type)}
+              </h1>
+              <p
+                className="text-sm text-gray-600 break-words cursor-pointer hover:text-blue-600 mt-1"
                 onClick={() => {
                   setEditingApiaryName(true);
                   setOriginalApiaryName(apiary.name || '');
@@ -2077,12 +2083,12 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                       if (e.key === 'Escape') setEditingApiaryName(false);
                     }}
                     placeholder="Skriv et navn på bigården..."
-                    className="text-2xl font-black text-honey-600 border-b-2 border-blue-500 outline-none bg-transparent w-full max-w-xs"
+                    className="text-sm text-gray-900 border-b border-blue-500 outline-none bg-transparent w-full max-w-xs"
                   />
                 ) : (
-                  apiary.name || apiary.apiary_number
+                  apiary.name || <span className="italic text-gray-400">Klikk for å gi navn</span>
                 )}
-              </h1>
+              </p>
               {accountContextLabel && (
                 <p className="text-[11px] text-gray-500 font-mono mt-1">
                   Konto: {accountContextLabel}
