@@ -1223,16 +1223,11 @@ export default function AllHivesPage() {
                     }`}
                 >
                     <div className="flex justify-between items-start mb-2 gap-2">
-                    <div className="flex items-center gap-3 flex-1 min-w-0">
-                        <div className={`w-10 h-10 rounded-lg flex items-center justify-center font-bold font-mono text-lg shrink-0 ${
-                            hive.active === false ? 'bg-gray-100 text-gray-400' : 'bg-honey-50 text-honey-600'
-                        }`}>
-                        {hive.hive_number}
-                        </div>
+                    <div className="flex items-start gap-3 flex-1 min-w-0">
                         <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
                             <h3 className={`font-bold transition-colors truncate ${
-                                hive.active === false ? 'text-gray-500' : 'text-gray-900 group-hover:text-honey-600'
+                                hive.active === false ? 'text-gray-400' : 'text-honey-600 group-hover:text-honey-700'
                             }`}>
                                 {hive.name || hive.hive_number}
                             </h3>
@@ -1253,6 +1248,7 @@ export default function AllHivesPage() {
                                 </span>
                             )}
                         </div>
+                        <p className="text-xs text-gray-400 font-mono">{hive.hive_number}</p>
                         <div className="flex items-center gap-1 text-xs text-gray-500 min-w-0">
                             <MapPin className="w-3 h-3 shrink-0" />
                             <span className="truncate">{hive.apiaries?.name || 'Ingen lokasjon'}</span>
