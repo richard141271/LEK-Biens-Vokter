@@ -666,13 +666,20 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
   };
 
   const fetchAvailableApiaries = async () => {
+    const ownerId = String(apiary?.user_id || '').trim();
     const { data } = await supabase
       .from('apiaries')
-      .select('id, name, type, apiary_number')
+      .select('id, name, type, apiary_number, user_id')
       .neq('id', id)
       .order('name');
-    
-    if (data) setAvailableApiaries(data);
+
+    if (data) {
+      // Bare vis bigårder som tilhører samme bruker (unngår å se andres/ gamle test-bigårder)
+      const filtered = ownerId
+        ? data.filter((a: any) => String(a.user_id || '') === ownerId)
+        : data;
+      setAvailableApiaries(filtered);
+    }
   };
 
   const fetchContactsList = async () => {

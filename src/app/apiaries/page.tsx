@@ -347,9 +347,9 @@ export default function ApiariesPage() {
         doc.setTextColor(60, 60, 60);
         doc.text('ANSVARLIG BIRØKTER', 105, 60, { align: 'center' });
 
-        const fullName = profile?.full_name || `${profile?.first_name || ''} ${profile?.last_name || ''}`.trim();
+        const fullName = profile?.full_name || '';
         const address = profile?.address || '';
-        const city = `${profile?.post_code || ''} ${profile?.city || ''}`.trim();
+        const city = `${profile?.postal_code || ''} ${profile?.city || ''}`.trim();
         const phone = profile?.phone_number || profile?.phone || '';
 
         doc.setTextColor(0, 0, 0);
@@ -387,6 +387,12 @@ export default function ApiariesPage() {
         }
 
         // 6. Bottom Section (Location ID + QR)
+        // "VÆR VARSOM" warning above the line
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(14);
+        doc.setTextColor(180, 0, 0);
+        doc.text('VÆR VARSOM', 105, 222, { align: 'center' });
+
         // Draw line
         doc.setLineWidth(2);
         doc.setDrawColor(0, 0, 0);

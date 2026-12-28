@@ -2002,7 +2002,7 @@ export default function SettingsPage() {
                               <tbody>
                                   {(hives as any[]).map(hive => (
                                       <tr key={hive.id} className="border-b border-gray-200 print:break-inside-avoid">
-                                          <td className="py-2 pr-4 font-bold">{hive.hive_number} <span className="font-normal text-gray-600">{hive.name}</span></td>
+                                          <td className="py-2 pr-4 font-bold">{hive.name || hive.hive_number} {hive.name && <span className="font-normal text-gray-400 text-xs ml-1">{hive.hive_number}</span>}</td>
                                           <td className="py-2 pr-4">{hive.type || 'PRODUKSJON'}</td>
                                           <td className="py-2 pr-4">{hive.status || 'OK'}</td>
                                           <td className="py-2">-</td>
@@ -2044,8 +2044,8 @@ export default function SettingsPage() {
                                     <div key={hive.id} className={`border-2 border-black rounded-xl p-6 relative overflow-hidden bg-white break-after-page ${hiveIdx === 0 ? '' : 'break-before-page'}`}>
                                         <div className="flex justify-between items-start mb-4 border-b-2 border-black pb-4">
                                             <div>
-                                                <h2 className="text-3xl font-bold mb-1">{hive.hive_number}</h2>
-                                                <p className="text-xl">{hive.name}</p>
+                                                <h2 className="text-3xl font-bold mb-1">{hive.name || hive.hive_number}</h2>
+                                                {hive.name && <p className="text-sm text-gray-400 font-mono">{hive.hive_number}</p>}
                                             </div>
                                             <div className="text-right">
                                                 <div className="text-lg font-bold uppercase">{hive.type || 'PRODUKSJON'}</div>
@@ -2179,8 +2179,8 @@ export default function SettingsPage() {
                       <div key={hive.id} className={`w-[70mm] h-[37mm] border border-gray-100 p-2 flex items-center justify-between overflow-hidden break-inside-avoid relative bg-white ${colOffsetClass}`}>
                          <div className="flex flex-col justify-center h-full pl-1 z-10">
                             <span className="text-[8px] uppercase text-gray-500 font-bold leading-none mb-0.5">LEK-Biens Vokter</span>
-                            <span className="text-xl font-black leading-none">{hive.hive_number}</span>
-                            <span className="text-[10px] font-bold truncate max-w-[35mm] leading-tight mt-1">{hive.name}</span>
+                            <span className="text-xl font-black leading-none truncate max-w-[35mm]">{hive.name || hive.hive_number}</span>
+                            {hive.name && <span className="text-[10px] text-gray-400 font-mono truncate max-w-[35mm] leading-tight mt-1">{hive.hive_number}</span>}
                          </div>
                          {printData[hive.id]?.qrDataUrl && (
                             <Image
