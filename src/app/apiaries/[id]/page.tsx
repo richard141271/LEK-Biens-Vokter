@@ -3034,11 +3034,8 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                     <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-start mb-1">
                             <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-honey-600 font-black text-lg tracking-tight">
-                                    {hive.hive_number}
-                                </span>
-                                <h3 className="font-bold text-gray-900 truncate">
-                                    {hive.name !== hive.hive_number ? hive.name : ''}
+                                <h3 className="text-honey-600 font-black text-lg tracking-tight truncate">
+                                    {hive.name || hive.hive_number}
                                 </h3>
                                 
                                 {/* Type Badge */}
