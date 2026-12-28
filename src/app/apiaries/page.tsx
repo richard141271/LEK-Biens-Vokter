@@ -396,21 +396,21 @@ export default function ApiariesPage() {
         // Location ID Text
         doc.setTextColor(60, 60, 60);
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(12);
+        doc.setFontSize(11);
         doc.text('LOKASJON ID', 20, 242);
 
         doc.setTextColor(0, 0, 0);
         doc.setFont('courier', 'bold');
-        doc.setFontSize(28);
-        doc.text(formatApiaryNumber(String(apiary.apiary_number || ''), apiary.type), 20, 258);
+        doc.setFontSize(22);
+        doc.text(formatApiaryNumber(String(apiary.apiary_number || ''), apiary.type), 20, 256);
 
         // QR Code (beekeeper → apiary)
         try {
             const qrUrl = `${window.location.origin}/apiaries/${apiary.id}`;
             const qrDataUrl = await QRCode.toDataURL(qrUrl, { margin: 1, width: 200 });
-            doc.addImage(qrDataUrl, 'PNG', 20, 262, 35, 35);
+            doc.addImage(qrDataUrl, 'PNG', 20, 260, 30, 30);
             doc.setLineWidth(1);
-            doc.rect(20, 262, 35, 35);
+            doc.rect(20, 260, 30, 30);
         } catch (err) {
             console.error('QR Gen Error', err);
         }
@@ -418,16 +418,16 @@ export default function ApiariesPage() {
         // --- Right side: Control QR + KONTROLL MATTILSYNET ---
         doc.setTextColor(60, 60, 60);
         doc.setFont('helvetica', 'normal');
-        doc.setFontSize(12);
+        doc.setFontSize(11);
         doc.text('KONTROLL MATTILSYNET', 190, 242, { align: 'right' });
 
         // QR Code (Mattilsynet control)
         try {
             const controlUrl = `${window.location.origin}/kontroll/${apiary.id}`;
             const controlQrDataUrl = await QRCode.toDataURL(controlUrl, { margin: 1, width: 200 });
-            doc.addImage(controlQrDataUrl, 'PNG', 155, 248, 35, 35);
+            doc.addImage(controlQrDataUrl, 'PNG', 160, 248, 30, 30);
             doc.setLineWidth(1);
-            doc.rect(155, 248, 35, 35);
+            doc.rect(160, 248, 30, 30);
         } catch (err) {
             console.error('Control QR Gen Error', err);
         }

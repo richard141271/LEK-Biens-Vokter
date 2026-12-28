@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Eye, EyeOff, ShieldCheck, Search, Map } from "lucide-react";
 import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/utils/supabase/client';
 import { getUserRole } from '@/lib/access';
 
@@ -14,6 +15,8 @@ export default function MattilsynetPage() {
   const [message, setMessage] = useState('');
   const [showLogin, setShowLogin] = useState(false);
   const supabase = createClient();
+  const searchParams = useSearchParams();
+  const redirectTo = searchParams.get('redirect');
 
   const normalizeEmail = (raw: string) => raw.trim().toLowerCase();
 
@@ -42,8 +45,10 @@ export default function MattilsynetPage() {
         throw new Error('Denne brukeren har ikke tilgang til Mattilsynet-portalen.');
       }
       
-      // Redirect to mattilsynet dashboard
-      window.location.href = '/dashboard/mattilsynet';
+      // Redirect: hvis det kommer en ?redirect= parameter (f.eks. fra kontroll-QR),
+      // send brukeren dit. Sikkerhetsbegrensning: bare relative stier (forhindre open redirect).
+      const safeRedirect = redirectTo && redirectTo.startsWith('/') ? redirectTo : '/dashboard/mattilsynet';
+      window.location.href = safeRedirect;
     } catch (error: any) {
       setMessage('Kunne ikke logge inn: ' + error.message);
       setLoading(false);
