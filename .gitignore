@@ -42,3 +42,6 @@ docs/handsfree-ios-feasibility.md
 lek-biens-vokter-staging-backup-*.tar.gz
 supabase/.temp/
 
+# Service Worker (genereres ved build, ikke del av repo)
+public/sw.js
+
