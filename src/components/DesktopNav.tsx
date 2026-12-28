@@ -39,6 +39,7 @@ export default function DesktopNav() {
  pathname.startsWith('/survey') ||
  pathname.startsWith('/admin') ||
  pathname.startsWith('/mattilsynet') ||
+ pathname.startsWith('/kontroll') ||
  pathname.startsWith('/dashboard/admin') ||
  pathname.startsWith('/dashboard/mattilsynet') ||
  pathname === '/varroa-gratis') return null;

@@ -19,6 +19,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
                       pathname.startsWith('/mattilsynet') ||
                       pathname.startsWith('/dashboard/admin') ||
                       pathname.startsWith('/dashboard/mattilsynet') ||
+                      pathname.startsWith('/kontroll') ||
                       pathname === '/varroa-gratis';
 
   return (

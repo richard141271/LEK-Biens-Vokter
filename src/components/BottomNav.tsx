@@ -107,6 +107,9 @@ export default function BottomNav() {
  pathname.startsWith('/sign/') ||
  pathname.startsWith('/admin') ||
  pathname.startsWith('/dashboard/admin') ||
+ pathname.startsWith('/mattilsynet') ||
+ pathname.startsWith('/dashboard/mattilsynet') ||
+ pathname.startsWith('/kontroll') ||
  pathname.startsWith('/grunneier') ||
  pathname.startsWith('/feedback') ||
  pathname === '/lei-en-kube' ||

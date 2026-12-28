@@ -44,6 +44,8 @@ export default async function RootLayout({
   const host = rawHost.split(",")[0]?.trim().split(":")[0]?.toLowerCase() || "";
   const appEnv = process.env.NEXT_PUBLIC_APP_ENV || "";
   const isStockHost = host === "aksjer.lekbie.no" || host.startsWith("aksjer.");
+  const invokePath = h.get("x-invoke-path") || "";
+  const isKontrollRoute = invokePath.startsWith("/kontroll");
   const isStagingHost =
     appEnv === "staging" ||
     process.env.VERCEL_ENV === "preview" ||
@@ -153,9 +155,11 @@ export default async function RootLayout({
                   <BottomNav />
                 </div>
 
-                <footer className="py-4 text-center text-xs text-gray-400 pb-20 md:pl-64 print:hidden">
-                  v0.1.2 · {shortCommitHash}
-                </footer>
+                {!isKontrollRoute && (
+                  <footer className="py-4 text-center text-xs text-gray-400 pb-20 md:pl-64 print:hidden">
+                    v0.1.2 · {shortCommitHash}
+                  </footer>
+                )}
               </CartProvider>
             </OfflineProvider>
           </PWAProvider>
