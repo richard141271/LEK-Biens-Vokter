@@ -188,7 +188,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
     const [notesRes, tasksRes] = await Promise.all([
       supabase
         .from('apiary_notes')
-        .select('id, note, created_at, created_by')
+        .select('id, note, created_at, created_by, control_inspection_id')
         .eq('apiary_id', id)
         .order('created_at', { ascending: false })
         .limit(50),
@@ -371,7 +371,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
           created_by: user.id,
           note,
         })
-        .select('id, note, created_at, created_by')
+        .select('id, note, created_at, created_by, control_inspection_id')
         .single();
 
       if (error) throw error;
@@ -2545,21 +2545,38 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
 
               {showNotesList && apiaryNotes.length > 0 && (
                 <div className="space-y-2">
-                  {apiaryNotes.map((n) => (
-                    <div key={n.id} className="bg-gray-50 border border-gray-200 rounded-lg p-3">
+                  {apiaryNotes.map((n) => {
+                    const isControl = Boolean(n?.control_inspection_id);
+                    return (
+                    <div
+                      key={n.id}
+                      className={`rounded-lg p-3 ${
+                        isControl
+                          ? 'bg-slate-50 border-2 border-slate-300'
+                          : 'bg-gray-50 border border-gray-200'
+                      }`}
+                    >
                       <div className="text-xs text-gray-500 flex items-center justify-between gap-2">
                         <span>
                           {n?.created_at
                             ? new Date(n.created_at).toLocaleString('no-NO', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
                             : ''}
                         </span>
-                        <span className="font-mono">
-                          {String(n?.created_by || '') === String(currentUser?.id || '') ? 'Du' : String(n?.created_by || '').slice(0, 8)}
+                        <span className="flex items-center gap-2">
+                          {isControl && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-white uppercase">
+                              Mattilsynet
+                            </span>
+                          )}
+                          <span className="font-mono">
+                            {String(n?.created_by || '') === String(currentUser?.id || '') ? 'Du' : String(n?.created_by || '').slice(0, 8)}
+                          </span>
                         </span>
                       </div>
                       <div className="text-sm text-gray-900 whitespace-pre-line mt-1">{n.note}</div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 
