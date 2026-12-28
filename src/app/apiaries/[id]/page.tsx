@@ -148,6 +148,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
   });
 
   const [latestCertification, setLatestCertification] = useState<any>(null);
+  const [latestControlInspection, setLatestControlInspection] = useState<any>(null);
   const [isCertificationModalOpen, setIsCertificationModalOpen] = useState(false);
   const [isCertificationOverviewOpen, setIsCertificationOverviewOpen] = useState(false);
   const [isSubmittingCertification, setIsSubmittingCertification] = useState(false);
@@ -606,6 +607,14 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
       .limit(1)
       .maybeSingle();
     setLatestCertification(certData || null);
+    const { data: ctrlData } = await supabase
+      .from('control_inspections')
+      .select('*')
+      .eq('apiary_id', id)
+      .order('inspected_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    setLatestControlInspection(ctrlData || null);
     await fetchApiaryContacts();
     await fetchApiaryLogData();
     } catch (e) {
@@ -1886,6 +1895,17 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
       ? (daysToExpiry <= 7 ? 7 : daysToExpiry <= 14 ? 14 : 30)
       : null;
 
+  // Mattilsynet-kontroll: siste resultat (smiley-ordinering)
+  const ctrlResult = latestControlInspection?.result as string | undefined;
+  const ctrlConfig: { label: string; sub: string; cls: string; emoji: string } | null =
+    ctrlResult === 'godkjent'
+      ? { label: 'Kontroll OK', sub: latestControlInspection?.inspected_at ? new Date(latestControlInspection.inspected_at).toLocaleDateString('no-NO') : '', cls: 'bg-green-600 hover:bg-green-700 text-white', emoji: '😊' }
+      : ctrlResult === 'merknader'
+      ? { label: 'Kontroll: Merknader', sub: latestControlInspection?.inspected_at ? new Date(latestControlInspection.inspected_at).toLocaleDateString('no-NO') : '', cls: 'bg-yellow-500 hover:bg-yellow-600 text-white', emoji: '😐' }
+      : ctrlResult === 'ikke_godkjent'
+      ? { label: 'Kontroll: Avvist', sub: latestControlInspection?.inspected_at ? new Date(latestControlInspection.inspected_at).toLocaleDateString('no-NO') : '', cls: 'bg-red-600 hover:bg-red-700 text-white', emoji: '😟' }
+      : null;
+
   const openCertificationModal = () => {
     setCertChecklist({
       noDisease: false,
@@ -2149,6 +2169,21 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                   ) : null}
                 </div>
               </button>
+              {ctrlConfig && (
+                <Link
+                  href={`/kontroll/${id}`}
+                  className={`col-span-2 sm:col-span-1 w-full sm:w-auto px-3 py-2 rounded-lg transition-colors text-sm font-bold whitespace-nowrap ${ctrlConfig.cls}`}
+                  title="Siste Mattilsynet-kontroll"
+                >
+                  <div className="leading-tight flex items-center justify-center gap-2">
+                    <span>{ctrlConfig.emoji}</span>
+                    <div className="text-left">
+                      <div>{ctrlConfig.label}</div>
+                      {ctrlConfig.sub && <div className="text-[11px] font-semibold opacity-90">{ctrlConfig.sub}</div>}
+                    </div>
+                  </div>
+                </Link>
+              )}
               <button
                 onClick={() => setIsInviteModalOpen(true)}
                 className="col-span-2 sm:col-span-1 w-full sm:w-auto flex items-center justify-center sm:justify-start gap-2 px-3 py-2 bg-honey-500 hover:bg-honey-600 text-white rounded-lg transition-colors text-sm font-medium whitespace-nowrap"
