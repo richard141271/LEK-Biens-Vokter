@@ -386,48 +386,55 @@ export default function ApiariesPage() {
              doc.text('MEDLEM AV LEK-HONNING™ NORGE', 105, yPos + 10, { align: 'center' });
         }
 
-        // 6. Bottom Section (two QR codes side by side)
+        // 6. Bottom Section (two QR codes side by side, aligned)
         // Draw line
         doc.setLineWidth(2);
         doc.setDrawColor(0, 0, 0);
         doc.line(20, 230, 190, 230);
 
-        // --- Left side: Location QR + LOKASJON ID ---
-        // Location ID Text
+        // Both QRs same size, same y. Left centered at x=37.5, right at x=172.5
+        const qrSize = 35;
+        const qrY = 248;
+        const leftQrX = 20;
+        const rightQrX = 155;
+        const leftCenter = leftQrX + qrSize / 2;
+        const rightCenter = rightQrX + qrSize / 2;
+        const labelY = 242;
+
+        // --- Left side: LOKASJON ID + QR + BG-number ---
         doc.setTextColor(60, 60, 60);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(11);
-        doc.text('LOKASJON ID', 20, 242);
+        doc.text('LOKASJON ID', leftCenter, labelY, { align: 'center' });
 
-        doc.setTextColor(0, 0, 0);
-        doc.setFont('courier', 'bold');
-        doc.setFontSize(22);
-        doc.text(formatApiaryNumber(String(apiary.apiary_number || ''), apiary.type), 20, 256);
-
-        // QR Code (beekeeper → apiary)
         try {
             const qrUrl = `${window.location.origin}/apiaries/${apiary.id}`;
             const qrDataUrl = await QRCode.toDataURL(qrUrl, { margin: 1, width: 200 });
-            doc.addImage(qrDataUrl, 'PNG', 20, 260, 30, 30);
+            doc.addImage(qrDataUrl, 'PNG', leftQrX, qrY, qrSize, qrSize);
             doc.setLineWidth(1);
-            doc.rect(20, 260, 30, 30);
+            doc.rect(leftQrX, qrY, qrSize, qrSize);
         } catch (err) {
             console.error('QR Gen Error', err);
         }
 
-        // --- Right side: Control QR + KONTROLL MATTILSYNET ---
+        // BG-number below left QR
+        doc.setTextColor(0, 0, 0);
+        doc.setFont('courier', 'bold');
+        doc.setFontSize(20);
+        doc.text(formatApiaryNumber(String(apiary.apiary_number || ''), apiary.type), leftCenter, qrY + qrSize + 8, { align: 'center' });
+
+        // --- Right side: KONTROLL MATTILSYNET + QR ---
         doc.setTextColor(60, 60, 60);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(11);
-        doc.text('KONTROLL MATTILSYNET', 190, 242, { align: 'right' });
+        doc.text('KONTROLL MATTILSYNET', rightCenter, labelY, { align: 'center' });
 
-        // QR Code (Mattilsynet control)
         try {
             const controlUrl = `${window.location.origin}/kontroll/${apiary.id}`;
             const controlQrDataUrl = await QRCode.toDataURL(controlUrl, { margin: 1, width: 200 });
-            doc.addImage(controlQrDataUrl, 'PNG', 160, 248, 30, 30);
+            doc.addImage(controlQrDataUrl, 'PNG', rightQrX, qrY, qrSize, qrSize);
             doc.setLineWidth(1);
-            doc.rect(160, 248, 30, 30);
+            doc.rect(rightQrX, qrY, qrSize, qrSize);
         } catch (err) {
             console.error('Control QR Gen Error', err);
         }

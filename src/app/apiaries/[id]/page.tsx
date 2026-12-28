@@ -43,7 +43,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
   const [taskDraftDueDate, setTaskDraftDueDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [creatingTask, setCreatingTask] = useState(false);
   const [showCompletedTasks, setShowCompletedTasks] = useState(false);
-  const [showNotesList, setShowNotesList] = useState(false);
+  const [showNotesList, setShowNotesList] = useState(true);
   const [isApiaryLogOpen, setIsApiaryLogOpen] = useState(false);
   const [editingDueTaskId, setEditingDueTaskId] = useState<string | null>(null);
   const [editingDueKind, setEditingDueKind] = useState<'NEXT_VISIT' | 'TOMORROW' | 'DAYS_3' | 'NEXT_WEEK' | 'PICK_DATE'>(
