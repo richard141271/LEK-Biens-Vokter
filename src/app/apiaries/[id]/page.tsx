@@ -3965,8 +3965,10 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                         {/* Header */}
                        <div className="flex justify-between items-start mb-4">
                           <div>
-                             <h1 className="text-4xl font-black text-gray-900 mb-2">{hive.hive_number}</h1>
-                             <h2 className="text-xl font-bold text-gray-600">{hive.name}</h2>
+                             <h1 className="text-4xl font-black text-gray-900 mb-2">{hive.name || hive.hive_number}</h1>
+                             {hive.name && hive.hive_number && (
+                               <h2 className="text-sm font-mono text-gray-500">{hive.hive_number}</h2>
+                             )}
                              <div className="mt-2 flex gap-2">
                                 <span className="border border-black px-2 py-1 rounded text-sm font-bold uppercase">{hive.type}</span>
                                 <span className="border border-black px-2 py-1 rounded text-sm font-bold uppercase">{hive.status}</span>
@@ -4033,8 +4035,10 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                   <div key={hive.id} className="w-[70mm] h-[37mm] border border-gray-100 p-2 flex items-center justify-between overflow-hidden break-inside-avoid relative bg-white">
                      <div className="flex flex-col justify-center h-full pl-1 z-10">
                         <span className="text-[8px] uppercase text-gray-500 font-bold leading-none mb-0.5">LEK-Biens Vokter</span>
-                        <span className="text-xl font-black leading-none">{hive.hive_number}</span>
-                        <span className="text-[10px] font-bold truncate max-w-[35mm] leading-tight mt-1">{hive.name}</span>
+                        <span className="text-xl font-black leading-none truncate max-w-[35mm]">{hive.name || hive.hive_number}</span>
+                        {hive.name && hive.hive_number && (
+                          <span className="text-[10px] font-mono text-gray-400 truncate max-w-[35mm] leading-tight mt-1">{hive.hive_number}</span>
+                        )}
                      </div>
                      {printData[hive.id]?.qrDataUrl && (
                         <img src={printData[hive.id]?.qrDataUrl} className="w-[28mm] h-[28mm] object-contain z-10" />

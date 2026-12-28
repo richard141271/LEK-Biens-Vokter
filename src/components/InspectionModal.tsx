@@ -205,7 +205,7 @@ export default function InspectionModal({ isOpen, onClose, allHives, onSuccess }
  <option value="">Velg kube...</option>
  {allHives.map(hive => (
  <option key={hive.id} value={hive.id}>
- {hive.hive_number} ({hive.active ? 'Aktiv' : 'Inaktiv'})
+ {hive.name || hive.hive_number} ({hive.active ? 'Aktiv' : 'Inaktiv'})
  </option>
  ))}
  </select>

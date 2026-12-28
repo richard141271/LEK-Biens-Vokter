@@ -3032,10 +3032,10 @@ export default function NewInspectionPage({ params }: { params: Promise<{ id: st
           </button>
           <div>
             <h1 className="text-xl font-bold text-gray-900">
-              Ny Inspeksjon {hive?.hive_number ? <span className="text-honey-600"> {hive.hive_number}</span> : ''}
+              Ny Inspeksjon <span className="text-honey-600">{hive?.name || hive?.hive_number || ''}</span>
             </h1>
-            <p className="text-sm text-gray-500">
-              {hive?.name || hive?.hive_number || 'Kube'}
+            <p className="text-xs text-gray-400 font-mono mt-0.5">
+              {hive?.hive_number || ''}
               {saveStatus === 'saving' && <span className="ml-2 text-gray-400">· Lagrer...</span>}
               {saveStatus === 'saved' && <span className="ml-2 text-green-600">· Lagret</span>}
               {saveStatus === 'error' && (

@@ -1326,6 +1326,9 @@ export default function HiveDetailsPage({ params }: { params: Promise<{ id: stri
                   <div className="font-bold text-gray-900">
                     {hive?.name || hive?.hive_number || 'Kube'}
                   </div>
+                  {hive?.hive_number && (
+                    <div className="text-[11px] text-gray-400 font-mono">{hive.hive_number}</div>
+                  )}
                 </div>
                 <button
                   onClick={() => setOfflineInspectionOpen(false)}

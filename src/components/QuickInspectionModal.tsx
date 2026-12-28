@@ -153,10 +153,13 @@ export default function QuickInspectionModal({ isOpen, onClose, hive, onSuccess 
         {/* Header — kompakt */}
         <div className="bg-white px-4 py-2 border-b border-gray-200 flex items-center justify-between shrink-0">
           <div>
-            <h2 className="text-sm font-bold text-gray-900">Hurtiginspeksjon</h2>
-            <p className="text-[10px] text-gray-500">
-              {hive.hive_number || hive.name || 'Kube'} — 5 klikk, ferdig
-            </p>
+            <h2 className="text-sm font-bold text-gray-900">Hurtiginspeksjon · {hive.name || hive.hive_number || 'Kube'}</h2>
+            {hive.hive_number && (
+              <p className="text-[10px] text-gray-400 font-mono">{hive.hive_number} — 5 klikk, ferdig</p>
+            )}
+            {!hive.hive_number && (
+              <p className="text-[10px] text-gray-500">5 klikk, ferdig</p>
+            )}
           </div>
           <button onClick={handleClose} className="p-1 rounded-full hover:bg-gray-100" type="button">
             <X className="w-4 h-4 text-gray-600" />
