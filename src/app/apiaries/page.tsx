@@ -392,20 +392,22 @@ export default function ApiariesPage() {
         doc.setDrawColor(0, 0, 0);
         doc.line(20, 230, 190, 230);
 
-        // Both QRs same size, same y. Left centered at x=37.5, right at x=172.5
-        const qrSize = 35;
-        const qrY = 248;
-        const leftQrX = 20;
-        const rightQrX = 155;
+        // Layout: big number on top, QR in middle, small label below.
+        // Outer border bottom is at y=292, so keep content above ~290.
+        const qrSize = 32;
+        const qrY = 250;
+        const leftQrX = 22;
+        const rightQrX = 158;
         const leftCenter = leftQrX + qrSize / 2;
         const rightCenter = rightQrX + qrSize / 2;
-        const labelY = 242;
+        const topTextY = 245;   // big BG-number baseline
+        const labelY = qrY + qrSize + 7; // small label baseline below QR
 
-        // --- Left side: LOKASJON ID + QR + BG-number ---
-        doc.setTextColor(60, 60, 60);
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(11);
-        doc.text('LOKASJON ID', leftCenter, labelY, { align: 'center' });
+        // --- Left side: BG-number (big) on top, QR, LOKASJON ID (small) below ---
+        doc.setTextColor(0, 0, 0);
+        doc.setFont('courier', 'bold');
+        doc.setFontSize(22);
+        doc.text(formatApiaryNumber(String(apiary.apiary_number || ''), apiary.type), leftCenter, topTextY, { align: 'center' });
 
         try {
             const qrUrl = `${window.location.origin}/apiaries/${apiary.id}`;
@@ -417,18 +419,12 @@ export default function ApiariesPage() {
             console.error('QR Gen Error', err);
         }
 
-        // BG-number below left QR
-        doc.setTextColor(0, 0, 0);
-        doc.setFont('courier', 'bold');
-        doc.setFontSize(20);
-        doc.text(formatApiaryNumber(String(apiary.apiary_number || ''), apiary.type), leftCenter, qrY + qrSize + 8, { align: 'center' });
-
-        // --- Right side: KONTROLL MATTILSYNET + QR ---
         doc.setTextColor(60, 60, 60);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(11);
-        doc.text('KONTROLL MATTILSYNET', rightCenter, labelY, { align: 'center' });
+        doc.text('LOKASJON ID', leftCenter, labelY, { align: 'center' });
 
+        // --- Right side: QR, KONTROLL MATTILSYNET (small) below ---
         try {
             const controlUrl = `${window.location.origin}/kontroll/${apiary.id}`;
             const controlQrDataUrl = await QRCode.toDataURL(controlUrl, { margin: 1, width: 200 });
@@ -438,6 +434,11 @@ export default function ApiariesPage() {
         } catch (err) {
             console.error('Control QR Gen Error', err);
         }
+
+        doc.setTextColor(60, 60, 60);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(11);
+        doc.text('KONTROLL MATTILSYNET', rightCenter, labelY, { align: 'center' });
       }
 
       doc.autoPrint();

@@ -44,6 +44,7 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
   const [creatingTask, setCreatingTask] = useState(false);
   const [showCompletedTasks, setShowCompletedTasks] = useState(false);
   const [showNotesList, setShowNotesList] = useState(true);
+  const [expandedControlNotes, setExpandedControlNotes] = useState<Set<string>>(new Set());
   const [isApiaryLogOpen, setIsApiaryLogOpen] = useState(false);
   const [editingDueTaskId, setEditingDueTaskId] = useState<string | null>(null);
   const [editingDueKind, setEditingDueKind] = useState<'NEXT_VISIT' | 'TOMORROW' | 'DAYS_3' | 'NEXT_WEEK' | 'PICK_DATE'>(
@@ -2547,6 +2548,17 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                 <div className="space-y-2">
                   {apiaryNotes.map((n) => {
                     const isControl = Boolean(n?.control_inspection_id);
+                    const isExpanded = expandedControlNotes.has(n.id);
+                    const noteLines = String(n.note || '').split('\n');
+                    const firstLine = noteLines[0] || '';
+                    const toggleExpand = () => {
+                      setExpandedControlNotes((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(n.id)) next.delete(n.id);
+                        else next.add(n.id);
+                        return next;
+                      });
+                    };
                     return (
                     <div
                       key={n.id}
@@ -2573,7 +2585,29 @@ export default function ApiaryDetailsPage({ params }: { params: Promise<{ id: st
                           </span>
                         </span>
                       </div>
-                      <div className="text-sm text-gray-900 whitespace-pre-line mt-1">{n.note}</div>
+                      {isControl ? (
+                        <div>
+                          <button
+                            type="button"
+                            onClick={toggleExpand}
+                            className="w-full text-left mt-1 flex items-start justify-between gap-2 group"
+                          >
+                            <span className="text-sm font-semibold text-gray-900">{firstLine}</span>
+                            {isExpanded ? (
+                              <ChevronUp className="w-4 h-4 text-gray-400 flex-shrink-0 mt-0.5" />
+                            ) : (
+                              <ChevronDown className="w-4 h-4 text-gray-400 flex-shrink-0 mt-0.5" />
+                            )}
+                          </button>
+                          {isExpanded && (
+                            <div className="text-sm text-gray-900 whitespace-pre-line mt-1">
+                              {noteLines.slice(1).join('\n')}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="text-sm text-gray-900 whitespace-pre-line mt-1">{n.note}</div>
+                      )}
                     </div>
                     );
                   })}
