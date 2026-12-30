@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { getDetector, DetectorError } from "@/lib/vision";
+import sharp from "sharp";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +82,21 @@ export async function POST(req: NextRequest) {
             (boxes.reduce((acc, b) => acc + b.confidence, 0) / boxes.length) * 1000,
           ) / 1000;
 
+    // Hent bildedimensjoner (trengs for korrekt VOC-XML ved eksport til Roboflow).
+    let imageWidth: number | null = null;
+    let imageHeight: number | null = null;
+    try {
+      const imgRes = await fetch(imageUrl);
+      if (imgRes.ok) {
+        const imgBuf = Buffer.from(await imgRes.arrayBuffer());
+        const meta = await sharp(imgBuf).metadata();
+        imageWidth = meta.width ?? null;
+        imageHeight = meta.height ?? null;
+      }
+    } catch {
+      // Dimensjoner kan også fylles ut senere ved eksport (fallback).
+    }
+
     // Hvis ingen deteksjoner i det hele tatt, kan det være et rent brett
     // ELLER et dårlig bilde. Vi lagrer det som 'new' og lar avgjørelsen
     // ligge til admin (som ser bildet). Kvalitets-scoren sier ifra.
@@ -106,6 +122,8 @@ export async function POST(req: NextRequest) {
         manual_annotations: [],
         model_version: detection.modelVersion,
         quality_score: qualityScore,
+        image_width: imageWidth,
+        image_height: imageHeight,
       })
       .select("id")
       .single();

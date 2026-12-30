@@ -110,6 +110,7 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
+    const { width: imageWidth, height: imageHeight } = validation;
 
     // 3. Last opp til varroa-public-images bucket (service-role).
     const admin = await createAdminClient();
@@ -177,6 +178,8 @@ export async function POST(req: NextRequest) {
       manual_annotations: [],
       model_version: detection.modelVersion,
       quality_score: qualityScore,
+      image_width: imageWidth,
+      image_height: imageHeight,
     });
 
     if (insertErr) {

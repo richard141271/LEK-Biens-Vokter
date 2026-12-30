@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDetector, DetectorError } from "@/lib/vision";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
+import sharp from "sharp";
 
 /**
  * Vision analyze API — bruker den utbyttbare Detector-motoren.
@@ -105,6 +106,21 @@ export async function POST(req: NextRequest) {
                 (boxes.reduce((acc, b) => acc + b.confidence, 0) / boxes.length) * 1000,
               ) / 1000;
 
+        // Hent bildedimensjoner for korrekt VOC-XML ved eksport til Roboflow.
+        let imageWidth: number | null = null;
+        let imageHeight: number | null = null;
+        try {
+          const imgRes = await fetch(imageUrl);
+          if (imgRes.ok) {
+            const imgBuf = Buffer.from(await imgRes.arrayBuffer());
+            const meta = await sharp(imgBuf).metadata();
+            imageWidth = meta.width ?? null;
+            imageHeight = meta.height ?? null;
+          }
+        } catch {
+          // Fallback: dimensjoner fylles ut ved eksport.
+        }
+
         const admin = await createAdminClient();
         await admin
           .from("varroa_submissions")
@@ -124,6 +140,8 @@ export async function POST(req: NextRequest) {
             manual_annotations: [],
             model_version: result.modelVersion,
             quality_score: qualityScore,
+            image_width: imageWidth,
+            image_height: imageHeight,
           })
           .select("id")
           .single();

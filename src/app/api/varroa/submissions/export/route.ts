@@ -2,10 +2,37 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { getUserRole } from "@/lib/access";
+import sharp from "sharp";
 
 export const dynamic = "force-dynamic";
 
 const ROBOFLOW_API_BASE = "https://api.roboflow.com";
+
+/**
+ * Henter bildets faktiske dimensjoner.
+ * Prioriterer lagrede verdier i DB (image_width/image_height).
+ * Fallback: last ned bildet og les dimensjoner med sharp.
+ *
+ * Dette er kritisk for at VOC-XML-en får riktige dimensjoner — hvis
+ * <width>/<height> i XML-en ikke matcher det faktiske bildet, skalerer
+ * Roboflow koordinatene feil og alle bokser forskjøves.
+ */
+async function getImageDimensions(
+  imageUrl: string,
+  storedWidth: number | null | undefined,
+  storedHeight: number | null | undefined,
+): Promise<{ width: number; height: number }> {
+  if (storedWidth && storedHeight && storedWidth > 0 && storedHeight > 0) {
+    return { width: storedWidth, height: storedHeight };
+  }
+  // Fallback: hent dimensjoner fra bildet selv.
+  const res = await fetch(imageUrl);
+  if (!res.ok) throw new Error(`kunne ikke hente bilde for dimensjoner: ${res.status}`);
+  const buffer = Buffer.from(await res.arrayBuffer());
+  const meta = await sharp(buffer).metadata();
+  if (!meta.width || !meta.height) throw new Error("kunne ikke lese bildedimensjoner");
+  return { width: meta.width, height: meta.height };
+}
 
 /**
  * Bygger en Pascal VOC XML-annotering fra vår boks-liste.
@@ -158,18 +185,14 @@ export async function POST(req: NextRequest) {
           ? sub.ai_annotations
           : [];
 
-      // Vi trenger bildets dimensjoner for VOC. Siden vi ikke har dem lagret,
-      // bruker vi en tilstrekkelig stor verdi (Roboflow skalerer selv basert på bildet).
-      // For å være sikre, henter vi dimensjonene fra bildet.
-      let width = 2560;
-      let height = 2560;
-      try {
-        const head = await fetch(sub.image_url, { method: "HEAD" });
-        // Roboflow håndterer dimensjoner selv, så vi lar default stå.
-        void head;
-      } catch {
-        // ignorer
-      }
+      // Bildets dimensjoner MÅ være riktige i VOC-XML-en. Hvis <width>/<height>
+      // ikke matcher det faktiske bildet, skalerer Roboflow koordinatene feil
+      // og alle bokser forskjøves. Bruk lagrede dimensjoner, fallback til sharp.
+      const { width, height } = await getImageDimensions(
+        sub.image_url,
+        sub.image_width,
+        sub.image_height,
+      );
 
       const xml = buildVocXml({
         imageName,
@@ -196,14 +219,19 @@ export async function POST(req: NextRequest) {
         throw new Error(`annotate ${annotateRes.status}: ${txt.slice(0, 200)}`);
       }
 
-      // 4. Oppdater status.
+      // 4. Oppdater status + backfill bildedimensjoner hvis de manglet.
+      const updateData: Record<string, unknown> = {
+        status: "sent_to_roboflow",
+        roboflow_image_id: roboflowImageId,
+        sent_to_roboflow_at: new Date().toISOString(),
+      };
+      if (!sub.image_width || !sub.image_height) {
+        updateData.image_width = width;
+        updateData.image_height = height;
+      }
       const { error: updateErr } = await adminClient
         .from("varroa_submissions")
-        .update({
-          status: "sent_to_roboflow",
-          roboflow_image_id: roboflowImageId,
-          sent_to_roboflow_at: new Date().toISOString(),
-        })
+        .update(updateData)
         .eq("id", sub.id);
 
       if (updateErr) throw new Error(`db update: ${updateErr.message}`);
