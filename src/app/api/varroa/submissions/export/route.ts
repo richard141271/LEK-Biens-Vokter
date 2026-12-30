@@ -63,8 +63,11 @@ ${objects}
  *
  * For hver innsending:
  *   1. Last opp bildet til Roboflow (via image URL, siden bucket er public).
- *   2. Bygg VOC-annotering fra manual_annotations.
- *   3. Last opp annoteringen.
+ *      Bildet havner i Annotate -> Unassigned (batch "lek-biens-vokter"), IKKE rett
+ *      i treningsdatasettet. Dette gir mulighet til å kvalitetsikre annoteringene
+ *      før de tas i bruk.
+ *   2. Bygg VOC-annotering fra manual_annotations (fallback: ai_annotations).
+ *   3. Last opp annoteringen som utgangspunkt for merking.
  *   4. Oppdater status til 'sent_to_roboflow'.
  *
  * Response: { exported: number, failed: [{id, error}] }
@@ -84,10 +87,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Krever admin" }, { status: 403 });
   }
 
-  const apiKey = process.env.ROBOFLOW_API_KEY;
+  const apiKey = process.env.ROBOFLOW_API_KEY || process.env.ROBOFLOW_INFERENCE_KEY;
   if (!apiKey) {
     return NextResponse.json(
-      { error: "ROBOFLOW_API_KEY mangler på server" },
+      { error: "ROBOFLOW_API_KEY/ROBOFLOW_INFERENCE_KEY mangler på server" },
       { status: 500 },
     );
   }
@@ -95,6 +98,8 @@ export async function POST(req: NextRequest) {
   const project = process.env.ROBOFLOW_PROJECT || "varroa-detection";
   const workspace = process.env.ROBOFLOW_WORKSPACE || "lek-vision-lab";
   const label = process.env.ROBOFLOW_LABEL || "varroa_mite";
+  // Bilder havner i Annotate -> Unassigned (ikke rett i datasettet) med denne batchen.
+  const batchName = "lek-biens-vokter";
 
   const body = await req.json().catch(() => ({}));
   const ids: string[] | undefined = Array.isArray(body?.ids)
@@ -126,12 +131,14 @@ export async function POST(req: NextRequest) {
   for (const sub of submissions) {
     try {
       // 1. Last opp bildet til Roboflow (via URL).
+      //    Uten split=train havner bildet i Annotate -> Unassigned (batch "lek-biens-vokter"),
+      //    ikke rett inn i treningsdatasettet.
       const imageName = sub.image_path.split("/").pop() || `${sub.id}.jpg`;
       const uploadUrl = `${ROBOFLOW_API_BASE}/dataset/${encodeURIComponent(
         project,
       )}/upload?api_key=${encodeURIComponent(apiKey)}&name=${encodeURIComponent(
         imageName,
-      )}&split=train&image=${encodeURIComponent(sub.image_url)}`;
+      )}&batch=${encodeURIComponent(batchName)}&image=${encodeURIComponent(sub.image_url)}`;
 
       const uploadRes = await fetch(uploadUrl, { method: "POST" });
       if (!uploadRes.ok) {

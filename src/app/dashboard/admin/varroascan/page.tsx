@@ -154,14 +154,22 @@ export default function VarroaScanAdminPage() {
 
   const exportToRoboflow = async () => {
     setExportMsg(null);
-    const res = await fetch('/api/varroa/submissions/export', { method: 'POST' });
-    const data = await res.json();
-    if (data.failed?.length) {
-      setExportMsg(`Eksporterte ${data.exported}, ${data.failed.length} feilet.`);
-    } else {
-      setExportMsg(`Eksporterte ${data.exported} bilder til Roboflow.`);
+    try {
+      const res = await fetch('/api/varroa/submissions/export', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) {
+        setExportMsg(`Feil: ${data.error || 'Ukjent feil'}`);
+        return;
+      }
+      if (data.failed?.length) {
+        setExportMsg(`Eksporterte ${data.exported ?? 0}, ${data.failed.length} feilet.`);
+      } else {
+        setExportMsg(`Eksporterte ${data.exported ?? 0} bilder til Roboflow (Annotate).`);
+      }
+      await loadList();
+    } catch (e) {
+      setExportMsg(`Feil ved eksport: ${e instanceof Error ? e.message : 'Ukjent feil'}`);
     }
-    await loadList();
   };
 
   const loadReferences = useCallback(async () => {
