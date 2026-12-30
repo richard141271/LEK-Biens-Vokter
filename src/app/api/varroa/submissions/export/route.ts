@@ -95,9 +95,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const project = process.env.ROBOFLOW_PROJECT || "varroa-detection";
+  const project = process.env.ROBOFLOW_PROJECT || "varroa-detection-sqgvi";
   const workspace = process.env.ROBOFLOW_WORKSPACE || "lek-vision-lab";
-  const label = process.env.ROBOFLOW_LABEL || "varroa_mite";
+  const label = process.env.ROBOFLOW_LABEL || "varroa";
   // Bilder havner i Annotate -> Unassigned (ikke rett i datasettet) med denne batchen.
   const batchName = "lek-biens-vokter";
 
