@@ -203,11 +203,14 @@ export async function POST(req: NextRequest) {
       });
 
       // 3. Last opp annoteringen.
+      //    addToDataset=false: bildet blir IKKE lagt til i treningsdatasettet
+      //    automatisk. Det forblir i batchen "lek-biens-vokter" i Annotate,
+      //    slik at annoteringene kan kvalitetsikres før de tas i bruk.
       const annotateUrl = `${ROBOFLOW_API_BASE}/dataset/${encodeURIComponent(
         project,
       )}/annotate/${encodeURIComponent(roboflowImageId)}?api_key=${encodeURIComponent(
         apiKey,
-      )}&name=${encodeURIComponent(imageName.replace(/\.[^.]+$/, "") + ".xml")}&overwrite=true`;
+      )}&name=${encodeURIComponent(imageName.replace(/\.[^.]+$/, "") + ".xml")}&overwrite=true&addToDataset=false`;
 
       const annotateRes = await fetch(annotateUrl, {
         method: "POST",
