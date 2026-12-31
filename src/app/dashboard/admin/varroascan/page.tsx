@@ -136,13 +136,16 @@ export default function VarroaScanAdminPage() {
   const openNext = async (excludeId?: string) => {
     const params = new URLSearchParams({ _t: String(Date.now()) });
     if (excludeId) params.set("exclude", excludeId);
+    // Send med nåværende status-filter slik at "neste" henter fra samme
+    // kategori i stedet for å hoppe til en tilfeldig "Ny".
+    if (filter) params.set("status", filter);
     const res = await fetch(`/api/varroa/submissions/next?${params.toString()}`, { cache: 'no-store' });
     const data = await res.json();
     if (data.submission) {
       setCurrent(data.submission);
     } else {
-      setNextMsg('Ingen flere innsendinger');
-      setTimeout(() => setNextMsg((cur) => (cur === 'Ingen flere innsendinger' ? null : cur)), 2000);
+      setNextMsg('Ingen flere innsendinger i denne kategorien');
+      setTimeout(() => setNextMsg((cur) => (cur === 'Ingen flere innsendinger i denne kategorien' ? null : cur)), 2500);
     }
   };
 
@@ -415,6 +418,9 @@ function Workplane({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  // Siste musepeker-posisjon (viewport-koordinater i canvas-containeren).
+  // Brukes for å zoome mot musepekeren i stedet for fra øvre venstre hjørne.
+  const mouseViewportRef = useRef<{ x: number; y: number } | null>(null);
   const [tool, setTool] = useState<Tool>('combo');
   const [zoom, setZoom] = useState(1);
   const [showAi, setShowAi] = useState(false);
@@ -439,6 +445,17 @@ function Workplane({
   // Kombi-modus: sporer om vi holder nede musen og om det har blitt en dra (vs klikk)
   const [comboDown, setComboDown] = useState<{ x: number; y: number; moved: boolean } | null>(null);
   const [confirmDraftOnApproved, setConfirmDraftOnApproved] = useState(false);
+
+  // Egendefinert musepeker: liten prikk normalt, stor pil ved "risting".
+  // cursorViewport = posisjon i containerens viewport-koordinater.
+  // cursorBig = true når musa ristes (som Mac sin shake-to-find-cursor).
+  const [cursorViewport, setCursorViewport] = useState<{ x: number; y: number } | null>(null);
+  const [cursorBig, setCursorBig] = useState(false);
+  // Refs for shake-deteksjon: siste posisjon og tidspunkt, plus retning-skapning.
+  const shakeRef = useRef<{
+    lastX: number; lastY: number; lastT: number;
+    bigUntil: number; // timestamp når stor-peker skal sløyfes
+  }>({ lastX: 0, lastY: 0, lastT: 0, bigUntil: 0 });
 
   // manual_annotations starter som en kopi av ai_annotations hvis tom.
   const [manual, setManual] = useState<Submission['manual_annotations']>(
@@ -570,6 +587,35 @@ function Workplane({
   const clearAll = () => {
     pushHistory();
     setManual([]);
+  };
+
+  // Zoom til en ny verdi mens punktet under musepekeren holdes fast.
+  // Uten dette vil zoom gå fra øvre venstre hjørne, og man må finne
+  // frem punktet på nytt etter hver zoom (slitsomt på store bilder).
+  const zoomTo = (nextZoom: number) => {
+    const container = containerRef.current;
+    const mouse = mouseViewportRef.current;
+    const clamped = Math.max(0.5, Math.min(4, nextZoom));
+
+    if (container && mouse) {
+      const oldZoom = zoom;
+      // Canvas-punktet (i naturlige koordinater) som er under musepekeren.
+      const canvasX = (container.scrollLeft + mouse.x) / oldZoom;
+      const canvasY = (container.scrollTop + mouse.y) / oldZoom;
+      // Etter zoom, hold samme canvas-punkt under musepekeren.
+      const newScrollLeft = canvasX * clamped - mouse.x;
+      const newScrollTop = canvasY * clamped - mouse.y;
+
+      setZoom(clamped);
+      // Juster scroll etter at zoom er oppdatert (i neste animasjonsramme).
+      requestAnimationFrame(() => {
+        if (!containerRef.current) return;
+        containerRef.current.scrollLeft = newScrollLeft;
+        containerRef.current.scrollTop = newScrollTop;
+      });
+    } else {
+      setZoom(clamped);
+    }
   };
 
   // Konverter museposisjon til canvas-koordinater (i naturlig oppløsning)
@@ -847,6 +893,42 @@ function Workplane({
     const { x, y } = toCanvasCoords(e);
     setMousePos({ x, y });
 
+    // Spor viewport-posisjon (relativ til container) for zoom-mot-mus.
+    // cursorViewport bruker absolute viewport-koordinater (clientX/Y) slik at
+    // egendefinert musepeker holdes fast uavhengig av scroll i containeren.
+    const container = containerRef.current;
+    if (container) {
+      const rect = container.getBoundingClientRect();
+      const vx = e.clientX - rect.left;
+      const vy = e.clientY - rect.top;
+      mouseViewportRef.current = { x: vx, y: vy };
+      setCursorViewport({ x: e.clientX, y: e.clientY });
+
+      // Shake-deteksjon: regn ut hastighet (px/s).
+      const now = performance.now();
+      const s = shakeRef.current;
+      const dt = now - s.lastT;
+      if (dt > 0) {
+        const dx = vx - s.lastX;
+        const dy = vy - s.lastY;
+        const dist = Math.hypot(dx, dy);
+        const velocity = (dist / dt) * 1000; // px per sekund
+
+        // Mac-lignende shake: høy hastighet (rast来回-bevegelse) trigger
+        // stor-peker. Terskel ~2500 px/s.
+        if (velocity > 2500) {
+          // Hold stor-peker i ~600 ms etter siste risting.
+          s.bigUntil = now + 600;
+          if (!cursorBig) setCursorBig(true);
+        } else if (now > s.bigUntil && cursorBig) {
+          setCursorBig(false);
+        }
+      }
+      s.lastX = vx;
+      s.lastY = vy;
+      s.lastT = now;
+    }
+
     if (tool === 'combo' && comboDown) {
       const dx = x - comboDown.x;
       const dy = y - comboDown.y;
@@ -898,6 +980,9 @@ function Workplane({
 
   const handleCanvasMouseLeave = () => {
     setMousePos(null);
+    mouseViewportRef.current = null;
+    setCursorViewport(null);
+    setCursorBig(false);
     // Ikke tøm comboDown/drawing: hvis brukeren drar utenfor canvas, skal
     // tegningen fullføres når musen slippes (fanges av document-mouseup).
   };
@@ -1074,10 +1159,10 @@ function Workplane({
 
       switch (e.key) {
         case '1':
-          setZoom((z) => Math.max(0.5, z - 0.25));
+          zoomTo(zoom - 0.25);
           break;
         case '2':
-          setZoom((z) => Math.min(4, z + 0.25));
+          zoomTo(zoom + 0.25);
           break;
         case 'c':
         case 'C':
@@ -1096,7 +1181,7 @@ function Workplane({
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, []);
+  }, [zoom]);
 
   const manualCount = manual.length;
   const aiCount = submission.ai_mite_count;
@@ -1171,14 +1256,14 @@ function Workplane({
               <button onClick={() => setShowAi(!showAi)} className="px-2 py-1 rounded text-xs text-gray-300" title="Vis/skjul AI-merkinger">
                 {showAi ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
               </button>
-              <button onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))} className="px-2 py-1 text-gray-300" title="Zoom ut (1)">
+              <button onClick={() => zoomTo(zoom - 0.25)} className="px-2 py-1 text-gray-300" title="Zoom ut (1)">
                 <ZoomOut className="w-4 h-4" />
               </button>
               <span className="text-xs text-gray-400 px-2 w-12 text-center">{Math.round(zoom * 100)}%</span>
-              <button onClick={() => setZoom((z) => Math.min(4, z + 0.25))} className="px-2 py-1 text-gray-300" title="Zoom inn (2)">
+              <button onClick={() => zoomTo(zoom + 0.25)} className="px-2 py-1 text-gray-300" title="Zoom inn (2)">
                 <ZoomIn className="w-4 h-4" />
               </button>
-              <button onClick={() => setZoom(1)} className="px-2 py-1 text-xs text-gray-300">Tilpass</button>
+              <button onClick={() => zoomTo(1)} className="px-2 py-1 text-xs text-gray-300">Tilpass</button>
             </div>
           </div>
 
@@ -1195,7 +1280,7 @@ function Workplane({
           <div
             ref={containerRef}
             className="flex-1 min-h-0 overflow-auto bg-black/50 rounded-lg p-2 relative"
-            style={{ cursor: tool === 'draw' ? 'crosshair' : 'pointer' }}
+            style={{ cursor: 'none' }}
           >
             <canvas
               ref={canvasRef}
@@ -1210,7 +1295,7 @@ function Workplane({
                 height: naturalSize.h * zoom,
                 maxWidth: 'none',
                 maxHeight: 'none',
-                cursor: tool === 'draw' ? 'crosshair' : 'pointer',
+                cursor: 'none',
               }}
             />
             {!imgReady && (
@@ -1219,6 +1304,46 @@ function Workplane({
                 alt="Laster..."
                 className="absolute inset-0 m-auto max-w-full max-h-full object-contain opacity-50"
               />
+            )}
+
+            {/* Egendefinert musepeker: liten prikk normalt, stor pil ved risting.
+                Bruker position: fixed med clientX/Y slik at den holder seg på
+                musepekeren selv når containeren scrolles. */}
+            {cursorViewport && (
+              <div
+                className="pointer-events-none fixed z-50"
+                style={{
+                  left: cursorViewport.x,
+                  top: cursorViewport.y,
+                  transform: cursorBig ? 'none' : 'translate(-50%, -50%)',
+                }}
+              >
+                {cursorBig ? (
+                  // Stor pil (som Mac sin shake-to-find-cursor)
+                  <svg
+                    width="44"
+                    height="44"
+                    viewBox="0 0 24 24"
+                    fill="white"
+                    stroke="black"
+                    strokeWidth="1.5"
+                    style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.6))' }}
+                  >
+                    <path d="M5 3l14 9-7 2-4 7z" />
+                  </svg>
+                ) : (
+                  // Liten prikk
+                  <div
+                    className="rounded-full bg-white"
+                    style={{
+                      width: 8,
+                      height: 8,
+                      border: '1.5px solid rgba(0,0,0,0.7)',
+                      boxShadow: '0 0 0 1px rgba(255,255,255,0.5)',
+                    }}
+                  />
+                )}
+              </div>
             )}
 
             {/* Lagret-tilbakemelding */}
