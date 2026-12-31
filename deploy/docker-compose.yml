@@ -50,6 +50,35 @@ services:
     expose:
       - "3000"
 
+  # ----------------------------------------------------------
+  # Roboflow Self-Hosted Inference Server (staging)
+  # Kjører RF-DETR v5 lokalt. Bare tilgjengelig internt i Docker-nettverket.
+  # BV-appen når den via http://roboflow-inference-staging:9001
+  # ----------------------------------------------------------
+  roboflow-inference-staging:
+    image: roboflow/roboflow-inference-server-cpu:latest
+    container_name: roboflow-inference-staging
+    restart: unless-stopped
+    environment:
+      ROBOFLOW_API_KEY: ${ROBOFLOW_INFERENCE_KEY}
+      LOG_LEVEL: WARNING
+      ALLOW_CUSTOM_PYTHON_EXECUTION_IN_WORKFLOWS: "False"
+    networks:
+      - lek-biens-staging_default
+    expose:
+      - "9001"
+    volumes:
+      - roboflow-cache-staging:/tmp/cache
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9001/info"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
 networks:
   lek-biens-staging_default:
     external: true
+
+volumes:
+  roboflow-cache-staging:
