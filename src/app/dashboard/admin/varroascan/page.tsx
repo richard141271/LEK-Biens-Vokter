@@ -87,6 +87,7 @@ export default function VarroaScanAdminPage() {
   const [filter, setFilter] = useState<string>('');
   const [current, setCurrent] = useState<Submission | null>(null);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
   const [nextMsg, setNextMsg] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [references, setReferences] = useState<Array<{ id: string; image_url: string; image_path: string; created_at: string }>>([]);
@@ -156,6 +157,8 @@ export default function VarroaScanAdminPage() {
   };
 
   const exportToRoboflow = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
     setExportMsg(null);
     try {
       const res = await fetch('/api/varroa/submissions/export', { method: 'POST' });
@@ -172,6 +175,8 @@ export default function VarroaScanAdminPage() {
       await loadList();
     } catch (e) {
       setExportMsg(`Feil ved eksport: ${e instanceof Error ? e.message : 'Ukjent feil'}`);
+    } finally {
+      setIsExporting(false);
     }
   };
 
@@ -267,10 +272,11 @@ export default function VarroaScanAdminPage() {
           </button>
           <button
             onClick={exportToRoboflow}
-            disabled={(counts.ready_for_training || 0) === 0}
+            disabled={isExporting || (counts.ready_for_training || 0) === 0}
             className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg font-bold hover:bg-indigo-700 disabled:opacity-50"
           >
-            <UploadCloud className="w-5 h-5" /> Eksporter til Roboflow ({counts.ready_for_training || 0})
+            <UploadCloud className={`w-5 h-5 ${isExporting ? 'animate-spin' : ''}`} />
+            {isExporting ? 'Eksporterer…' : `Eksporter til Roboflow (${counts.ready_for_training || 0})`}
           </button>
           {exportMsg && <span className="text-sm text-gray-600">{exportMsg}</span>}
           {nextMsg && <span className="text-sm text-amber-600 font-bold">{nextMsg}</span>}
