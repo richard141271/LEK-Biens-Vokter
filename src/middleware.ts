@@ -196,6 +196,30 @@ export async function middleware(request: NextRequest) {
       return redirectResponse
     }
 
+    // Server-side admin role check for /dashboard/admin paths.
+    // Non-admins are redirected BEFORE the page is served — client-side
+    // checks are not secure enough (can be bypassed via devtools or timing.
+    const isAdminPath =
+      pathname === '/dashboard/admin' || pathname.startsWith('/dashboard/admin/')
+    if (isAdminPath) {
+      const { data: profileData } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle()
+
+      if (profileData?.role !== 'admin') {
+        const redirectUrl = request.nextUrl.clone()
+        redirectUrl.pathname = '/dashboard'
+        redirectUrl.search = ''
+        const redirectResponse = NextResponse.redirect(redirectUrl)
+        for (const cookie of response.cookies.getAll()) {
+          redirectResponse.cookies.set(cookie)
+        }
+        return redirectResponse
+      }
+    }
+
     // Market visitors can only access the honey exchange
     const userRole = (user.user_metadata as any)?.role
     if (userRole === 'market_visitor' && !pathname.startsWith('/honey-exchange')) {
