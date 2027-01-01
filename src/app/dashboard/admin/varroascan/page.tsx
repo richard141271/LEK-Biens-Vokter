@@ -84,7 +84,7 @@ export default function VarroaScanAdminPage() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
-  const [filter, setFilter] = useState<string>('');
+  const [filter, setFilter] = useState<string>('new');
   const [current, setCurrent] = useState<Submission | null>(null);
   const [exportMsg, setExportMsg] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState(false);
@@ -145,8 +145,14 @@ export default function VarroaScanAdminPage() {
     if (data.submission) {
       setCurrent(data.submission);
     } else {
-      setNextMsg('Ingen flere innsendinger i denne kategorien');
-      setTimeout(() => setNextMsg((cur) => (cur === 'Ingen flere innsendinger i denne kategorien' ? null : cur)), 2500);
+      // Ingen flere i denne kategorien. Lukk arbeidsområdet og bytt til "Ny".
+      // Hvis vi allerede er i "Ny", last bare listen på nytt.
+      setCurrent(null);
+      if (filter !== 'new') {
+        setFilter('new');
+      } else {
+        await loadList();
+      }
     }
   };
 
