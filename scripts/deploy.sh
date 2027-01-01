@@ -67,7 +67,7 @@ set -euo pipefail
 SERVICE="$1"
 SHA_VAR="$2"
 TARGET_SHA="$3"
-NO_CACHE="$4"
+NO_CACHE="${4:-}"
 
 cd /opt/lek-apps
 
