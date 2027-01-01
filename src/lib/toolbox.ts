@@ -186,6 +186,17 @@ export const TOOLBOX_TOOLS: ToolboxTool[] = [
     pilotFeatureKey: 'varroa_inspection',
   },
 
+  {
+    id: 'bieakademiet',
+    name: '🎓 LEK-Bieakademiet™',
+    description: 'Nettkurs i birøkt med moduler, leksjoner, quiz og diplom.',
+    status: 'pilot',
+    showOnDashboard: true,
+    defaultEnabled: false,
+    directHref: '/dashboard/academy',
+    pilotFeatureKey: 'bieakademiet',
+  },
+
   // ── PLANNED (ikke bygget ennå — «Kommer») ───────────────────────────────
   {
     id: 'aurora_pro',

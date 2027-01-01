@@ -68,6 +68,35 @@ export async function hasRole(
 }
 
 /**
+ * Akademi-roller (LEK-Bieakademiet™). Admin har alltid tilgang via hasRole().
+ */
+export async function isInstructor(supabase: DbClient, userId: string): Promise<boolean> {
+  return hasRole(supabase, userId, 'bk_instructor');
+}
+
+export async function isCourseAdmin(supabase: DbClient, userId: string): Promise<boolean> {
+  return hasRole(supabase, userId, 'bk_course_admin');
+}
+
+export async function isCertifier(supabase: DbClient, userId: string): Promise<boolean> {
+  return hasRole(supabase, userId, 'bk_certifier');
+}
+
+/**
+ * Er brukeren en del av akademi-staben (kursadmin, instruktør, sertifiserer eller admin)?
+ */
+export async function isAcademyStaff(supabase: DbClient, userId: string): Promise<boolean> {
+  if (!userId) return false;
+  if (await isAdminUser(supabase, userId)) return true;
+  const [instructor, courseAdmin, certifier] = await Promise.all([
+    isInstructor(supabase, userId),
+    isCourseAdmin(supabase, userId),
+    isCertifier(supabase, userId),
+  ]);
+  return instructor || courseAdmin || certifier;
+}
+
+/**
  * Sjekk om brukeren har account_access-tilgang til en gitt eier.
  * Returnerer true hvis brukeren ER eieren eller er medlem via account_access.
  */
