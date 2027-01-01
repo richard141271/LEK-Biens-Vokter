@@ -7,7 +7,7 @@
 #
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 PROD_DIR="./bv-prod"
 STAGING_DIR="./bv-staging"
